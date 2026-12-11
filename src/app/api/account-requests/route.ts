@@ -12,7 +12,7 @@ function readDiscordIdentity(user: { identities?: Array<{ provider?: string; id?
   const metadata = user.user_metadata ?? {};
   // Supabase identity.id can be its internal UUID; Discord's snowflake ID is in identity_data.sub/provider_id.
   const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
-  const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\\d{15,22}$/.test(value)) ?? null;
+  const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\d{15,22}$/.test(value)) ?? null;
   const discordUsername = (typeof metadata.user_name === 'string' && metadata.user_name) || (typeof metadata.username === 'string' && metadata.username) || (typeof metadata.full_name === 'string' && metadata.full_name) || (typeof metadata.global_name === 'string' && metadata.global_name) || (typeof metadata.name === 'string' && metadata.name) || 'Discord 사용자';
   return { discordId, discordUsername };
 }
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   }
 
   const { discordId, discordUsername } = readDiscordIdentity(user);
-  if (!discordId || !/^\\d{15,22}$/.test(discordId)) return NextResponse.json({ error: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.' }, { status: 400 });
+  if (!discordId || !/^\d{15,22}$/.test(discordId)) return NextResponse.json({ error: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.' }, { status: 400 });
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: '서버의 Supabase Service Role 설정이 필요합니다.' }, { status: 503 });
 
