@@ -18,13 +18,13 @@
    ```sql
    insert into public.profiles
      (id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id)
-   select r.auth_user_id, u.email, r.display_name, 'liaison', '육군연락망',
+   select r.auth_user_id, u.email, r.display_name, 'department_head', '육군인사참모부',
           r.current_rank, r.roblox_nickname, r.discord_username, r.discord_id
    from public.account_requests r
    left join auth.users u on u.id = r.auth_user_id
    where r.discord_id = '<본인 Discord ID>' and r.status = 'pending'
    on conflict (id) do update
-     set role = 'liaison', unit_name = '육군연락망';
+     set role = 'department_head', unit_name = '육군인사참모부';
 
    update public.account_requests
    set status = 'approved', reviewed_at = now(), reviewed_by_name = '최초 관리자 부트스트랩'
