@@ -1,0 +1,89 @@
+import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+
+export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
+  const actor = await getCurrentUser();
+  if (!actor) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  if (!['liaison', 'director', 'department_head'].includes(actor.role)) {
+    return NextResponse.json({ error: '가입 신청 승인 권한이 없습니다.' }, { status: 403 });
+  }
+
+  const { id } = await context.params;
+  const body = await request.json().catch(() => null);
+  const action = body?.action;
+  const rejectionReason = typeof body?.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 500) : '';
+  if (action !== 'approve' && action !== 'reject') {
+    return NextResponse.json({ error: '처리 구분이 올바르지 않습니다.' }, { status: 400 });
+  }
+  if (action === 'reject' && rejectionReason.length < 3) {
+    return NextResponse.json({ error: '반려 사유를 3자 이상 입력하세요.' }, { status: 400 });
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: 'Supabase 관리 키가 설정되지 않았습니다.' }, { status: 503 });
+
+  const { data: row, error: readError } = await admin.from('account_requests').select('*').eq('id', id).single();
+  if (readError || !row) return NextResponse.json({ error: '가입 신청을 찾을 수 없습니다.' }, { status: 404 });
+  if (row.status !== 'pending') return NextResponse.json({ error: '이미 처리된 신청입니다.' }, { status: 409 });
+
+  if (action === 'reject') {
+    const { error } = await admin.from('account_requests').update({
+      status: 'rejected',
+      reviewed_by: actor.id,
+      reviewed_by_name: actor.displayName,
+      reviewed_at: new Date().toISOString(),
+      rejection_reason: rejectionReason,
+    }).eq('id', id).eq('status', 'pending');
+    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json({ success: true, status: 'rejected' });
+  }
+
+  const { data: duplicate } = await admin.from('profiles').select('id').eq('discord_id', row.discord_id).maybeSingle();
+  if (duplicate && duplicate.id !== row.auth_user_id) {
+    return NextResponse.json({ error: '해당 Discord 계정은 이미 다른 프로필에 연결되어 있습니다.' }, { status: 409 });
+  }
+
+  const { error: profileError } = await admin.from('profiles').upsert({
+    id: row.auth_user_id,
+    email: null,
+    display_name: row.display_name,
+    role: 'applicant',
+    unit_name: row.unit_name,
+    current_rank: row.current_rank,
+    roblox_nickname: row.roblox_nickname,
+    discord_username: row.discord_username,
+    discord_id: row.discord_id,
+  }, { onConflict: 'id' });
+  if (profileError) return NextResponse.json({ error: profileError.message }, { status: 400 });
+
+  const { data: whitelist } = await admin.from('promotion_whitelists')
+    .select('id').eq('discord_id', row.discord_id).eq('is_active', true).limit(1).maybeSingle();
+  if (whitelist) {
+    await admin.from('promotion_whitelists').update({ applicant_profile_id: row.auth_user_id }).eq('id', whitelist.id);
+    await admin.from('promotion_applications').update({ applicant_profile_id: row.auth_user_id }).eq('whitelist_id', whitelist.id);
+  }
+
+  const { error: requestError } = await admin.from('account_requests').update({
+    status: 'approved',
+    reviewed_by: actor.id,
+    reviewed_by_name: actor.displayName,
+    reviewed_at: new Date().toISOString(),
+    rejection_reason: null,
+  }).eq('id', id).eq('status', 'pending');
+  if (requestError) return NextResponse.json({ error: requestError.message }, { status: 400 });
+
+  await admin.from('audit_logs').insert({
+    actor_id: actor.id,
+    actor_name: actor.displayName,
+    actor_role: actor.role,
+    target_type: 'account_request',
+    target_id: id,
+    action: 'ACCOUNT_REQUEST_APPROVED',
+    summary: `${row.discord_username} 가입 신청 승인`,
+    before_data: { status: 'pending' },
+    after_data: { status: 'approved', profileId: row.auth_user_id },
+  });
+
+  return NextResponse.json({ success: true, status: 'approved' });
+}
