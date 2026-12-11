@@ -15,12 +15,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const requestedRole = typeof body?.role === 'string' ? body.role : 'applicant';
   const allowedRoles = ['applicant', 'commander', 'chief_of_staff', 'reviewer', 'liaison', 'director', 'department_head'];
   if (!allowedRoles.includes(requestedRole)) return NextResponse.json({ error: '선택한 권한이 올바르지 않습니다.' }, { status: 400 });
-  if (actor.role === 'liaison' && requestedRole !== 'applicant') {
-    return NextResponse.json({ error: '육군연락망은 진급신청자 권한만 부여할 수 있습니다.' }, { status: 403 });
-  }
   const rejectionReason = typeof body?.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 500) : '';
   if (action !== 'approve' && action !== 'reject') {
     return NextResponse.json({ error: '처리 구분이 올바르지 않습니다.' }, { status: 400 });
+  }
+  if (action === 'approve' && actor.role === 'liaison' && requestedRole !== 'applicant') {
+    return NextResponse.json({ error: '육군연락망은 진급신청자 권한만 부여할 수 있습니다.' }, { status: 403 });
   }
   if (action === 'reject' && rejectionReason.length < 3) {
     return NextResponse.json({ error: '반려 사유를 3자 이상 입력하세요.' }, { status: 400 });
