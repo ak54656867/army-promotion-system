@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const requestedUnit = typeof body?.unitName === 'string' ? body.unitName.trim() : '';
   if (!REQUEST_TYPES.includes(requestType as typeof REQUEST_TYPES[number])) return NextResponse.json({ error: '신청 유형을 선택하세요.' }, { status: 400 });
   const unitName = requestType === 'personnel_staff' ? '육군인사참모부' : requestedUnit;
-  if (robloxNickname.length < 2 || robloxNickname.length > 60 || !ARMY_RANKS.includes(currentRank as typeof ARMY_RANKS[number]) || (requestType !== 'personnel_staff' && !ARMY_UNITS.includes(unitName as typeof ARMY_UNITS[number]))) {
+  if (robloxNickname.length < 2 || robloxNickname.length > 60 || !ARMY_RANKS.includes(currentRank as typeof ARMY_RANKS[number]) || (requestType !== 'personnel_staff' && (unitName === '육군인사참모부' || !ARMY_UNITS.includes(unitName as typeof ARMY_UNITS[number])))) {
     return NextResponse.json({ error: '로블록스 닉네임, 계급 또는 소속 부대를 올바르게 입력하세요.' }, { status: 400 });
   }
 
