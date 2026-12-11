@@ -637,6 +637,7 @@ export function ApplicationDetailClient({
                 <p>• 사유 ({app.stage1AiDraft.suggestedScores.reason}/10): {app.stage1AiDraft.rationale.reason}</p>
                 <p>• 이력 ({app.stage1AiDraft.suggestedScores.dutyHistory}/10): {app.stage1AiDraft.rationale.dutyHistory}</p>
                 <p>• 성과 ({app.stage1AiDraft.suggestedScores.achievements}/15): {app.stage1AiDraft.rationale.achievements}</p>
+                <p>• 지휘관 의견 ({app.stage1AiDraft.suggestedScores.commanderOpinion}/10): {app.stage1AiDraft.rationale.commanderOpinion}</p>
               </div>
             </div>
           )}
