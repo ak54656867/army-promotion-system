@@ -6,7 +6,7 @@ import { ARMY_RANKS } from '@/lib/constants';
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const actor = await getCurrentUser();
   if (!actor) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
-  if (!['liaison', 'director', 'department_head'].includes(actor.role)) {
+  if (!['liaison', 'personnel_review_chief', 'department_head', 'director'].includes(actor.role)) {
     return NextResponse.json({ error: '가입 신청 승인 권한이 없습니다.' }, { status: 403 });
   }
 
@@ -15,7 +15,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const action = body?.action;
   const requestedRole = typeof body?.role === 'string' ? body.role : 'applicant';
   if (action === 'update_rank') {
-    if (!['director', 'department_head'].includes(actor.role)) return NextResponse.json({ error: '계급 변경 권한이 없습니다.' }, { status: 403 });
+    if (!['personnel_review_chief', 'department_head', 'director'].includes(actor.role)) return NextResponse.json({ error: '계급 변경 권한이 없습니다.' }, { status: 403 });
     const currentRank = typeof body?.currentRank === 'string' ? body.currentRank.trim() : '';
     if (!ARMY_RANKS.includes(currentRank as typeof ARMY_RANKS[number])) return NextResponse.json({ error: '올바른 계급을 선택하세요.' }, { status: 400 });
     const admin = createSupabaseAdminClient();
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     await admin.from('audit_logs').insert({ actor_id: actor.id, actor_name: actor.displayName, actor_role: actor.role, target_type: 'account_request', target_id: id, action: 'ACCOUNT_RANK_UPDATED', summary: `${row.discord_username} 계급 변경: ${profile.current_rank} → ${currentRank}`, before_data: { current_rank: profile.current_rank }, after_data: { current_rank: currentRank } });
     return NextResponse.json({ success: true, currentRank });
   }
-  const allowedRoles = ['applicant', 'commander', 'chief_of_staff', 'reviewer', 'liaison', 'director', 'department_head'];
+  const allowedRoles = ['applicant', 'liaison', 'personnel_review_officer', 'personnel_review_chief', 'department_head'];
   if (!allowedRoles.includes(requestedRole)) return NextResponse.json({ error: '선택한 권한이 올바르지 않습니다.' }, { status: 400 });
   const rejectionReason = typeof body?.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 500) : '';
   if (action !== 'approve' && action !== 'reject') {
@@ -40,6 +40,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (action === 'approve' && actor.role === 'liaison' && requestedRole !== 'applicant') {
     return NextResponse.json({ error: '육군연락망은 진급신청자 권한만 부여할 수 있습니다.' }, { status: 403 });
   }
+  if (action === 'approve' && actor.role === 'personnel_review_chief' && !['applicant','liaison','personnel_review_officer'].includes(requestedRole)) return NextResponse.json({ error: '인사심의처장은 심의처장·인사참모부장 권한을 부여할 수 없습니다.' }, { status: 403 });
   if (action === 'reject' && rejectionReason.length < 3) {
     return NextResponse.json({ error: '반려 사유를 3자 이상 입력하세요.' }, { status: 400 });
   }
