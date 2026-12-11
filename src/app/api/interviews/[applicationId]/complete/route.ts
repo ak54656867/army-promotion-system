@@ -35,10 +35,6 @@ export async function POST(
     return NextResponse.json({ error: '응시자는 모든 면접 문항을 완료해야 종료할 수 있습니다.' }, { status: 403 });
   }
 
-  if (session.status === 'COMPLETED') {
-    return NextResponse.json({ session, application });
-  }
-
   const engine = getInterviewEngine();
   const evaluation = await engine.evaluateInterviewTranscript({
     application,
