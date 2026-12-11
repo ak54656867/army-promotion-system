@@ -75,6 +75,8 @@ git push -u origin main
 
 4. **Deploy** 클릭 → 배포 완료 후 `NEXT_PUBLIC_APP_URL`을 실제 할당된 `https://<project>.vercel.app` 주소로 맞춘 뒤 1회 재배포합니다.
 
+   **실제 AI 구술 면접/서류 가채점 사용:** Vercel에서 `AI_PROVIDER=openai`, `AI_API_KEY`(OpenAI API 키), `AI_MODEL=gpt-4o-mini`를 설정하고 재배포합니다. `AI_PROVIDER=mock`이면 로컬 규칙 기반 평가 초안이 사용됩니다. API 키는 절대 브라우저나 GitHub에 넣지 마세요.
+
 ---
 
 ## 4. Discord 로그인 운영 흐름
