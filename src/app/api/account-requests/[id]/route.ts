@@ -12,6 +12,12 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const { id } = await context.params;
   const body = await request.json().catch(() => null);
   const action = body?.action;
+  const requestedRole = typeof body?.role === 'string' ? body.role : 'applicant';
+  const allowedRoles = ['applicant', 'commander', 'chief_of_staff', 'reviewer', 'liaison', 'director', 'department_head'];
+  if (!allowedRoles.includes(requestedRole)) return NextResponse.json({ error: '선택한 권한이 올바르지 않습니다.' }, { status: 400 });
+  if (actor.role === 'liaison' && requestedRole !== 'applicant') {
+    return NextResponse.json({ error: '육군연락망은 진급신청자 권한만 부여할 수 있습니다.' }, { status: 403 });
+  }
   const rejectionReason = typeof body?.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 500) : '';
   if (action !== 'approve' && action !== 'reject') {
     return NextResponse.json({ error: '처리 구분이 올바르지 않습니다.' }, { status: 400 });
@@ -48,7 +54,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     id: row.auth_user_id,
     email: null,
     display_name: row.display_name,
-    role: 'applicant',
+    role: requestedRole,
     unit_name: row.unit_name,
     current_rank: row.current_rank,
     roblox_nickname: row.roblox_nickname,
@@ -80,7 +86,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     target_type: 'account_request',
     target_id: id,
     action: 'ACCOUNT_REQUEST_APPROVED',
-    summary: `${row.discord_username} 가입 신청 승인`,
+    summary: `${row.discord_username} 가입 신청 승인 (권한: ${requestedRole})`,
     before_data: { status: 'pending' },
     after_data: { status: 'approved', profileId: row.auth_user_id },
   });
