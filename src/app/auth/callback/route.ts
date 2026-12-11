@@ -1,0 +1,110 @@
+import { NextResponse } from 'next/server';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+
+function getDiscordIdentity(user: {
+  identities?: Array<{ provider?: string; id?: string }>;
+  user_metadata?: Record<string, unknown>;
+}) {
+  const identity = user.identities?.find((item) => item.provider === 'discord');
+  const metadata = user.user_metadata ?? {};
+  const discordId =
+    identity?.id ??
+    (typeof metadata.provider_id === 'string' ? metadata.provider_id : null) ??
+    (typeof metadata.sub === 'string' ? metadata.sub : null);
+  const discordUsername =
+    (typeof metadata.full_name === 'string' && metadata.full_name) ||
+    (typeof metadata.global_name === 'string' && metadata.global_name) ||
+    (typeof metadata.user_name === 'string' && metadata.user_name) ||
+    (typeof metadata.name === 'string' && metadata.name) ||
+    'Discord 사용자';
+  return { discordId, discordUsername };
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const code = url.searchParams.get('code');
+  if (!code) return NextResponse.redirect(new URL('/login?error=oauth_code_missing', url.origin));
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return NextResponse.redirect(new URL('/login?error=supabase_not_configured', url.origin));
+
+  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+  if (exchangeError) {
+    return NextResponse.redirect(new URL('/login?error=oauth_exchange_failed', url.origin));
+  }
+
+  const { data: { user }, error: userError } = await supabase.auth.getUser();
+  if (userError || !user) {
+    return NextResponse.redirect(new URL('/login?error=oauth_user_missing', url.origin));
+  }
+
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return NextResponse.redirect(new URL('/login?error=server_configuration_missing', url.origin));
+  }
+
+  const { data: existingProfile } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (existingProfile) return NextResponse.redirect(new URL('/', url.origin));
+
+  const { discordId, discordUsername } = getDiscordIdentity(user);
+  if (!discordId || !/^\d{15,22}$/.test(discordId)) {
+    return NextResponse.redirect(new URL('/register?error=discord_identity_missing', url.origin));
+  }
+
+  const { data: existingDiscordProfile } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('discord_id', discordId)
+    .maybeSingle();
+  if (existingDiscordProfile && existingDiscordProfile.id !== user.id) {
+    await supabase.auth.signOut();
+    return NextResponse.redirect(new URL('/login?error=discord_already_linked', url.origin));
+  }
+
+  const { data: whitelist } = await admin
+    .from('promotion_whitelists')
+    .select('*')
+    .eq('discord_id', discordId)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!whitelist) return NextResponse.redirect(new URL('/register', url.origin));
+
+  const metadata = user.user_metadata ?? {};
+  const displayName =
+    (typeof metadata.full_name === 'string' && metadata.full_name) ||
+    (typeof metadata.global_name === 'string' && metadata.global_name) ||
+    discordUsername;
+
+  const { error: profileError } = await admin.from('profiles').upsert({
+    id: user.id,
+    email: user.email ?? null,
+    display_name: displayName,
+    role: 'applicant',
+    unit_name: whitelist.unit_name,
+    current_rank: whitelist.current_rank,
+    roblox_nickname: whitelist.roblox_nickname,
+    discord_username: discordUsername,
+    discord_id: discordId,
+  }, { onConflict: 'id' });
+
+  if (profileError) {
+    return NextResponse.redirect(new URL('/login?error=profile_provision_failed', url.origin));
+  }
+
+  await admin.from('promotion_whitelists')
+    .update({ applicant_profile_id: user.id })
+    .eq('id', whitelist.id);
+  await admin.from('promotion_applications')
+    .update({ applicant_profile_id: user.id })
+    .eq('whitelist_id', whitelist.id);
+
+  return NextResponse.redirect(new URL('/', url.origin));
+}
