@@ -33,9 +33,9 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  if (existing.status === 'WHITELISTED') {
+  if (existing.status !== 'STAGE1_SUBMITTED' && existing.status !== 'STAGE1_REVIEWING') {
     return NextResponse.json(
-      { error: '1차 신청서가 제출되지 않은 건은 채점할 수 없습니다.' },
+      { error: '1차 심의 접수 또는 심의 진행 상태인 건만 채점할 수 있습니다.' },
       { status: 409 }
     );
   }
