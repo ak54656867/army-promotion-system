@@ -200,23 +200,6 @@ export function InterviewRoomClient({
     }
   }
 
-  async function handleEarlyComplete() {
-    if (!session || sending) return;
-    setSending(true);
-    try {
-      const res = await fetch(`/api/interviews/${application.id}/complete`, {
-        method: 'POST',
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setSession(data.session);
-        router.refresh();
-      }
-    } finally {
-      setSending(false);
-    }
-  }
-
   function handlePasteBlock(e: React.ClipboardEvent<HTMLTextAreaElement>) {
     e.preventDefault();
     const msg =
@@ -476,15 +459,6 @@ export function InterviewRoomClient({
             className="mt-1.5 w-full rounded-md border border-[#cfd7ce] px-3.5 py-2.5 text-sm leading-relaxed outline-none focus:border-[#1c3127]"
           />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              disabled={sending}
-              onClick={handleEarlyComplete}
-              className="rounded border border-[#d6c9ae] px-3 py-1.5 text-xs font-medium text-[#6e531d] hover:bg-[#faf7f0]"
-            >
-              현재 답변으로 면접 조기 종료 및 채점 상신
-            </button>
-
             <button
               id="interview-send-btn"
               type="button"
