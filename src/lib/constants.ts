@@ -11,8 +11,10 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   applicant: '진급신청자',
   commander: '부대장',
   chief_of_staff: '참모장',
-  reviewer: '심의관',
-  director: '처장',
+  personnel_review_officer: '인사심의담당관',
+  personnel_review_chief: '인사심의처장',
+  reviewer: '인사심의담당관',
+  director: '인사심의처장',
   department_head: '인사참모부장',
 };
 
@@ -21,9 +23,11 @@ export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
   applicant: '1차 진급 신청서 작성·제출 및 2차 웹 AI 구술 면접 응시',
   commander: '소속 부대원 지휘관 종합 의견(10점) 평가 및 제출',
   chief_of_staff: '소속 부대원 지휘관 종합 의견(10점) 검토·대리 평가',
-  reviewer: '징계 기록(5점) 입력, 1차 50점 채점 및 2차 면접 점수 확정',
-  director: '최종 진급 심의 검토, 인가 승인/반려 및 육본 인사보고 출력',
-  department_head: '인사참모부 최종 진급 인가 결정권자 및 육본 인사보고 발령',
+  personnel_review_officer: '1차 서류 심의 및 2차 구술 면접 평가·점수 확정',
+  personnel_review_chief: '심의 결과 검토, 최종 진급 인가 승인·반려 및 인사보고',
+  reviewer: '인사심의담당관과 동일한 심의 권한(기존 계정 호환)',
+  director: '인사심의처장과 동일한 최종 심의 권한(기존 계정 호환)',
+  department_head: '전체 시스템 최고 관리자, 계정·권한 관리 및 최종 인가 감독',
 };
 
 export const STATUS_LABELS: Record<PromotionStatus, string> = {
@@ -108,7 +112,7 @@ export const STAGE1_RUBRIC = [
 ] as const;
 
 export function canManageWhitelist(role: UserRole): boolean {
-  return role === 'liaison' || role === 'director' || role === 'department_head';
+  return role === 'liaison' || role === 'department_head';
 }
 
 export function canWriteCommanderOpinion(role: UserRole): boolean {
@@ -116,16 +120,18 @@ export function canWriteCommanderOpinion(role: UserRole): boolean {
 }
 
 export function canReviewStage1Or2(role: UserRole): boolean {
-  return role === 'reviewer' || role === 'director' || role === 'department_head';
+  return role === 'personnel_review_officer' || role === 'personnel_review_chief' || role === 'reviewer' || role === 'director' || role === 'department_head';
 }
 
 export function canMakeFinalDecision(role: UserRole): boolean {
-  return role === 'director' || role === 'department_head';
+  return role === 'personnel_review_chief' || role === 'director' || role === 'department_head';
 }
 
 export function canViewAuditLogs(role: UserRole): boolean {
   return (
     role === 'liaison' ||
+    role === 'personnel_review_officer' ||
+    role === 'personnel_review_chief' ||
     role === 'reviewer' ||
     role === 'director' ||
     role === 'department_head'
