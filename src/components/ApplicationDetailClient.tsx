@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -82,6 +82,29 @@ export function ApplicationDetailClient({
         : ''
   );
   const [stage2Comment, setStage2Comment] = useState(app.stage2ReviewerComment);
+  const [panelScores, setPanelScores] = useState<number[]>([10, 10, 15, 15]);
+  const [panelReasons, setPanelReasons] = useState<string[]>(['', '', '', '']);
+  const [panelComment, setPanelComment] = useState('');
+  const [panelReviews, setPanelReviews] = useState<Array<{ reviewer_id: string; reviewer_name: string; total_score: number; question_scores: Array<{ index: number; score: number; rationale: string }> }>>([]);
+  const [panelFeedback, setPanelFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!interview || interview.status !== 'COMPLETED' || !isBoardReviewer) return;
+    let active = true;
+    fetch(`/api/interviews/${app.id}/reviewer-score`)
+      .then((res) => res.ok ? res.json() : null)
+      .then((data) => {
+        if (!active || !data) return;
+        setPanelReviews(data.reviews ?? []);
+        if (data.ownReview) {
+          setPanelScores(data.ownReview.question_scores.map((item: { score: number }) => item.score));
+          setPanelReasons(data.ownReview.question_scores.map((item: { rationale: string }) => item.rationale ?? ''));
+          setPanelComment(data.ownReview.comment ?? '');
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [app.id, interview, isBoardReviewer]);
 
   // 최종 인가 state
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
@@ -203,6 +226,38 @@ export function ApplicationDetailClient({
           : '1차 채점 임시 저장이 완료되었습니다.',
       });
       router.refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handlePanelScoreSave(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy('panel-score');
+    setPanelFeedback(null);
+    try {
+      const res = await fetch(`/api/interviews/${app.id}/reviewer-score`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          questionScores: panelScores.map((score, index) => ({ score, rationale: panelReasons[index] })),
+          comment: panelComment,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setPanelFeedback(data.error || '독립 채점 저장에 실패했습니다.');
+        return;
+      }
+      setPanelFeedback(`본인 채점 ${data.review.total_score}/50점 저장 완료 · 현재 ${data.reviewerCount}명 평균 ${data.averageScore}/50점`);
+      const refreshed = await fetch(`/api/interviews/${app.id}/reviewer-score`);
+      if (refreshed.ok) {
+        const latest = await refreshed.json();
+        setPanelReviews(latest.reviews ?? []);
+      }
+      setStage2Score(String(data.averageScore));
+    } catch {
+      setPanelFeedback('독립 채점 저장 중 네트워크 오류가 발생했습니다.');
     } finally {
       setBusy(null);
     }
@@ -888,6 +943,49 @@ export function ApplicationDetailClient({
             ))}
           </div>
 
+          {/* 심의관별 독립 채점 */}
+          {isBoardReviewer && interview.status === 'COMPLETED' && (
+            <form onSubmit={handlePanelScoreSave} className="mt-5 space-y-4 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4">
+              <div>
+                <h3 className="text-sm font-bold text-[#17201c]">2차 면접 심의관별 독립 채점</h3>
+                <p className="mt-1 text-xs text-[#59675f]">AI 점수는 참고 자료입니다. 각 심의관은 답변 전문을 확인하고 본인 판단으로 문항별 점수와 감점 근거를 제출합니다. 만점 미만은 감점 근거가 필수입니다.</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[0, 1, 2, 3].map((index) => {
+                  const options = index < 2 ? [10, 8, 6, 4] : [15, 12, 9, 6];
+                  return (
+                    <div key={index} className="rounded border border-[#dce1da] bg-white p-3">
+                      <label className="block text-xs font-bold text-[#26372e]">문항 {index + 1} · {index < 2 ? '공통 10점' : '개별 15점'}</label>
+                      <select value={panelScores[index]} onChange={(e) => setPanelScores((prev) => prev.map((v, i) => i === index ? Number(e.target.value) : v))} className="mt-2 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm">
+                        {options.map((score) => <option key={score} value={score}>{score}점</option>)}
+                      </select>
+                      <textarea rows={2} value={panelReasons[index]} onChange={(e) => setPanelReasons((prev) => prev.map((v, i) => i === index ? e.target.value : v))} placeholder={panelScores[index] < (index < 2 ? 10 : 15) ? '감점 근거를 구체적으로 입력하세요. (필수)' : '평가 근거 (선택)'} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
+                    </div>
+                  );
+                })}
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#314038]">종합 심의 의견 *</label>
+                <textarea rows={2} required minLength={5} value={panelComment} onChange={(e) => setPanelComment(e.target.value)} placeholder="답변의 강점, 우려 사항 및 상위 계급 수행 가능성을 종합 평가하세요." className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
+              </div>
+              {panelFeedback && <p className="text-xs font-semibold text-[#1c3127]">{panelFeedback}</p>}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#314038]">본인 합계: {panelScores.reduce((sum, score) => sum + score, 0)}/50점 · 제출 심의관: {panelReviews.length}명</span>
+                <button type="submit" disabled={busy === 'panel-score'} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'panel-score' ? '저장 중...' : '본인 독립 채점 제출 / 수정'}</button>
+              </div>
+              {panelReviews.length > 0 && (
+                <div className="overflow-x-auto">
+                  <p className="mb-2 text-xs font-bold text-[#314038]">제출된 심의관 점수</p>
+                  <table className="w-full text-left text-xs">
+                    <thead><tr className="border-b border-[#dce1da] text-[#59675f]"><th className="py-2">심의관</th><th className="py-2">점수</th><th className="py-2">문항별</th></tr></thead>
+                    <tbody>{panelReviews.map((review) => <tr key={review.reviewer_id} className="border-b border-[#edf0eb]"><td className="py-2">{review.reviewer_name}</td><td className="py-2 font-mono">{review.total_score}/50</td><td className="py-2">{review.question_scores.map((q) => q.score).join(' / ')}</td></tr>)}</tbody>
+                  </table>
+                  <p className="mt-2 text-xs font-bold text-[#1c3127]">현재 독립 채점 평균: {(panelReviews.reduce((sum, review) => sum + Number(review.total_score), 0) / panelReviews.length).toFixed(1)}/50점</p>
+                </div>
+              )}
+            </form>
+          )}
+
           {/* 심의관 2차 최종 점수 확정 폼 */}
           {isBoardReviewer && interview.status === 'COMPLETED' && (
             <form
@@ -895,20 +993,20 @@ export function ApplicationDetailClient({
               className="mt-5 space-y-3 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4"
             >
               <h3 className="text-xs font-bold text-[#17201c]">
-                심의관 2차 구술 면접 최종 점수 확정 (50점 만점)
+                심의관 심의관 2명 이상 독립 채점 평균 확정 (50점 만점)
               </h3>
               <div className="grid gap-3 sm:grid-cols-4">
                 <div>
                   <label htmlFor="s2-score" className="block text-xs font-semibold text-[#314038]">
-                    확정 점수 (0~50)
+                    독립 채점 평균 (자동 계산)
                   </label>
                   <input
                     id="s2-score"
                     type="number"
-                    step="0.5"
+                    step="0.1"
                     min={0}
                     max={50}
-                    required
+                    readOnly
                     value={stage2Score}
                     onChange={(e) => setStage2Score(e.target.value)}
                     className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm outline-none focus:border-[#1c3127]"
