@@ -80,7 +80,7 @@ export async function POST(request: Request) {
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
-  if (!['liaison', 'director', 'department_head'].includes(user.role)) return NextResponse.json({ error: '가입 신청 관리 권한이 없습니다.' }, { status: 403 });
+  if (!['personnel_review_chief', 'department_head', 'director'].includes(user.role)) return NextResponse.json({ error: '가입 신청 관리 권한이 없습니다.' }, { status: 403 });
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase 관리 키가 설정되지 않았습니다.' }, { status: 503 });
   const { data, error } = await admin.from('account_requests').select('*').order('created_at', { ascending: false }).limit(200);
