@@ -45,6 +45,11 @@ export async function POST(
     );
   }
 
+  const existingSession = await repo.getInterviewSessionByApplicationId(applicationId);
+  if (existingSession) {
+    return NextResponse.json({ session: existingSession, application });
+  }
+
   const engine = getInterviewEngine();
   const questionsPlan = await engine.buildQuestionsPlan(application);
   const session = await repo.startOrResumeInterviewSession(user, applicationId, questionsPlan);
