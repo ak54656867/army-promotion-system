@@ -1,5 +1,5 @@
 import { STATUS_LABELS } from '@/lib/constants';
-import type { PromotionStatus } from '@/types/domain';
+import type { PromotionStatus, Stage1AiDraft } from '@/types/domain';
 
 export interface DiscordNotificationPayload {
   eventTitle: string;
@@ -14,112 +14,69 @@ export interface DiscordNotificationPayload {
   actorSummary: string;
   summaryNote?: string;
   useFinalChannel?: boolean;
+  applicationDetails?: string;
+  aiDraft?: Stage1AiDraft | null;
 }
 
 const STATUS_EMBED_COLORS: Record<PromotionStatus, number> = {
-  WHITELISTED: 0x4b5563,
-  STAGE1_SUBMITTED: 0x1d4ed8,
-  STAGE1_REVIEWING: 0x0f766e,
-  STAGE1_FAILED: 0xb91c1c,
-  STAGE2_INTERVIEW_PENDING: 0x15803d,
-  STAGE2_INTERVIEW_IN_PROGRESS: 0xb45309,
-  STAGE2_REVIEW_PENDING: 0x0369a1,
-  FINAL_APPROVAL_PENDING: 0x9a7b3e,
-  APPROVED: 0x166534,
-  REJECTED: 0x991b1b,
+  WHITELISTED: 0x4b5563, STAGE1_SUBMITTED: 0x1d4ed8, STAGE1_REVIEWING: 0x0f766e,
+  STAGE1_FAILED: 0xb91c1c, STAGE2_INTERVIEW_PENDING: 0x15803d,
+  STAGE2_INTERVIEW_IN_PROGRESS: 0xb45309, STAGE2_REVIEW_PENDING: 0x0369a1,
+  FINAL_APPROVAL_PENDING: 0x9a7b3e, APPROVED: 0x166534, REJECTED: 0x991b1b
 };
 
-/**
- * 서버 전용 디스코드 웹훅(Embed) 발송기.
- * 보안 원칙:
- * 1) 웹훅 URL은 오직 process.env 에서만 읽으며 클라이언트 번들에 절대 포함되지 않습니다.
- * 2) 진급 신청 사유/직무 이력/지휘관 의견 원문 등 민감 본문은 전송하지 않고
- *    식별자·계급·상태·시스템 이동 링크 위주로 안전하게 발송합니다.
- */
-export async function sendDiscordPromotionWebhook(
-  payload: DiscordNotificationPayload
-): Promise<{ sent: boolean; reason?: string }> {
-  const webhookUrl =
-    (payload.useFinalChannel && process.env.DISCORD_FINAL_APPROVAL_WEBHOOK_URL) ||
-    process.env.DISCORD_WEBHOOK_URL;
-
-  if (!webhookUrl || webhookUrl.includes('your-webhook-id')) {
-    return {
-      sent: false,
-      reason: 'DISCORD_WEBHOOK_URL 미설정 (로컬 시연 환경에서는 로그만 기록됨)',
-    };
-  }
+export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPayload): Promise<{ sent: boolean; reason?: string }> {
+  const webhookUrl = (payload.useFinalChannel && process.env.DISCORD_FINAL_APPROVAL_WEBHOOK_URL) || process.env.DISCORD_WEBHOOK_URL;
+  if (!webhookUrl || webhookUrl.includes('your-webhook-id')) return { sent: false, reason: 'DISCORD_WEBHOOK_URL 미설정' };
 
   const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
-  const detailUrl = `${baseUrl}/applications/${payload.applicationId}`;
+  const detailUrl = baseUrl + '/applications/' + payload.applicationId;
+  const fields = [
+    { name: '문서번호', value: payload.documentNumber, inline: true },
+    { name: '진행 상태', value: STATUS_LABELS[payload.status], inline: true },
+    { name: '소속 부대', value: payload.unitName, inline: true },
+    { name: '대상자', value: payload.applicantRoblox + ' / ' + payload.applicantDiscord, inline: true },
+    { name: '진급 계급', value: payload.currentRank + ' → ' + payload.targetRank, inline: true },
+    { name: '처리 담당', value: payload.actorSummary, inline: true }
+  ];
+  if (payload.aiDraft) fields.push({
+    name: 'AI 1차 가채점',
+    value: payload.aiDraft.suggestedTotal + '/50점 (최종 결정 아님)',
+    inline: true
+  });
 
   const embed = {
-    title: `[육군인사참모부] ${payload.eventTitle}`,
-    description: payload.summaryNote
-      ? `${payload.summaryNote}\n\n[심의 시스템에서 상세 열람하기](${detailUrl})`
-      : `[심의 시스템에서 상세 열람하기](${detailUrl})`,
+    title: '[육군인사참모부] ' + payload.eventTitle,
+    description: (payload.summaryNote || '') + '\n\n[심의 시스템에서 상세 열람하기](' + detailUrl + ')',
     url: detailUrl,
     color: STATUS_EMBED_COLORS[payload.status] ?? 0x23332c,
-    fields: [
-      {
-        name: '문서번호',
-        value: `\`${payload.documentNumber}\``,
-        inline: true,
-      },
-      {
-        name: '진행 상태',
-        value: `**${STATUS_LABELS[payload.status]}**`,
-        inline: true,
-      },
-      {
-        name: '소속 부대',
-        value: payload.unitName,
-        inline: true,
-      },
-      {
-        name: '대상자 (로블록스 / 디스코드)',
-        value: `${payload.applicantRoblox} / \`${payload.applicantDiscord}\``,
-        inline: true,
-      },
-      {
-        name: '진급 계급',
-        value: `${payload.currentRank} → **${payload.targetRank}**`,
-        inline: true,
-      },
-      {
-        name: '처리 담당',
-        value: payload.actorSummary,
-        inline: true,
-      },
-    ],
-    footer: {
-      text: '육군인사참모부 진급 심의 통합 시스템 · 민감 서류 본문은 보안상 시스템 내에서만 열람 가능합니다.',
-    },
-    timestamp: new Date().toISOString(),
+    fields,
+    footer: { text: '육군인사참모부 진급 심의 시스템 · AI 점수는 가채점이며 최종 확정은 심의관이 수행합니다.' },
+    timestamp: new Date().toISOString()
   };
 
   try {
-    const response = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        username: '육군인사참모부 진급심의 알림봇',
-        embeds: [embed],
-      }),
-    });
-
-    if (!response.ok) {
-      return {
-        sent: false,
-        reason: `Discord Webhook HTTP ${response.status}`,
-      };
+    const form = new FormData();
+    form.set('payload_json', JSON.stringify({ username: '육군인사참모부 진급심의 알림봇', embeds: [embed] }));
+    if (payload.applicationDetails) {
+      const report = [
+        '육군인사참모부 1차 진급 신청서 및 AI 평가 보고',
+        '문서번호: ' + payload.documentNumber,
+        '대상자: ' + payload.applicantRoblox + ' / ' + payload.applicantDiscord,
+        '소속: ' + payload.unitName,
+        '계급: ' + payload.currentRank + ' → ' + payload.targetRank,
+        '',
+        payload.applicationDetails,
+        '',
+        '===== AI 1차 평가 =====',
+        payload.aiDraft ? JSON.stringify(payload.aiDraft, null, 2) : 'AI 평가 미실행 또는 실패. 시스템에서 재평가 필요.'
+      ].join('\n');
+      form.append('files[0]', new Blob([report], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_1차심의.txt');
     }
-
+    const response = await fetch(webhookUrl, { method: 'POST', body: form });
+    if (!response.ok) return { sent: false, reason: 'Discord Webhook HTTP ' + response.status };
     return { sent: true };
   } catch (error) {
-    return {
-      sent: false,
-      reason: error instanceof Error ? error.message : 'Webhook 요청 중 오류',
-    };
+    return { sent: false, reason: error instanceof Error ? error.message : 'Webhook 요청 중 오류' };
   }
 }
