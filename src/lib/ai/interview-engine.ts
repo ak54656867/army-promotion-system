@@ -149,9 +149,47 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
   }): Promise<string | null> {
     if (params.isFollowUpPhase) return null;
     const answer = params.applicantAnswer.trim();
+    const apiKey = process.env.AI_API_KEY;
+    if (process.env.AI_PROVIDER === 'openai' && apiKey) {
+      try {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+          body: JSON.stringify({
+            model: process.env.AI_MODEL || 'gpt-4o-mini',
+            temperature: 0.1,
+            max_tokens: 180,
+            response_format: { type: 'json_object' },
+            messages: [
+              {
+                role: 'system',
+                content: '답변이 추상적이거나 본인 역할·실행 절차·사실 근거가 불명확한 경우에만 추가 확인 질문을 1개 작성하세요. 답변이 충분히 구체적이면 ask=false로 응답하세요. 이미 구체적 답변을 반복 요구하지 마세요. JSON: {"ask":true,"question":"짧은 추가 확인 질문"}',
+              },
+              {
+                role: 'user',
+                content: JSON.stringify({
+                  question: params.question.prompt,
+                  applicantAnswer: answer,
+                  followUpGuidance: params.question.followUpPrompt,
+                }),
+              },
+            ],
+          }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          const result = JSON.parse(data.choices?.[0]?.message?.content ?? '{}');
+          if (result.ask === true && typeof result.question === 'string' && result.question.trim()) {
+            return `[추가 확인 질문] ${result.question.trim().slice(0, 500)}`;
+          }
+          if (result.ask === false) return null;
+        }
+      } catch {
+        // Use conservative local fallback below.
+      }
+    }
     const generic = answer.length < 100 || /열심히|최선을|성실히|노력하겠|잘하겠|소통하겠|관리하겠/.test(answer);
-    if (!generic) return null;
-    return `[추가 확인 질문] ${params.question.followUpPrompt}`;
+    return generic ? `[추가 확인 질문] ${params.question.followUpPrompt}` : null;
   }
 
   async evaluateInterviewTranscript(params: {
