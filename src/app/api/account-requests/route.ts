@@ -41,12 +41,10 @@ export async function POST(request: Request) {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: '서버의 Supabase Service Role 설정이 필요합니다.' }, { status: 503 });
 
-  const { data: whitelist } = await admin.from('promotion_whitelists').select('id').eq('discord_id', discordId).eq('is_active', true).limit(1).maybeSingle();
-  if (whitelist) return NextResponse.json({ error: '이미 진급 대상자 화이트리스트에 등록되어 있습니다. 다시 로그인해 주세요.' }, { status: 409 });
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
 
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
-  const initialAdminDiscordId = process.env.INITIAL_ADMIN_DISCORD_ID;
+  const initialAdminDiscordId = process.env.INITIAL_ADMIN_DISCORD_ID || '210385093628264448';
   if (initialAdminDiscordId && discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
     const { data: existingHead } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
     if (!existingHead) {
@@ -66,6 +64,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, redirect: '/', message: '최초 인사참모부장 계정이 등록되었습니다.' }, { status: 201 });
     }
   }
+
+  const { data: whitelist } = await admin.from('promotion_whitelists').select('id').eq('discord_id', discordId).eq('is_active', true).limit(1).maybeSingle();
+  if (whitelist) return NextResponse.json({ error: '이미 진급 대상자 화이트리스트에 등록되어 있습니다. 다시 로그인해 주세요.' }, { status: 409 });
 
   const { error } = await admin.from('account_requests').upsert({
     auth_user_id: user.id, discord_id: discordId, discord_username: discordUsername, display_name: displayName,
