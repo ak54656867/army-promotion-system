@@ -230,14 +230,14 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
 
           <div>
             <label htmlFor="wl-notes" className="block text-xs font-semibold text-[#314038]">
-              연락망 비고 (선택)
+              부대장 종합의견 (선택)
             </label>
             <textarea
               id="wl-notes"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="대상자 자격 확인 메모, 추천 공문 번호 등"
+              placeholder="신청자에 대한 종합 평가 및 추천 의견을 구체적으로 작성하세요."
               className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
             />
           </div>
