@@ -9,8 +9,9 @@ import {
   FileText,
   History,
   LayoutDashboard,
-  LogIn,
+  LogOut,
   Menu,
+  UserPlus,
   Shield,
   UserCheck,
   X,
@@ -23,6 +24,7 @@ import {
   ROLE_LABELS,
 } from '@/lib/constants';
 import { RoleBadge } from '@/components/RoleBadge';
+import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 interface AppShellProps {
   user: UserProfile;
@@ -76,12 +78,19 @@ export function AppShell({
       visible: canViewAuditLogs(user.role),
     },
     {
-      href: '/login',
-      label: '계정 / 인증 설정',
-      icon: LogIn,
-      visible: true,
+      href: '/account-requests',
+      label: '계정 가입 신청 관리',
+      icon: UserPlus,
+      visible: canManageWhitelist(user.role),
     },
   ].filter((item) => item.visible);
+
+  async function handleSignOut() {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase) await supabase.auth.signOut();
+    router.replace('/login');
+    router.refresh();
+  }
 
   async function handleRoleSwitch(userId: string) {
     setSwitching(true);
@@ -160,6 +169,9 @@ export function AppShell({
                 </select>
               </div>
             )}
+            <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-1.5 rounded border border-[#496052] px-3 py-2 text-xs font-semibold text-[#e4ebe6] hover:bg-[#294235]">
+              <LogOut className="h-3.5 w-3.5" /> 로그아웃
+            </button>
           </div>
         </div>
       </header>
