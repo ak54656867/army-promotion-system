@@ -77,6 +77,17 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       rejection_reason: rejectionReason,
     }).eq('id', id).eq('status', 'pending');
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    await admin.from('audit_logs').insert({
+      actor_id: actor.id,
+      actor_name: actor.displayName,
+      actor_role: actor.role,
+      target_type: 'account_request',
+      target_id: id,
+      action: 'ACCOUNT_REQUEST_REJECTED',
+      summary: `${row.discord_username} 가입 신청 반려`,
+      before_data: { status: 'pending' },
+      after_data: { status: 'rejected', rejection_reason: rejectionReason },
+    });
     return NextResponse.json({ success: true, status: 'rejected' });
   }
 
