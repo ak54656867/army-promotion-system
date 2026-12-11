@@ -43,6 +43,16 @@ export async function POST(request: Request) {
 
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
 
+  const { data: priorRequest, error: priorRequestError } = await admin
+    .from('account_requests')
+    .select('id, status')
+    .eq('auth_user_id', user.id)
+    .maybeSingle();
+  if (priorRequestError) return NextResponse.json({ error: priorRequestError.message }, { status: 400 });
+  if (priorRequest?.status === 'pending') {
+    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
+  }
+
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
   const initialAdminDiscordId = '210385093628264448';
   if (initialAdminDiscordId && discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
