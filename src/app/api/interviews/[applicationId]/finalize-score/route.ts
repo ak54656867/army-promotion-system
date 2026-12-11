@@ -1,0 +1,66 @@
+import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
+import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
+import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { getPromotionRepository } from '@/lib/repository';
+import { finalizeStage2ScoreSchema } from '@/lib/validators';
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ applicationId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  }
+
+  if (!canReviewStage1Or2(user.role)) {
+    return NextResponse.json(
+      { error: '2차 면접 최종 점수 확정은 심의관·처장·부장만 수행할 수 있습니다.' },
+      { status: 403 }
+    );
+  }
+
+  const { applicationId } = await context.params;
+  const repo = getPromotionRepository();
+  const existing = await repo.getApplicationById(applicationId);
+  if (!existing) {
+    return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = finalizeStage2ScoreSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? '2차 확정 점수를 확인하세요.' },
+      { status: 400 }
+    );
+  }
+
+  const updated = await repo.finalizeStage2Score(
+    user,
+    applicationId,
+    parsed.data.stage2FinalScore,
+    parsed.data.stage2ReviewerComment
+  );
+
+  const totalScore = Number(
+    ((updated.stage1Total || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
+  );
+
+  const webhookResult = await sendDiscordPromotionWebhook({
+    eventTitle: '2차 구술 면접 점수 확정 (최종 인가 대기)',
+    applicationId: updated.id,
+    documentNumber: updated.documentNumber,
+    applicantRoblox: updated.robloxNickname,
+    applicantDiscord: updated.discordUsername,
+    unitName: updated.unitName,
+    currentRank: updated.currentRank,
+    targetRank: updated.targetRank,
+    status: updated.status,
+    actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
+    summaryNote: `2차 점수 ${updated.stage2FinalScore}/50점 확정 (총합 ${totalScore}/100점). 처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.`,
+  });
+
+  return NextResponse.json({ application: updated, webhook: webhookResult });
+}

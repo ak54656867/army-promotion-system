@@ -1,0 +1,54 @@
+import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
+import { canReviewStage1Or2 } from '@/lib/constants';
+import { getInterviewEngine } from '@/lib/ai/interview-engine';
+import { getPromotionRepository } from '@/lib/repository';
+
+export async function POST(
+  _request: Request,
+  context: { params: Promise<{ applicationId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  }
+
+  const { applicationId } = await context.params;
+  const repo = getPromotionRepository();
+  const application = await repo.getApplicationById(applicationId);
+
+  if (!application) {
+    return NextResponse.json({ error: '진급 신청서를 찾을 수 없습니다.' }, { status: 404 });
+  }
+
+  const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
+  const isBoard = canReviewStage1Or2(user.role);
+
+  if (!isOwner && !isBoard) {
+    return NextResponse.json(
+      { error: '본인에게 배정된 2차 웹 AI 구술 면접만 응시할 수 있습니다.' },
+      { status: 403 }
+    );
+  }
+
+  if (
+    application.status !== 'STAGE2_INTERVIEW_PENDING' &&
+    application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS'
+  ) {
+    const existingSession = await repo.getInterviewSessionByApplicationId(applicationId);
+    if (existingSession) {
+      return NextResponse.json({ session: existingSession, application });
+    }
+    return NextResponse.json(
+      { error: '1차 심의를 통과(35점 이상)한 대상자만 2차 AI 구술 면접을 시작할 수 있습니다.' },
+      { status: 409 }
+    );
+  }
+
+  const engine = getInterviewEngine();
+  const questionsPlan = engine.buildQuestionsPlan(application);
+  const session = await repo.startOrResumeInterviewSession(user, applicationId, questionsPlan);
+  const refreshedApp = await repo.getApplicationById(applicationId);
+
+  return NextResponse.json({ session, application: refreshedApp });
+}

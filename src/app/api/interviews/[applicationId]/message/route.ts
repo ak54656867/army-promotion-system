@@ -1,0 +1,157 @@
+import { NextResponse } from 'next/server';
+import { getCurrentUser } from '@/lib/auth';
+import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
+import { getInterviewEngine } from '@/lib/ai/interview-engine';
+import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { getPromotionRepository } from '@/lib/repository';
+import { interviewAnswerSchema } from '@/lib/validators';
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ applicationId: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  }
+
+  const { applicationId } = await context.params;
+  const repo = getPromotionRepository();
+  const application = await repo.getApplicationById(applicationId);
+  const session = await repo.getInterviewSessionByApplicationId(applicationId);
+
+  if (!application || !session) {
+    return NextResponse.json({ error: '진행 중인 면접 세션을 찾을 수 없습니다.' }, { status: 404 });
+  }
+
+  const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
+  const isBoard = canReviewStage1Or2(user.role);
+  if (!isOwner && !isBoard) {
+    return NextResponse.json({ error: '면접 응답 권한이 없습니다.' }, { status: 403 });
+  }
+
+  if (session.status !== 'IN_PROGRESS') {
+    return NextResponse.json({ error: '이미 종료된 면접 세션입니다.' }, { status: 409 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = interviewAnswerSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? '답변을 확인하세요.' },
+      { status: 400 }
+    );
+  }
+
+  const qIndex = session.currentQuestionIndex;
+  const currentQ = session.questionsPlan[qIndex];
+  if (!currentQ) {
+    return NextResponse.json({ error: '현재 문항 정보를 찾을 수 없습니다.' }, { status: 400 });
+  }
+
+  // 현재 문항에 이미 꼬리질문이 출제되었는지 확인
+  const hasFollowUpAlready = session.messages.some(
+    (m) => m.questionIndex === qIndex && m.messageType === 'followup'
+  );
+
+  // 1. 응시자 답변 저장
+  await repo.appendInterviewMessage({
+    sessionId: session.id,
+    questionIndex: qIndex,
+    sender: 'applicant',
+    messageType: 'answer',
+    content: parsed.data.timedOut
+      ? `${parsed.data.content} [시간 만료 자동 제출]`
+      : parsed.data.content,
+    elapsedSeconds: parsed.data.elapsedSeconds,
+  });
+
+  if (parsed.data.timedOut) {
+    await repo.recordIntegrityEvent(applicationId, {
+      type: 'TIME_EXPIRED',
+      questionIndex: qIndex,
+      timestamp: new Date().toISOString(),
+      detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
+    });
+  }
+
+  const engine = getInterviewEngine();
+
+  // 2-A. 꼬리질문 미출제 상태 -> 꼬리질문 발송
+  if (!hasFollowUpAlready) {
+    const followUpText = await engine.generateFollowUpOrTransition({
+      application,
+      question: currentQ,
+      applicantAnswer: parsed.data.content,
+      isFollowUpPhase: false,
+    });
+
+    await repo.appendInterviewMessage({
+      sessionId: session.id,
+      questionIndex: qIndex,
+      sender: 'ai',
+      messageType: 'followup',
+      content: followUpText,
+      elapsedSeconds: null,
+    });
+
+    const refreshed = await repo.getInterviewSessionByApplicationId(applicationId);
+    return NextResponse.json({ session: refreshed, completed: false });
+  }
+
+  // 2-B. 다음 본문 문항이 남은 경우 -> 다음 문항 출제
+  const nextIndex = qIndex + 1;
+  if (nextIndex < session.questionsPlan.length) {
+    const nextQ = session.questionsPlan[nextIndex];
+    await repo.appendInterviewMessage({
+      sessionId: session.id,
+      questionIndex: nextIndex,
+      sender: 'ai',
+      messageType: 'question',
+      content: nextQ.prompt,
+      elapsedSeconds: null,
+      nextQuestionIndex: nextIndex,
+    });
+
+    const refreshed = await repo.getInterviewSessionByApplicationId(applicationId);
+    return NextResponse.json({ session: refreshed, completed: false });
+  }
+
+  // 2-C. 마지막 문항 꼬리질문까지 완료 -> 면접 종료 및 AI 채점 초안 자동 생성
+  const latestSession = await repo.getInterviewSessionByApplicationId(applicationId);
+  const evaluation = await engine.evaluateInterviewTranscript({
+    application,
+    messages: latestSession?.messages ?? session.messages,
+    pasteBlockCount: latestSession?.pasteBlockCount ?? session.pasteBlockCount,
+    tabSwitchCount: latestSession?.tabSwitchCount ?? session.tabSwitchCount,
+  });
+
+  const { session: completedSession, application: updatedApp } =
+    await repo.completeInterviewSession({
+      user,
+      applicationId,
+      aiDraftScore: evaluation.score,
+      aiDraftBreakdown: evaluation.breakdown,
+      aiDraftSummary: evaluation.summary,
+    });
+
+  await sendDiscordPromotionWebhook({
+    eventTitle: '2차 웹 AI 구술 면접 응시 완료',
+    applicationId: updatedApp.id,
+    documentNumber: updatedApp.documentNumber,
+    applicantRoblox: updatedApp.robloxNickname,
+    applicantDiscord: updatedApp.discordUsername,
+    unitName: updatedApp.unitName,
+    currentRank: updatedApp.currentRank,
+    targetRank: updatedApp.targetRank,
+    status: updatedApp.status,
+    actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
+    summaryNote: `2차 면접이 종료되었습니다. (AI 초안 ${evaluation.score}/50점 · 이탈 ${completedSession.tabSwitchCount}회 · 붙여넣기 차단 ${completedSession.pasteBlockCount}회) 심의관 검토 후 최종 점수를 확정하세요.`,
+  });
+
+  return NextResponse.json({
+    session: completedSession,
+    application: updatedApp,
+    completed: true,
+  });
+}

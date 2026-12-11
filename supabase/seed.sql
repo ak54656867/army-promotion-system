@@ -1,0 +1,12 @@
+-- ==============================================================================
+-- 선택 사항: Supabase SQL Editor 에서 초기 시연용 화이트리스트/샘플 데이터 확인용
+-- 실제 운영 시에는 auth.users 생성 후 profiles 에 역할을 부여하세요.
+-- ==============================================================================
+
+-- 예시: auth.users 에 가입된 계정의 역할을 변경하는 명령
+-- update public.profiles set role = 'department_head', unit_name = '육군인사참모부', current_rank = '소장' where email = 'head@army.mil.example';
+-- update public.profiles set role = 'director', unit_name = '육군인사참모부', current_rank = '준장' where email = 'director@army.mil.example';
+-- update public.profiles set role = 'reviewer', unit_name = '육군인사참모부', current_rank = '대령' where email = 'reviewer@army.mil.example';
+-- update public.profiles set role = 'liaison', unit_name = '육군연락망', current_rank = '소령' where email = 'liaison@army.mil.example';
+-- update public.profiles set role = 'commander', unit_name = '제1보병사단', current_rank = '소장' where email = 'commander1@army.mil.example';
+-- update public.profiles set role = 'chief_of_staff', unit_name = '제1보병사단', current_rank = '대령' where email = 'cos1@army.mil.example';

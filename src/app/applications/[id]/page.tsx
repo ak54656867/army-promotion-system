@@ -1,0 +1,77 @@
+import Link from 'next/link';
+import { AuthenticatedShell } from '@/components/AuthenticatedShell';
+import { ApplicationDetailClient } from '@/components/ApplicationDetailClient';
+import { canReviewStage1Or2 } from '@/lib/constants';
+import { getPromotionRepository } from '@/lib/repository';
+
+export const dynamic = 'force-dynamic';
+
+export default async function ApplicationDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+
+  return (
+    <AuthenticatedShell>
+      {async ({ user }) => {
+        const repo = getPromotionRepository();
+        const application = await repo.getApplicationById(id);
+
+        if (!application) {
+          return (
+            <div className="rounded-lg border border-[#dce1da] bg-white p-8 text-center">
+              <h1 className="text-lg font-bold text-[#17201c]">
+                심의 문서를 찾을 수 없습니다
+              </h1>
+              <Link
+                href="/"
+                className="mt-4 inline-block rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white"
+              >
+                목록으로 이동
+              </Link>
+            </div>
+          );
+        }
+
+        const isBoardOrLiaison = canReviewStage1Or2(user.role) || user.role === 'liaison';
+        const isUnitCommander =
+          (user.role === 'commander' || user.role === 'chief_of_staff') &&
+          application.unitName === user.unitName;
+        const isOwner =
+          user.role === 'applicant' && application.discordId === user.discordId;
+
+        if (!isBoardOrLiaison && !isUnitCommander && !isOwner) {
+          return (
+            <div className="rounded-lg border border-rose-200 bg-white p-8 text-center">
+              <h1 className="text-lg font-bold text-[#17201c]">열람 권한이 없습니다</h1>
+              <p className="mt-2 text-sm text-[#54625a]">
+                본인 신청 건 또는 소속 부대({user.unitName}) 대상자 문서만 열람할 수 있습니다.
+              </p>
+              <Link
+                href="/"
+                className="mt-4 inline-block rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white"
+              >
+                상황판으로 이동
+              </Link>
+            </div>
+          );
+        }
+
+        const interview =
+          canReviewStage1Or2(user.role) || isOwner
+            ? await repo.getInterviewSessionByApplicationId(application.id)
+            : null;
+
+        return (
+          <ApplicationDetailClient
+            user={user}
+            initialApplication={application}
+            initialInterview={interview}
+          />
+        );
+      }}
+    </AuthenticatedShell>
+  );
+}
