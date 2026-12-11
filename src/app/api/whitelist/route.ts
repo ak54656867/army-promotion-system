@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { canManageWhitelist, ROLE_LABELS } from '@/lib/constants';
+import { ARMY_RANKS, ARMY_UNITS, canManageWhitelist, ROLE_LABELS } from '@/lib/constants';
 import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { createWhitelistSchema } from '@/lib/validators';
@@ -35,6 +35,18 @@ export async function POST(request: Request) {
       { error: parsed.error.issues[0]?.message ?? '입력값을 확인하세요.' },
       { status: 400 }
     );
+  }
+
+  const currentRankIndex = ARMY_RANKS.indexOf(parsed.data.currentRank as (typeof ARMY_RANKS)[number]);
+  const targetRankIndex = ARMY_RANKS.indexOf(parsed.data.targetRank as (typeof ARMY_RANKS)[number]);
+  if (currentRankIndex < 0 || targetRankIndex < 0) {
+    return NextResponse.json({ error: '현재 계급과 진급 계급을 목록에서 선택하세요.' }, { status: 400 });
+  }
+  if (targetRankIndex <= currentRankIndex) {
+    return NextResponse.json({ error: '진급 계급은 현재 계급보다 높게 선택해야 합니다.' }, { status: 400 });
+  }
+  if (!ARMY_UNITS.includes(parsed.data.unitName as (typeof ARMY_UNITS)[number])) {
+    return NextResponse.json({ error: '등록된 부대를 선택하세요.' }, { status: 400 });
   }
 
   try {
