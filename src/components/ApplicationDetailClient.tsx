@@ -514,7 +514,7 @@ export function ApplicationDetailClient({
           )}
         </div>
 
-        {isUnitCommander && app.status !== 'WHITELISTED' ? (
+        {isUnitCommander && (app.status === 'STAGE1_SUBMITTED' || app.status === 'STAGE1_REVIEWING') ? (
           <form onSubmit={handleCommanderSave} className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-4">
               <div>
@@ -979,8 +979,7 @@ export function ApplicationDetailClient({
           </div>
 
           {isFinalDecider &&
-            (app.status === 'FINAL_APPROVAL_PENDING' ||
-              app.status === 'STAGE2_REVIEW_PENDING') && (
+            app.status === 'FINAL_APPROVAL_PENDING' && (
               <div className="no-print mt-4 space-y-3 rounded-md border border-[#dfd4bc] bg-[#faf7f0] p-4">
                 <label
                   htmlFor="final-decision-comment"
