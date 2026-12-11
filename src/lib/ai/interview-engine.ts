@@ -131,6 +131,104 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
     breakdown: InterviewAiDraftBreakdown;
     summary: string;
   }> {
+    const apiKey = process.env.AI_API_KEY;
+    if (process.env.AI_PROVIDER === 'openai' && apiKey) {
+      try {
+        const response = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: process.env.AI_MODEL || 'gpt-4o-mini',
+            temperature: 0.2,
+            max_tokens: 900,
+            response_format: { type: 'json_object' },
+            messages: [
+              {
+                role: 'system',
+                content: [
+                  '당신은 육군인사참모부 2차 진급 구술면접의 보조 평가관입니다.',
+                  '답변 내용과 질문 적합성을 근거로 객관적인 채점 초안을 작성하고, 답변 길이나 키워드 개수만으로 점수를 주지 마세요.',
+                  '교리·규정 이해 15점, 지휘 판단 15점, 군인정신·청렴성 10점, 의사소통·보고 역량 10점으로 평가합니다.',
+                  '무결성 이벤트는 답변 내용 점수와 구분해 integrityEthics 평가에 제한적으로 반영하고, 자동 탈락을 단정하지 마세요.',
+                  '최종 결정은 인간 심의관이 하므로 반드시 가채점으로 표현하세요.',
+                  'JSON 키: doctrineAccuracy, commandJudgment, integrityEthics, communicationClarity, strengths(문자열 배열), concerns(문자열 배열), integrityAssessment, summary.',
+                ].join(' '),
+              },
+              {
+                role: 'user',
+                content: JSON.stringify({
+                  applicant: {
+                    robloxNickname: params.application.robloxNickname,
+                    unitName: params.application.unitName,
+                    currentRank: params.application.currentRank,
+                    targetRank: params.application.targetRank,
+                    currentPosition: params.application.currentPosition,
+                    serviceHistorySummary: params.application.serviceHistorySummary,
+                  },
+                  transcript: params.messages.map((message) => ({
+                    questionIndex: message.questionIndex,
+                    sender: message.sender,
+                    type: message.messageType,
+                    content: message.content,
+                  })),
+                  integrity: {
+                    pasteBlockCount: params.pasteBlockCount,
+                    tabSwitchCount: params.tabSwitchCount,
+                  },
+                  outputRules: {
+                    doctrineAccuracy: '0~15',
+                    commandJudgment: '0~15',
+                    integrityEthics: '0~10',
+                    communicationClarity: '0~10',
+                    strengths: '문자열 배열',
+                    concerns: '문자열 배열',
+                    integrityAssessment: '무결성 기록에 대한 설명',
+                    summary: '심의관이 검토할 한국어 요약',
+                  },
+                }),
+              },
+            ],
+          }),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          const raw = data.choices?.[0]?.message?.content;
+          if (typeof raw === 'string' && raw.trim()) {
+            const parsed = JSON.parse(raw);
+            const clamp = (value: unknown, max: number) =>
+              Math.min(max, Math.max(0, Number.isFinite(Number(value)) ? Number(value) : 0));
+            const breakdown: InterviewAiDraftBreakdown = {
+              doctrineAccuracy: clamp(parsed.doctrineAccuracy, 15),
+              commandJudgment: clamp(parsed.commandJudgment, 15),
+              integrityEthics: clamp(parsed.integrityEthics, 10),
+              communicationClarity: clamp(parsed.communicationClarity, 10),
+              strengths: Array.isArray(parsed.strengths) ? parsed.strengths.filter((v: unknown): v is string => typeof v === 'string').slice(0, 8) : [],
+              concerns: Array.isArray(parsed.concerns) ? parsed.concerns.filter((v: unknown): v is string => typeof v === 'string').slice(0, 8) : [],
+              integrityAssessment: typeof parsed.integrityAssessment === 'string' ? parsed.integrityAssessment.slice(0, 1000) : '심의관 확인 필요',
+            };
+            const score = Number((
+              breakdown.doctrineAccuracy +
+              breakdown.commandJudgment +
+              breakdown.integrityEthics +
+              breakdown.communicationClarity
+            ).toFixed(1));
+            return {
+              score,
+              breakdown,
+              summary: typeof parsed.summary === 'string'
+                ? parsed.summary.slice(0, 3000)
+                : `OpenAI가 면접 답변을 분석해 ${score}/50점의 가채점 초안을 생성했습니다. 최종 점수는 심의관이 확정해야 합니다.`,
+            };
+          }
+        }
+      } catch {
+        // OpenAI 호출/응답 오류 시 아래의 로컬 평가 초안으로 안전하게 대체
+      }
+    }
+
     const applicantAnswers = params.messages.filter((m) => m.sender === 'applicant');
     const avgLength =
       applicantAnswers.length > 0
