@@ -54,7 +54,7 @@ export function LoginClient({ supabaseReady, initialError = '' }: LoginClientPro
           <button type="button" onClick={handleDiscordLogin} disabled={loading || !supabaseReady} className="flex w-full items-center justify-center gap-2 rounded-md bg-[#5865F2] px-4 py-3.5 text-sm font-bold text-white transition hover:bg-[#4752c4] disabled:cursor-not-allowed disabled:opacity-50">
             <MessageCircle className="h-5 w-5" />{loading ? 'Discord로 이동 중...' : 'Discord로 로그인'}
           </button>
-          {!supabaseReady && <p className="text-xs leading-relaxed text-rose-700">Supabase 환경변수가 아직 연결되지 않았습니다. NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY를 설정해야 합니다.</p>}
+          {!supabaseReady && <p className="text-xs leading-relaxed text-rose-700">Supabase 환경변수가 아직 연결되지 않았습니다. NEXT_PUBLIC_SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY를 설정해야 합니다.</p>}
           <div className="border-t border-[#edf0eb] pt-4 text-center text-[11px] leading-relaxed text-[#879189]">접속 권한은 담당 부서의 확인 및 승인 후 부여됩니다.<br />본 시스템은 Discord OAuth 인증을 사용합니다.</div>
         </div>
       </section>
