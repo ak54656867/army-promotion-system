@@ -39,7 +39,7 @@ export function AccountRequestForm({ discordName, existingStatus, rejectionReaso
         <div><label className="text-xs font-semibold">현재 계급</label><select required value={currentRank} onChange={e=>setCurrentRank(e.target.value)} className="mt-1 w-full rounded-md border bg-white px-3 py-2 text-sm">{ARMY_RANKS.map(rank=><option key={rank}>{rank}</option>)}</select></div>
         {requestType !== 'personnel_staff' ? <div><label className="text-xs font-semibold">소속 부대</label><select required value={unitName} onChange={e=>setUnitName(e.target.value)} className="mt-1 w-full rounded-md border bg-white px-3 py-2 text-sm">{ARMY_UNITS.filter(unit=>unit!=='육군인사참모부').map(unit=><option key={unit}>{unit}</option>)}</select></div> : <p className="rounded-md bg-[#f5f7f4] p-3 text-xs text-[#647168]">소속 부대는 육군인사참모부로 자동 지정됩니다.</p>}
         <button disabled={loading} className="w-full rounded-md bg-[#1c3127] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{loading?'신청 중...':(existingStatus === 'pending' || submitted ? '신청 정보 재제출' : '가입 신청 제출')}</button>
-      </form>}
+      </form>
       {message && <p className="rounded-md bg-[#f3f5f2] p-3 text-sm text-[#314038]">{message}</p>}<p className="text-xs leading-relaxed text-[#78847c]">제출 정보는 계정 권한 확인 및 시스템 운영 목적으로만 사용됩니다.</p>
     </div>
   </div>;
