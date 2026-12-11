@@ -157,6 +157,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
   async evaluateInterviewTranscript(params: {
     application: PromotionApplication;
     messages: InterviewMessage[];
+    questionsPlan: InterviewQuestionItem[];
     pasteBlockCount: number;
     tabSwitchCount: number;
   }): Promise<{ score: number; breakdown: InterviewAiDraftBreakdown; summary: string }> {
@@ -196,10 +197,12 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
                 role: 'user',
                 content: JSON.stringify({
                   applicant: { rank: `${params.application.currentRank} → ${params.application.targetRank}`, unit: params.application.unitName },
-                  questions: params.messages.filter((m) => m.sender === 'ai' && m.messageType === 'question').map((m) => ({
-                    index: m.questionIndex,
-                    question: m.content,
-                    rubric: params.messages.find((x) => x.questionIndex === m.questionIndex && x.messageType === 'system' && x.content.startsWith('RUBRIC:'))?.content,
+                  questions: params.questionsPlan.map((q) => ({
+                    index: q.index,
+                    type: q.questionType,
+                    question: q.prompt,
+                    rubric: q.rubric,
+                    maxScore: q.maxScore,
                   })),
                   transcript: params.messages.filter((m) => m.messageType !== 'system').map((m) => ({
                     questionIndex: m.questionIndex, sender: m.sender, type: m.messageType,
