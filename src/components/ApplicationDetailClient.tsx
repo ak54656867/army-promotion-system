@@ -997,7 +997,7 @@ export function ApplicationDetailClient({
               className="mt-5 space-y-3 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4"
             >
               <h3 className="text-xs font-bold text-[#17201c]">
-                심의관 심의관 2명 이상 독립 채점 평균 확정 (50점 만점)
+                심의관 2명 이상 독립 채점 평균 확정 (50점 만점)
               </h3>
               <div className="grid gap-3 sm:grid-cols-4">
                 <div>
