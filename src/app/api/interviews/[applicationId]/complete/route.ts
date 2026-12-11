@@ -34,6 +34,13 @@ export async function POST(
   if (isOwner && !isBoard) {
     return NextResponse.json({ error: '응시자는 모든 면접 문항을 완료해야 종료할 수 있습니다.' }, { status: 403 });
   }
+  const answeredIndexes = new Set(
+    session.messages.filter((message) => message.sender === 'applicant' && message.messageType === 'answer')
+      .map((message) => message.questionIndex)
+  );
+  if (session.questionsPlan.length !== 4 || [0, 1, 2, 3].some((index) => !answeredIndexes.has(index))) {
+    return NextResponse.json({ error: '공통 질문 2개와 개별 맞춤 질문 2개, 총 4문항의 답변이 모두 기록된 후 면접을 종료할 수 있습니다.' }, { status: 409 });
+  }
 
   const engine = getInterviewEngine();
   const evaluation = await engine.evaluateInterviewTranscript({
