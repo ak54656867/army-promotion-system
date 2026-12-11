@@ -3,9 +3,11 @@ export type UserRole =
   | 'applicant'        // 진급신청자
   | 'commander'        // 부대장
   | 'chief_of_staff'   // 참모장
-  | 'reviewer'         // 심의관
-  | 'director'         // 처장
-  | 'department_head'; // 부장
+  | 'personnel_review_officer' // 인사심의담당관
+  | 'personnel_review_chief'   // 인사심의처장
+  | 'department_head';         // 인사참모부장
+// Legacy values remain readable for existing profiles during migration.
+
 
 export type PromotionStatus =
   | 'WHITELISTED'
