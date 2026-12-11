@@ -15,9 +15,11 @@ begin
       'applicant',        -- 진급신청자
       'commander',        -- 부대장
       'chief_of_staff',   -- 참모장
-      'reviewer',         -- 심의관
-      'director',         -- 처장
-      'department_head'   -- 부장
+      'reviewer',         -- legacy 심의관
+      'director',         -- legacy 처장
+      'personnel_review_officer', -- 인사심의담당관
+      'personnel_review_chief',   -- 인사심의처장
+      'department_head'   -- 인사참모부장
     );
   end if;
 
@@ -303,18 +305,15 @@ create policy "profiles_self_or_staff_select"
   on public.profiles for select
   using (
     id = auth.uid()
-    or public.current_user_role() in ('liaison', 'reviewer', 'director', 'department_head')
+    or public.current_user_role() in ('liaison', 'reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
     or (
       public.current_user_role() in ('commander', 'chief_of_staff')
       and unit_name = public.current_user_unit()
     )
   );
 
+-- Profile identity, rank, unit and role fields are server-managed.
 drop policy if exists "profiles_self_update" on public.profiles;
-create policy "profiles_self_update"
-  on public.profiles for update
-  using (id = auth.uid())
-  with check (id = auth.uid() and role = public.current_user_role());
 
 -- [promotion_whitelists 정책]
 -- 육군연락망·심의관·처장·부장은 전체 열람, 부대장/참모장은 소속 부대만, 신청자는 본인 화이트리스트만
@@ -322,7 +321,7 @@ drop policy if exists "whitelist_role_scoped_select" on public.promotion_whiteli
 create policy "whitelist_role_scoped_select"
   on public.promotion_whitelists for select
   using (
-    public.current_user_role() in ('liaison', 'reviewer', 'director', 'department_head')
+    public.current_user_role() in ('liaison', 'reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
     or (
       public.current_user_role() in ('commander', 'chief_of_staff')
       and unit_name = public.current_user_unit()
@@ -336,23 +335,16 @@ create policy "whitelist_role_scoped_select"
     )
   );
 
--- 대상자 등록/수정은 육군연락망(및 상위 결재권자)만 허용
+-- Whitelist writes are handled by server API routes using the service role.
 drop policy if exists "whitelist_liaison_insert" on public.promotion_whitelists;
-create policy "whitelist_liaison_insert"
-  on public.promotion_whitelists for insert
-  with check (public.current_user_role() in ('liaison', 'director', 'department_head'));
-
 drop policy if exists "whitelist_liaison_update" on public.promotion_whitelists;
-create policy "whitelist_liaison_update"
-  on public.promotion_whitelists for update
-  using (public.current_user_role() in ('liaison', 'director', 'department_head'));
 
 -- [promotion_applications 정책]
 drop policy if exists "applications_role_scoped_select" on public.promotion_applications;
 create policy "applications_role_scoped_select"
   on public.promotion_applications for select
   using (
-    public.current_user_role() in ('reviewer', 'director', 'department_head', 'liaison')
+    public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head', 'liaison')
     or (
       public.current_user_role() in ('commander', 'chief_of_staff')
       and unit_name = public.current_user_unit()
@@ -366,42 +358,17 @@ create policy "applications_role_scoped_select"
     )
   );
 
--- 신청서 최초 생성/제출은 본인 화이트리스트가 활성 상태인 경우에만 가능
+-- Application identity, scores and workflow state are server-managed.
 drop policy if exists "applications_applicant_update" on public.promotion_applications;
-create policy "applications_applicant_update"
-  on public.promotion_applications for update
-  using (
-    public.current_user_role() = 'applicant'
-    and status = 'WHITELISTED'
-    and (
-      applicant_profile_id = auth.uid()
-      or discord_id = public.current_user_discord_id()
-    )
-  );
-
--- 부대장/참모장은 본인 소속 부대원 건에 한해 업데이트 허용 (서버 API가 컬럼 범위 추가 검증)
 drop policy if exists "applications_commander_unit_update" on public.promotion_applications;
-create policy "applications_commander_unit_update"
-  on public.promotion_applications for update
-  using (
-    public.current_user_role() in ('commander', 'chief_of_staff')
-    and unit_name = public.current_user_unit()
-  );
-
--- 심의관·처장·부장은 심의/인가 업데이트 허용
 drop policy if exists "applications_board_update" on public.promotion_applications;
-create policy "applications_board_update"
-  on public.promotion_applications for update
-  using (
-    public.current_user_role() in ('reviewer', 'director', 'department_head')
-  );
 
 -- [interview_sessions 정책]
 drop policy if exists "interview_sessions_select" on public.interview_sessions;
 create policy "interview_sessions_select"
   on public.interview_sessions for select
   using (
-    public.current_user_role() in ('reviewer', 'director', 'department_head')
+    public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
     or exists (
       select 1 from public.promotion_applications a
       where a.id = interview_sessions.application_id
@@ -412,28 +379,15 @@ create policy "interview_sessions_select"
     )
   );
 
+-- Interview session writes are server-managed.
 drop policy if exists "interview_sessions_applicant_or_board_write" on public.interview_sessions;
-create policy "interview_sessions_applicant_or_board_write"
-  on public.interview_sessions for all
-  using (
-    public.current_user_role() in ('reviewer', 'director', 'department_head')
-    or exists (
-      select 1 from public.promotion_applications a
-      where a.id = interview_sessions.application_id
-        and a.status in ('STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS')
-        and (
-          a.applicant_profile_id = auth.uid()
-          or a.discord_id = public.current_user_discord_id()
-        )
-    )
-  );
 
 -- [interview_messages 정책]
 drop policy if exists "interview_messages_select" on public.interview_messages;
 create policy "interview_messages_select"
   on public.interview_messages for select
   using (
-    public.current_user_role() in ('reviewer', 'director', 'department_head')
+    public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
     or exists (
       select 1
       from public.interview_sessions s
@@ -446,32 +400,15 @@ create policy "interview_messages_select"
     )
   );
 
+-- Transcript writes are server-managed.
 drop policy if exists "interview_messages_insert" on public.interview_messages;
-create policy "interview_messages_insert"
-  on public.interview_messages for insert
-  with check (
-    public.current_user_role() in ('reviewer', 'director', 'department_head')
-    or exists (
-      select 1
-      from public.interview_sessions s
-      join public.promotion_applications a on a.id = s.application_id
-      where s.id = interview_messages.session_id
-        and s.status = 'IN_PROGRESS'
-        and (
-          a.applicant_profile_id = auth.uid()
-          or a.discord_id = public.current_user_discord_id()
-        )
-    )
-  );
 
 -- [audit_logs 정책]
 -- 감사 로그는 심의관·처장·부장·육군연락망만 조회 가능, 수정/삭제 불가(Append-only)
 drop policy if exists "audit_logs_read_authorized" on public.audit_logs;
 create policy "audit_logs_read_authorized"
   on public.audit_logs for select
-  using (public.current_user_role() in ('liaison', 'reviewer', 'director', 'department_head'));
+  using (public.current_user_role() in ('liaison', 'reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head'));
 
+-- Audit writes are server-managed and append-only.
 drop policy if exists "audit_logs_insert_authenticated" on public.audit_logs;
-create policy "audit_logs_insert_authenticated"
-  on public.audit_logs for insert
-  with check (auth.uid() is not null);
