@@ -28,6 +28,14 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
+  if (existing.status !== 'STAGE2_REVIEW_PENDING') {
+    return NextResponse.json({ error: '면접이 정상 종료되어 2차 심의 대기 상태인 건만 점수를 확정할 수 있습니다.' }, { status: 409 });
+  }
+  const session = await repo.getInterviewSessionByApplicationId(applicationId);
+  if (!session || session.status !== 'COMPLETED') {
+    return NextResponse.json({ error: '완료된 면접 기록을 확인할 수 없습니다.' }, { status: 409 });
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = finalizeStage2ScoreSchema.safeParse(body);
   if (!parsed.success) {
