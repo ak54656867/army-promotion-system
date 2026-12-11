@@ -14,7 +14,7 @@ export interface Stage1EvaluatorProvider {
 
 export interface InterviewEngineProvider {
   readonly providerName: string;
-  buildQuestionsPlan(application: PromotionApplication): InterviewQuestionItem[];
+  buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]>;
   generateFollowUpOrTransition(params: {
     application: PromotionApplication;
     question: InterviewQuestionItem;
@@ -24,6 +24,7 @@ export interface InterviewEngineProvider {
   evaluateInterviewTranscript(params: {
     application: PromotionApplication;
     messages: InterviewMessage[];
+    questionsPlan: InterviewQuestionItem[];
     pasteBlockCount: number;
     tabSwitchCount: number;
   }): Promise<{
