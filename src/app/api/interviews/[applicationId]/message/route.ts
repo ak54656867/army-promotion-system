@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
+import { ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
@@ -25,9 +25,11 @@ export async function POST(
   }
 
   const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
-  const isBoard = canReviewStage1Or2(user.role);
-  if (!isOwner && !isBoard) {
-    return NextResponse.json({ error: '면접 응답 권한이 없습니다.' }, { status: 403 });
+  if (!isOwner) {
+    return NextResponse.json({ error: '면접 답변은 배정된 신청자 본인만 제출할 수 있습니다.' }, { status: 403 });
+  }
+  if (application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+    return NextResponse.json({ error: '2차 면접 진행 상태가 아닙니다.' }, { status: 409 });
   }
 
   if (session.status !== 'IN_PROGRESS') {
