@@ -253,7 +253,7 @@ export function InterviewRoomClient({
             <li className="flex items-start gap-2">
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#8f6f32]" />
               <span>
-                <strong>문항 구성 및 제한 시간:</strong> 총 5개 매뉴얼 영역(본문 질문 + AI 꼬리질문 각 1회)으로 진행되며, 문항별 제한 시간(120~150초) 만료 시 자동 제출됩니다.
+                <strong>문항 구성 및 제한 시간:</strong> 공통 질문 2개(무작위 선정)와 1차 서류 기반 맞춤 질문 2개, 총 4문항으로 진행되며, 문항별 제한 시간(120~150초) 만료 시 자동 제출됩니다.
               </span>
             </li>
             <li className="flex items-start gap-2">
@@ -365,13 +365,13 @@ export function InterviewRoomClient({
         <div>
           <p className="font-mono text-xs text-[#b7c6bd]">
             {application.documentNumber} · 문항 {session.currentQuestionIndex + 1} /{' '}
-            {session.totalQuestions} ({isFollowUpNow ? '꼬리질문 단계' : '본문 질문 단계'})
+            {session.totalQuestions} ({isFollowUpNow ? '추가 확인 질문' : currentQuestion?.questionType === 'PERSONAL' ? '개별 맞춤 질의' : '공통 질의'})
           </p>
           <h1 className="mt-0.5 text-base font-bold">
             {currentQuestion?.category ?? '2차 웹 AI 구술 면접'}
           </h1>
           {currentQuestion && (
-            <p className="text-xs text-[#d6c294]">근거: {currentQuestion.manualRef}</p>
+            <div className="mt-1 flex flex-wrap gap-2 text-xs text-[#d6c294]"><span>배점: {currentQuestion.maxScore ?? (session.currentQuestionIndex < 2 ? 10 : 15)}점</span><span>·</span><span>근거: {currentQuestion.manualRef}</span></div>
           )}
         </div>
 
