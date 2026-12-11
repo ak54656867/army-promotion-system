@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { canReviewStage1Or2 } from '@/lib/constants';
 import { getPromotionRepository } from '@/lib/repository';
 import { integrityEventSchema } from '@/lib/validators';
 
@@ -22,9 +21,12 @@ export async function POST(
   }
 
   const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
-  const isBoard = canReviewStage1Or2(user.role);
-  if (!isOwner && !isBoard) {
-    return NextResponse.json({ error: '권한이 없습니다.' }, { status: 403 });
+  if (!isOwner) {
+    return NextResponse.json({ error: '응시자 본인의 면접 무결성 기록만 접수할 수 있습니다.' }, { status: 403 });
+  }
+  const session = await repo.getInterviewSessionByApplicationId(applicationId);
+  if (!session || session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+    return NextResponse.json({ error: '진행 중인 면접 세션이 아닙니다.' }, { status: 409 });
   }
 
   const body = await request.json().catch(() => null);
