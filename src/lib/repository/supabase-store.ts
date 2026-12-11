@@ -216,6 +216,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         current_rank: input.currentRank,
         target_rank: input.targetRank,
         unit_name: input.unitName,
+        commander_opinion_text: input.notes,
       })
       .select('*')
       .single();
