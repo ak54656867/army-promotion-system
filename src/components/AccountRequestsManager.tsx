@@ -9,7 +9,7 @@ export function AccountRequestsManager({initialRequests,canAssignRoles}:{initial
  async function process(id:string,action:'approve'|'reject') {
   let rejectionReason=''; if(action==='reject'){rejectionReason=window.prompt('반려 사유를 입력하세요.')?.trim()??'';if(rejectionReason.length<3)return;}
   setBusyId(id);setError('');
-  try {const response=await fetch(`/api/account-requests/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,rejectionReason,role:selectedRoles[id]??'applicant'})});const data=await response.json();if(!response.ok){setError(data.error??'처리에 실패했습니다.');return;}setRequests(items=>items.map(item=>item.id===id?{...item,status:action==='approve'?'approved':'rejected',rejection_reason:rejectionReason||null}:item));router.refresh();}
+  try {const response=await fetch(`/api/account-requests/${id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,rejectionReason,role:selectedRoles[id]??(requests.find(item=>item.id===id)?.request_type==='army_liaison'?'commander':requests.find(item=>item.id===id)?.request_type==='personnel_staff'?'reviewer':'applicant')})});const data=await response.json();if(!response.ok){setError(data.error??'처리에 실패했습니다.');return;}setRequests(items=>items.map(item=>item.id===id?{...item,status:action==='approve'?'approved':'rejected',rejection_reason:rejectionReason||null}:item));router.refresh();}
   catch{setError('네트워크 오류가 발생했습니다.');}finally{setBusyId(null);}
  }
  const pending=requests.filter(item=>item.status==='pending');
