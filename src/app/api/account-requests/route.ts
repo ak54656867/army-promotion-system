@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
 
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
-  const initialAdminDiscordId = process.env.INITIAL_ADMIN_DISCORD_ID || '210385093628264448';
+  const initialAdminDiscordId = '210385093628264448';
   if (initialAdminDiscordId && discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
     const { data: existingHead } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
     if (!existingHead) {
