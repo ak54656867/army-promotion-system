@@ -29,9 +29,9 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  if (existing.status !== 'FINAL_APPROVAL_PENDING' && existing.status !== 'STAGE2_REVIEW_PENDING') {
+  if (existing.status !== 'FINAL_APPROVAL_PENDING') {
     return NextResponse.json(
-      { error: '2차 면접 심의가 완료된 건에 한해 최종 인가/반려 결정을 진행할 수 있습니다.' },
+      { error: '2차 면접 심의관 점수 확정까지 완료되어 최종 인가 대기 상태인 건만 결재할 수 있습니다.' },
       { status: 409 }
     );
   }
