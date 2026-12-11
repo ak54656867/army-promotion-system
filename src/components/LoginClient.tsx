@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Shield, MessageCircle } from 'lucide-react';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 interface LoginClientProps {
   demoMode: boolean;
@@ -27,24 +26,13 @@ export function LoginClient({ supabaseReady, initialError = '' }: LoginClientPro
   const [message, setMessage] = useState(errorMessages[initialError] ?? '');
 
   async function handleDiscordLogin() {
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) {
-      setMessage('로그인 서버 설정이 완료되지 않았습니다. 관리자에게 Supabase URL과 Anon Key 설정을 요청하세요.');
+    if (!supabaseReady) {
+      setMessage('로그인 서버 설정이 완료되지 않았습니다. 관리자에게 Supabase 설정을 요청하세요.');
       return;
     }
     setLoading(true);
     setMessage('');
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'discord',
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-        scopes: 'identify email',
-      },
-    });
-    if (error) {
-      setLoading(false);
-      setMessage(`Discord 인증을 시작하지 못했습니다: ${error.message}`);
-    }
+    window.location.assign('/api/auth/discord');
   }
 
   return (
