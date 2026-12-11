@@ -8,7 +8,11 @@
 
 1. [Supabase](https://supabase.com)에서 새 프로젝트 생성 (리전: `Northeast Asia (Seoul)` 권장).
 2. 좌측 메뉴 **SQL Editor → New Query**에서 [`supabase/schema.sql`](./supabase/schema.sql) 전체를 실행합니다.
-3. 이어서 [`supabase/onboarding.sql`](./supabase/onboarding.sql) 전체를 실행합니다. Discord 최초 가입 신청 및 승인 대기 테이블을 생성합니다.
+3. 이어서 아래 SQL을 순서대로 실행합니다.
+   - [`supabase/onboarding.sql`](./supabase/onboarding.sql): Discord 최초 가입 신청 및 승인 대기 테이블 생성
+   - [`supabase/20261211_add_current_roles.sql`](./supabase/20261211_add_current_roles.sql): 현재 역할 ENUM 추가 (기존 DB에만 필요)
+   - [`supabase/20261211_lock_direct_writes.sql`](./supabase/20261211_lock_direct_writes.sql): 브라우저에서 프로필·화이트리스트·점수·면접·감사로그를 직접 변경하는 권한 차단 (기존 DB에 반드시 실행)
+   - 새 프로젝트라면 `schema.sql` 실행 후 `onboarding.sql`을 실행하고, 두 날짜별 SQL은 이미 반영된 상태인지 확인합니다. 중복 실행 가능한 항목은 `if not exists` / `drop policy if exists`로 작성되어 있습니다.
    - `profiles`, `promotion_whitelists`, `promotion_applications`, `interview_sessions`, `interview_messages`, `audit_logs` 테이블 및 ENUM, 자동 합계 생성 컬럼(`stage1_total`), `updated_at` 트리거, 역할/소속부대 기반 **RLS 정책**이 일괄 생성됩니다.
 4. **Authentication → Providers → Discord**에서 Discord OAuth를 활성화하고 Discord Developer Portal의 Client ID / Client Secret을 등록합니다.
    - Discord Developer Portal의 OAuth2 Redirect URL에는 `https://<SUPABASE_PROJECT_REF>.supabase.co/auth/v1/callback`을 등록합니다.
@@ -64,8 +68,8 @@ git push -u origin main
 | `NEXT_PUBLIC_APP_URL` | 공개 | 배포된 Vercel 도메인 (예: `https://army-promotion.vercel.app`) — 디스코드 웹훅 링크용 |
 | `NEXT_PUBLIC_DEMO_MODE` | 공개 | 실운영 시 반드시 `false` (시연 테스트 시에만 `true`) |
 | `NEXT_PUBLIC_SUPABASE_URL` | 공개 | Supabase Project URL |
-| `SUPABASE_ANON_KEY` | Config | Supabase Publishable/Anon Key (서버에서 OAuth 시작) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **서버 비밀** | Supabase Service Role Key |
+| `SUPABASE_ANON_KEY` | Config | Supabase Publishable/Anon Key (서버 인증) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **서버 비밀** | Supabase Service Role Key. 필수이며 브라우저 공개 금지 |
 | `DISCORD_WEBHOOK_URL` | **서버 비밀** | 내부 심의 알림 채널 디스코드 웹훅 URL |
 | `DISCORD_FINAL_APPROVAL_WEBHOOK_URL` | **서버 비밀(선택)** | 최종 인가 전용 채널 웹훅 URL |
 | `AI_PROVIDER` | **서버 비밀** | `mock` (초기 1단계) 또는 `openai` |
@@ -92,6 +96,9 @@ git push -u origin main
 - [ ] 실운영 배포 시 `NEXT_PUBLIC_DEMO_MODE=false` 설정 확인
 - [ ] Supabase Discord Provider와 OAuth Redirect URL 설정 확인
 - [ ] `supabase/onboarding.sql` 실행 확인
+- [ ] 기존 DB는 `20261211_add_current_roles.sql` 및 `20261211_lock_direct_writes.sql` 실행 확인
+- [ ] Vercel Production에 `SUPABASE_SERVICE_ROLE_KEY`가 설정되어 있는지 확인 (누락 시 운영 API가 동작하지 않음)
+- [ ] Discord 내부 알림 웹훅과 최종 인가 웹훅을 실제 테스트하고 HTTP 204 응답을 확인
 - [ ] 최초 운영자 프로필의 역할을 안전한 경로로 직접 지정했는지 확인
 - [ ] Supabase Dashboard에서 모든 테이블에 `RLS Enabled` 상태인지 확인
 - [ ] 브라우저 개발자도구 Network/Sources에서 `DISCORD_WEBHOOK_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY` 문자열이 검색되지 않는지 확인
