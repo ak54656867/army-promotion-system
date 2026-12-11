@@ -28,6 +28,12 @@ export async function POST(
   if (!isOwner && !isBoard) {
     return NextResponse.json({ error: '면접 종료 권한이 없습니다.' }, { status: 403 });
   }
+  if (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+    return NextResponse.json({ error: '진행 중인 면접만 종료할 수 있습니다.' }, { status: 409 });
+  }
+  if (isOwner && !isBoard) {
+    return NextResponse.json({ error: '응시자는 모든 면접 문항을 완료해야 종료할 수 있습니다.' }, { status: 403 });
+  }
 
   if (session.status === 'COMPLETED') {
     return NextResponse.json({ session, application });
