@@ -89,7 +89,7 @@ export function ApplicationDetailClient({
   const [panelFeedback, setPanelFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!interview || interview.status !== 'COMPLETED' || !isBoardReviewer) return;
+    if (!interview || interview.status !== 'COMPLETED' || !canReviewStage1Or2(user.role)) return;
     let active = true;
     fetch(`/api/interviews/${app.id}/reviewer-score`)
       .then((res) => res.ok ? res.json() : null)
@@ -108,7 +108,7 @@ export function ApplicationDetailClient({
       })
       .catch(() => undefined);
     return () => { active = false; };
-  }, [app.id, interview, isBoardReviewer]);
+  }, [app.id, interview, user.role]);
 
   // 최종 인가 state
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
