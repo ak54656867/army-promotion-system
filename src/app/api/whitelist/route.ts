@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
-  if (!canManageWhitelist(user.role)) {
+  if (user.role !== 'liaison' && user.role !== 'department_head') {
     return NextResponse.json(
       { error: '대상자 화이트리스트 등록 권한이 없습니다. (육군연락망 전용)' },
       { status: 403 }
