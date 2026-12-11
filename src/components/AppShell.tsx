@@ -81,7 +81,7 @@ export function AppShell({
       href: '/account-requests',
       label: '계정 가입 신청 관리',
       icon: UserPlus,
-      visible: canManageWhitelist(user.role),
+      visible: user.role === 'department_head' || user.role === 'personnel_review_chief',
     },
   ].filter((item) => item.visible);
 
