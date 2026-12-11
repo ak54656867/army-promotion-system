@@ -11,7 +11,7 @@ function getDiscordIdentity(user: {
   const metadata = user.user_metadata ?? {};
   // Supabase identity.id may be an internal UUID, not Discord's numeric snowflake ID.
   const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
-  const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\\d{15,22}$/.test(value)) ?? null;
+  const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\d{15,22}$/.test(value)) ?? null;
   const discordUsername =
     (typeof metadata.full_name === 'string' && metadata.full_name) ||
     (typeof metadata.global_name === 'string' && metadata.global_name) ||
