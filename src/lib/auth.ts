@@ -97,10 +97,8 @@ export const DEMO_USERS: UserProfile[] = [
 ];
 
 export function isDemoModeEnabled(): boolean {
-  if (!isSupabaseConfigured()) {
-    return true;
-  }
-  return process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
+  // Demo role switching must never be available in a production deployment.
+  return process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEMO_MODE === 'true';
 }
 
 function getSigningSecret(): string {
