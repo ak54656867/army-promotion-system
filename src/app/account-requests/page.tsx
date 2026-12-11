@@ -11,6 +11,11 @@ export default async function AccountRequestsPage() {
     const admin = createSupabaseAdminClient();
     if (!admin) return <div className="rounded-lg border bg-white p-6">Supabase Service Role 환경변수가 필요합니다.</div>;
     const { data } = await admin.from('account_requests').select('*').order('created_at', { ascending: false }).limit(200);
-    return <AccountRequestsManager initialRequests={data ?? []} canAssignRoles={user.role === 'department_head' || user.role === 'personnel_review_chief'} />;
+    const rows = data ?? [];
+    const userIds = rows.map((row: { auth_user_id: string }) => row.auth_user_id).filter(Boolean);
+    const { data: profiles } = userIds.length ? await admin.from('profiles').select('id, role').in('id', userIds) : { data: [] };
+    const roleByUserId = new Map((profiles ?? []).map((profile: { id: string; role: string }) => [profile.id, profile.role]));
+    const requests = rows.map((row: { auth_user_id: string }) => ({ ...row, role: roleByUserId.get(row.auth_user_id) ?? 'applicant' }));
+    return <AccountRequestsManager initialRequests={requests} canAssignRoles={user.role === 'department_head' || user.role === 'personnel_review_chief'} canManagePermissions={user.role === 'department_head'} />;
   }}</AuthenticatedShell>;
 }
