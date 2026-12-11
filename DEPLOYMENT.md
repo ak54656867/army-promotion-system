@@ -34,7 +34,7 @@
 6. 운영 계정 생성 후 `public.profiles` 테이블에 역할(`liaison`, `applicant`, `commander`, `chief_of_staff`, `reviewer`, `director`, `department_head`)과 `unit_name`, `discord_id`를 지정합니다 ([`supabase/seed.sql`](./supabase/seed.sql) 참고).
 7. **Project Settings → API**에서 아래 3개 값을 확인합니다:
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
-   - `anon public key` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `anon public key` → `SUPABASE_ANON_KEY`
    - `service_role secret key` → `SUPABASE_SERVICE_ROLE_KEY` (**절대 클라이언트/Git에 커밋 금지**)
 
 ---
@@ -64,7 +64,7 @@ git push -u origin main
 | `NEXT_PUBLIC_APP_URL` | 공개 | 배포된 Vercel 도메인 (예: `https://army-promotion.vercel.app`) — 디스코드 웹훅 링크용 |
 | `NEXT_PUBLIC_DEMO_MODE` | 공개 | 실운영 시 반드시 `false` (시연 테스트 시에만 `true`) |
 | `NEXT_PUBLIC_SUPABASE_URL` | 공개 | Supabase Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | 공개 | Supabase Anon Key |
+| `SUPABASE_ANON_KEY` | Config | Supabase Publishable/Anon Key (서버에서 OAuth 시작) |
 | `SUPABASE_SERVICE_ROLE_KEY` | **서버 비밀** | Supabase Service Role Key |
 | `DISCORD_WEBHOOK_URL` | **서버 비밀** | 내부 심의 알림 채널 디스코드 웹훅 URL |
 | `DISCORD_FINAL_APPROVAL_WEBHOOK_URL` | **서버 비밀(선택)** | 최종 인가 전용 채널 웹훅 URL |
