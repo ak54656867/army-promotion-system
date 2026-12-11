@@ -260,6 +260,25 @@ create trigger trg_interview_sessions_updated_at
   before update on public.interview_sessions
   for each row execute function public.set_updated_at();
 
+-- 8-A. 심의관별 2차 독립 채점 기록
+create table if not exists public.stage2_reviewer_scores (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid not null references public.promotion_applications(id) on delete cascade,
+  reviewer_id uuid not null references public.profiles(id) on delete restrict,
+  reviewer_name text not null,
+  reviewer_role public.user_role not null,
+  question_scores jsonb not null,
+  total_score numeric(5,1) not null check (total_score >= 0 and total_score <= 50),
+  comment text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint uq_stage2_review_application_reviewer unique (application_id, reviewer_id)
+);
+create index if not exists idx_stage2_reviewer_scores_application on public.stage2_reviewer_scores(application_id);
+alter table public.stage2_reviewer_scores enable row level security;
+revoke all on public.stage2_reviewer_scores from anon, authenticated;
+grant all on public.stage2_reviewer_scores to service_role;
+
 -- 9. RLS 헬퍼 함수 (현재 인증 사용자의 역할·소속부대·디스코드 ID 조회)
 create or replace function public.current_user_role()
 returns public.user_role
@@ -298,6 +317,11 @@ alter table public.promotion_applications enable row level security;
 alter table public.interview_sessions enable row level security;
 alter table public.interview_messages enable row level security;
 alter table public.audit_logs enable row level security;
+
+drop trigger if exists trg_stage2_reviewer_scores_updated_at on public.stage2_reviewer_scores;
+create trigger trg_stage2_reviewer_scores_updated_at
+  before update on public.stage2_reviewer_scores
+  for each row execute function public.set_updated_at();
 
 -- [profiles 정책]
 drop policy if exists "profiles_self_or_staff_select" on public.profiles;
