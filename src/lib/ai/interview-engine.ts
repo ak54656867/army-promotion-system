@@ -253,7 +253,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
     }
     const questionScores = [0, 1, 2, 3].map((index) => ({
       index,
-      score: index < 2 ? 4 : 6,
+      score: 0,
       maxScore: index < 2 ? 10 : 15,
       question: params.messages.find((m) => m.questionIndex === index && m.sender === 'ai' && m.messageType === 'question')?.content ?? `문항 ${index + 1}`,
       rationale: 'AI 평가 API를 사용할 수 없어 자동 채점하지 않았습니다. 심의관이 답변 원문과 평가 기준표를 확인해 직접 채점해야 합니다.',
