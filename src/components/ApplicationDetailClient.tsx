@@ -820,20 +820,24 @@ export function ApplicationDetailClient({
                 </span>
               </div>
               <p className="mt-1.5 text-xs text-[#314038]">{interview.aiDraftSummary}</p>
-              <div className="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-4">
-                <div className="rounded bg-white px-3 py-2 border border-[#e3e7e0]">
-                  교리·규정: {interview.aiDraftBreakdown.doctrineAccuracy}/15
-                </div>
-                <div className="rounded bg-white px-3 py-2 border border-[#e3e7e0]">
-                  지휘판단: {interview.aiDraftBreakdown.commandJudgment}/15
-                </div>
-                <div className="rounded bg-white px-3 py-2 border border-[#e3e7e0]">
-                  군인정신: {interview.aiDraftBreakdown.integrityEthics}/10
-                </div>
-                <div className="rounded bg-white px-3 py-2 border border-[#e3e7e0]">
-                  보고논리: {interview.aiDraftBreakdown.communicationClarity}/10
-                </div>
+              <div className="mt-3 space-y-2">
+                {interview.aiDraftBreakdown.questionScores?.map((item) => (
+                  <div key={item.index} className="rounded border border-[#e3e7e0] bg-white px-3 py-2.5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="text-xs font-semibold text-[#24352c]">문항 {item.index + 1}. {item.question}</p>
+                      <span className="shrink-0 font-mono text-xs font-bold text-[#1c3127]">{item.score}/{item.maxScore}점</span>
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-[#4a5750]">평가 근거: {item.rationale}</p>
+                    <p className="mt-1 text-[11px] text-[#80652f]">응답 시간 검토: {item.responseTimeComment}</p>
+                  </div>
+                ))}
               </div>
+              {interview.aiDraftBreakdown.strengths.length > 0 && (
+                <p className="mt-2 text-xs text-[#314038]">강점: {interview.aiDraftBreakdown.strengths.join(' · ')}</p>
+              )}
+              {interview.aiDraftBreakdown.concerns.length > 0 && (
+                <p className="mt-1 text-xs text-[#8a4b24]">검토 사항: {interview.aiDraftBreakdown.concerns.join(' · ')}</p>
+              )}
             </div>
           )}
 
