@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { ARMY_RANKS } from '@/lib/constants';
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const actor = await getCurrentUser();
@@ -13,6 +14,23 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const body = await request.json().catch(() => null);
   const action = body?.action;
   const requestedRole = typeof body?.role === 'string' ? body.role : 'applicant';
+  if (action === 'update_rank') {
+    if (!['director', 'department_head'].includes(actor.role)) return NextResponse.json({ error: '계급 변경 권한이 없습니다.' }, { status: 403 });
+    const currentRank = typeof body?.currentRank === 'string' ? body.currentRank.trim() : '';
+    if (!ARMY_RANKS.includes(currentRank as typeof ARMY_RANKS[number])) return NextResponse.json({ error: '올바른 계급을 선택하세요.' }, { status: 400 });
+    const admin = createSupabaseAdminClient();
+    if (!admin) return NextResponse.json({ error: 'Supabase 관리 키가 설정되지 않았습니다.' }, { status: 503 });
+    const { data: row, error: readError } = await admin.from('account_requests').select('*').eq('id', id).single();
+    if (readError || !row || row.status !== 'approved') return NextResponse.json({ error: '승인된 계정을 찾을 수 없습니다.' }, { status: 404 });
+    const { data: profile, error: profileReadError } = await admin.from('profiles').select('current_rank, role').eq('id', row.auth_user_id).single();
+    if (profileReadError || !profile) return NextResponse.json({ error: '연결된 프로필을 찾을 수 없습니다.' }, { status: 404 });
+    const { error: profileUpdateError } = await admin.from('profiles').update({ current_rank: currentRank }).eq('id', row.auth_user_id);
+    if (profileUpdateError) return NextResponse.json({ error: profileUpdateError.message }, { status: 400 });
+    const { error: requestUpdateError } = await admin.from('account_requests').update({ current_rank: currentRank }).eq('id', id);
+    if (requestUpdateError) return NextResponse.json({ error: requestUpdateError.message }, { status: 400 });
+    await admin.from('audit_logs').insert({ actor_id: actor.id, actor_name: actor.displayName, actor_role: actor.role, target_type: 'account_request', target_id: id, action: 'ACCOUNT_RANK_UPDATED', summary: `${row.discord_username} 계급 변경: ${profile.current_rank} → ${currentRank}`, before_data: { current_rank: profile.current_rank }, after_data: { current_rank: currentRank } });
+    return NextResponse.json({ success: true, currentRank });
+  }
   const allowedRoles = ['applicant', 'commander', 'chief_of_staff', 'reviewer', 'liaison', 'director', 'department_head'];
   if (!allowedRoles.includes(requestedRole)) return NextResponse.json({ error: '선택한 권한이 올바르지 않습니다.' }, { status: 400 });
   const rejectionReason = typeof body?.rejectionReason === 'string' ? body.rejectionReason.trim().slice(0, 500) : '';
