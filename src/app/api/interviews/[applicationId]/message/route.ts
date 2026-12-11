@@ -151,7 +151,24 @@ export async function POST(
     targetRank: updatedApp.targetRank,
     status: updatedApp.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `2차 면접이 종료되었습니다. (AI 초안 ${evaluation.score}/50점 · 이탈 ${completedSession.tabSwitchCount}회 · 붙여넣기 차단 ${completedSession.pasteBlockCount}회) 심의관 검토 후 최종 점수를 확정하세요.`,
+    summaryNote: `2차 면접이 종료되었습니다. (AI 초안 ${evaluation.score}/50점 · 이탈 ${completedSession.tabSwitchCount}회 · 붙여넣기 차단 ${completedSession.pasteBlockCount}회) 심의관 검토 후 최종 점수를 확정하세요. 면접 전문과 문항별 AI 가채점은 첨부 파일을 확인하세요.`,
+    interviewReport: [
+      '육군인사참모부 2차 구술 면접 기록',
+      `문서번호: ${updatedApp.documentNumber}`,
+      `대상자: ${updatedApp.robloxNickname} / ${updatedApp.applicantDiscord}`,
+      `소속 및 진급: ${updatedApp.unitName} · ${updatedApp.currentRank} → ${updatedApp.targetRank}`,
+      `면접 일시: ${completedSession.completedAt ?? new Date().toISOString()}`,
+      `무결성 참고: 탭/창 이탈 ${completedSession.tabSwitchCount}회, 붙여넣기 차단 ${completedSession.pasteBlockCount}회`,
+      '',
+      '===== 질문 및 답변 전문 =====',
+      ...completedSession.messages.map((m) => [`[문항 ${m.questionIndex + 1}] [${m.sender === 'ai' ? '면접관' : m.sender === 'applicant' ? '응시자' : '시스템'}] [${m.messageType}]`, m.content, m.elapsedSeconds === null ? '' : `응답 소요: ${m.elapsedSeconds}초`].filter(Boolean).join('\\n')),
+      '',
+      '===== AI 문항별 가채점 =====',
+      JSON.stringify(evaluation.breakdown, null, 2),
+      '',
+      `AI 가채점 합계: ${evaluation.score}/50점 (최종 확정 점수가 아님)`,
+      evaluation.summary,
+    ].join('\\n'),
   });
 
   return NextResponse.json({
