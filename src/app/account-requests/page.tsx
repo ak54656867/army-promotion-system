@@ -11,6 +11,6 @@ export default async function AccountRequestsPage() {
     const admin = createSupabaseAdminClient();
     if (!admin) return <div className="rounded-lg border bg-white p-6">Supabase Service Role 환경변수가 필요합니다.</div>;
     const { data } = await admin.from('account_requests').select('*').order('created_at', { ascending: false }).limit(200);
-    return <AccountRequestsManager initialRequests={data ?? []} />;
+    return <AccountRequestsManager initialRequests={data ?? []} canAssignRoles={user.role !== 'liaison'} />;
   }}</AuthenticatedShell>;
 }
