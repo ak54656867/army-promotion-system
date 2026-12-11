@@ -9,8 +9,14 @@ type AccountRequest = {
   created_at: string;
 };
 
-export function AccountRequestsManager({ initialRequests }: { initialRequests: AccountRequest[] }) {
+const ROLE_OPTIONS = [
+  ['applicant', '진급신청자'], ['commander', '부대장'], ['chief_of_staff', '참모장'],
+  ['reviewer', '심의관'], ['liaison', '육군연락망'], ['director', '처장'], ['department_head', '부장'],
+] as const;
+
+export function AccountRequestsManager({ initialRequests, canAssignRoles }: { initialRequests: AccountRequest[]; canAssignRoles: boolean }) {
   const [requests, setRequests] = useState(initialRequests);
+  const [selectedRoles, setSelectedRoles] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const router = useRouter();
@@ -25,7 +31,7 @@ export function AccountRequestsManager({ initialRequests }: { initialRequests: A
     try {
       const response = await fetch(`/api/account-requests/${id}`, {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, rejectionReason }),
+        body: JSON.stringify({ action, rejectionReason, role: selectedRoles[id] ?? 'applicant' }),
       });
       const data = await response.json();
       if (!response.ok) { setError(data.error ?? '처리에 실패했습니다.'); return; }
@@ -46,7 +52,7 @@ export function AccountRequestsManager({ initialRequests }: { initialRequests: A
     </div>
     <div className="space-y-3">{requests.length === 0 ? <div className="rounded-lg border bg-white p-8 text-center text-sm text-[#647168]">접수된 가입 신청이 없습니다.</div> : requests.map(item=><article key={item.id} className="rounded-lg border border-[#dce1da] bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-sm font-bold">{item.roblox_nickname} <span className="font-normal text-[#647168]">/ {item.current_rank}</span></p><p className="mt-1 text-xs text-[#647168]">{item.discord_username} · {item.unit_name}</p><p className="mt-1 text-[11px] text-[#8a958e]">{new Date(item.created_at).toLocaleString('ko-KR')}</p></div><span className={`rounded px-2 py-1 text-xs font-semibold ${item.status==='pending'?'bg-amber-50 text-amber-800':item.status==='approved'?'bg-emerald-50 text-emerald-800':'bg-rose-50 text-rose-800'}`}>{item.status==='pending'?'승인 대기':item.status==='approved'?'승인 완료':'반려'}</span></div>
-      {item.status==='pending' ? <div className="mt-4 flex gap-2"><button disabled={busyId===item.id} onClick={()=>process(item.id,'approve')} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">가입 승인</button><button disabled={busyId===item.id} onClick={()=>process(item.id,'reject')} className="rounded border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">반려</button></div> : item.rejection_reason && <p className="mt-3 text-xs text-rose-700">반려 사유: {item.rejection_reason}</p>}
+      {item.status==='pending' ? <div className="mt-4 flex flex-wrap items-center gap-2">{canAssignRoles && <label className="flex items-center gap-2 text-xs text-[#647168]">승인 권한<select value={selectedRoles[item.id] ?? 'applicant'} onChange={event=>setSelectedRoles(current=>({...current,[item.id]:event.target.value}))} className="rounded border bg-white px-2 py-2 text-xs text-[#17201c]">{ROLE_OPTIONS.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}<button disabled={busyId===item.id} onClick={()=>process(item.id,'approve')} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">가입 승인</button><button disabled={busyId===item.id} onClick={()=>process(item.id,'reject')} className="rounded border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">반려</button></div> : item.rejection_reason && <p className="mt-3 text-xs text-rose-700">반려 사유: {item.rejection_reason}</p>}
     </article>)}</div>
   </div>;
 }
