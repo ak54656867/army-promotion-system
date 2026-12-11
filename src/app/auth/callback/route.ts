@@ -3,15 +3,15 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 function getDiscordIdentity(user: {
-  identities?: Array<{ provider?: string; id?: string }> | null;
+  identities?: Array<{ provider?: string; id?: string; identity_data?: Record<string, unknown> }> | null;
   user_metadata?: Record<string, unknown>;
 }) {
   const identity = user.identities?.find((item) => item.provider === 'discord');
+  const identityData = identity?.identity_data ?? {};
   const metadata = user.user_metadata ?? {};
-  const discordId =
-    identity?.id ??
-    (typeof metadata.provider_id === 'string' ? metadata.provider_id : null) ??
-    (typeof metadata.sub === 'string' ? metadata.sub : null);
+  // Supabase identity.id may be an internal UUID, not Discord's numeric snowflake ID.
+  const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
+  const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\\d{15,22}$/.test(value)) ?? null;
   const discordUsername =
     (typeof metadata.full_name === 'string' && metadata.full_name) ||
     (typeof metadata.global_name === 'string' && metadata.global_name) ||
