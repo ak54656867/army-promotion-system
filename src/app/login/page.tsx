@@ -5,8 +5,8 @@ import { LoginClient } from '@/components/LoginClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LoginPage() {
-  const user = await getCurrentUser();
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
   const demoMode = isDemoModeEnabled();
   const supabaseReady = isSupabaseConfigured() && isSupabaseAdminConfigured();
 
@@ -17,6 +17,7 @@ export default async function LoginPage() {
         supabaseReady={supabaseReady}
         demoUsers={demoMode ? DEMO_USERS : []}
         currentUserId={user?.id ?? null}
+        initialError={params.error ?? ''}
       />
     </main>
   );
