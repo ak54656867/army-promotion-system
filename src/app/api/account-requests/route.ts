@@ -6,10 +6,13 @@ import { ARMY_RANKS, ARMY_UNITS } from '@/lib/constants';
 
 const REQUEST_TYPES = ['personnel_staff', 'army_liaison', 'promotion_applicant'] as const;
 
-function readDiscordIdentity(user: { identities?: Array<{ provider?: string; id?: string }> | null; user_metadata?: Record<string, unknown> }) {
+function readDiscordIdentity(user: { identities?: Array<{ provider?: string; id?: string; identity_data?: Record<string, unknown> }> | null; user_metadata?: Record<string, unknown> }) {
   const identity = user.identities?.find(item => item.provider === 'discord');
+  const identityData = identity?.identity_data ?? {};
   const metadata = user.user_metadata ?? {};
-  const discordId = identity?.id ?? (typeof metadata.provider_id === 'string' ? metadata.provider_id : null) ?? (typeof metadata.sub === 'string' ? metadata.sub : null);
+  // Supabase identity.id can be its internal UUID; Discord's snowflake ID is in identity_data.sub/provider_id.
+  const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
+  const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\\d{15,22}$/.test(value)) ?? null;
   const discordUsername = (typeof metadata.user_name === 'string' && metadata.user_name) || (typeof metadata.username === 'string' && metadata.username) || (typeof metadata.full_name === 'string' && metadata.full_name) || (typeof metadata.global_name === 'string' && metadata.global_name) || (typeof metadata.name === 'string' && metadata.name) || 'Discord 사용자';
   return { discordId, discordUsername };
 }
