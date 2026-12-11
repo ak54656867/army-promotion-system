@@ -36,9 +36,9 @@ export async function POST(
     );
   }
 
-  if (existing.status === 'WHITELISTED') {
+  if (existing.status !== 'STAGE1_SUBMITTED' && existing.status !== 'STAGE1_REVIEWING') {
     return NextResponse.json(
-      { error: '신청자가 1차 서류를 제출한 이후에 지휘관 종합 의견을 작성할 수 있습니다.' },
+      { error: '1차 서류 접수 또는 심의 진행 중인 건에 대해서만 지휘관 종합 의견을 작성할 수 있습니다.' },
       { status: 409 }
     );
   }
