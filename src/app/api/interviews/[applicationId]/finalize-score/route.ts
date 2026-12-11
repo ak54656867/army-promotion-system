@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { finalizeStage2ScoreSchema } from '@/lib/validators';
 
 export async function POST(
@@ -45,11 +46,24 @@ export async function POST(
     );
   }
 
+  const admin = createSupabaseAdminClient();
+  if (!admin) {
+    return NextResponse.json({ error: '운영 DB 연결이 필요합니다.' }, { status: 503 });
+  }
+  const { data: panelScores, error: panelError } = await admin
+    .from('stage2_reviewer_scores')
+    .select('total_score, reviewer_id')
+    .eq('application_id', applicationId);
+  if (panelError) return NextResponse.json({ error: panelError.message }, { status: 500 });
+  if (!panelScores || panelScores.length < 2) {
+    return NextResponse.json({ error: '최소 2명의 심의관이 각자 독립 채점을 제출해야 평균 점수를 확정할 수 있습니다.' }, { status: 409 });
+  }
+  const averageScore = Number((panelScores.reduce((sum, item) => sum + Number(item.total_score), 0) / panelScores.length).toFixed(1));
   const updated = await repo.finalizeStage2Score(
     user,
     applicationId,
-    parsed.data.stage2FinalScore,
-    parsed.data.stage2ReviewerComment
+    averageScore,
+    `심의관 ${panelScores.length}명 독립 채점 평균: ${averageScore}/50점. ${parsed.data.stage2ReviewerComment}`
   );
 
   const totalScore = Number(
@@ -67,7 +81,7 @@ export async function POST(
     targetRank: updated.targetRank,
     status: updated.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `2차 점수 ${updated.stage2FinalScore}/50점 확정 (총합 ${totalScore}/100점). 처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.`,
+    summaryNote: `심의관 ${panelScores.length}명 독립 채점 평균 ${updated.stage2FinalScore}/50점 확정 (총합 ${totalScore}/100점). 처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.`,
   });
 
   return NextResponse.json({ application: updated, webhook: webhookResult });
