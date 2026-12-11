@@ -16,6 +16,7 @@ export interface DiscordNotificationPayload {
   useFinalChannel?: boolean;
   applicationDetails?: string;
   aiDraft?: Stage1AiDraft | null;
+  interviewReport?: string;
 }
 
 const STATUS_EMBED_COLORS: Record<PromotionStatus, number> = {
@@ -72,6 +73,9 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
         payload.aiDraft ? JSON.stringify(payload.aiDraft, null, 2) : 'AI 평가 미실행 또는 실패. 시스템에서 재평가 필요.'
       ].join('\n');
       form.append('files[0]', new Blob([report], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_1차심의.txt');
+    }
+    if (payload.interviewReport) {
+      form.append('files[1]', new Blob([payload.interviewReport], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_2차면접_전문.txt');
     }
     const response = await fetch(webhookUrl, { method: 'POST', body: form });
     if (!response.ok) return { sent: false, reason: 'Discord Webhook HTTP ' + response.status };
