@@ -13,7 +13,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   chief_of_staff: '참모장',
   reviewer: '심의관',
   director: '처장',
-  department_head: '부장',
+  department_head: '인사참모부장',
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
