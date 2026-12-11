@@ -16,6 +16,6 @@ export default async function AccountRequestsPage() {
     const { data: profiles } = userIds.length ? await admin.from('profiles').select('id, role').in('id', userIds) : { data: [] };
     const roleByUserId = new Map((profiles ?? []).map((profile: { id: string; role: string }) => [profile.id, profile.role]));
     const requests = rows.map((row: { auth_user_id: string }) => ({ ...row, role: roleByUserId.get(row.auth_user_id) ?? 'applicant' }));
-    return <AccountRequestsManager initialRequests={requests} canAssignRoles={user.role === 'department_head' || user.role === 'personnel_review_chief'} canManagePermissions={user.role === 'department_head'} />;
+    return <AccountRequestsManager initialRequests={requests} canAssignRoles={user.role === 'department_head'} canManageRanks={user.role === 'department_head' || user.role === 'personnel_review_chief'} canManagePermissions={user.role === 'department_head'} />;
   }}</AuthenticatedShell>;
 }
