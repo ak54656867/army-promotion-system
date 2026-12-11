@@ -4,7 +4,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
 
 function readDiscordIdentity(user: {
-  identities?: Array<{ provider?: string; id?: string }>;
+  identities?: Array<{ provider?: string; id?: string }> | null;
   user_metadata?: Record<string, unknown>;
 }) {
   const identity = user.identities?.find((item) => item.provider === 'discord');
