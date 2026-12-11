@@ -96,6 +96,10 @@ export function ApplicationDetailClient({
       .then((data) => {
         if (!active || !data) return;
         setPanelReviews(data.reviews ?? []);
+        if ((data.reviews ?? []).length) {
+          const average = (data.reviews as Array<{ total_score: number }>).reduce((sum, row) => sum + Number(row.total_score), 0) / data.reviews.length;
+          setStage2Score(average.toFixed(1));
+        }
         if (data.ownReview) {
           setPanelScores(data.ownReview.question_scores.map((item: { score: number }) => item.score));
           setPanelReasons(data.ownReview.question_scores.map((item: { rationale: string }) => item.rationale ?? ''));
@@ -1030,10 +1034,10 @@ export function ApplicationDetailClient({
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={busy === 'stage2'}
+                  disabled={busy === 'stage2' || panelReviews.length < 2}
                   className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c]"
                 >
-                  {busy === 'stage2' ? '확정 처리 중...' : '2차 최종 점수 확정 및 처장·부장 상신'}
+                  {busy === 'stage2' ? '확정 처리 중...' : panelReviews.length < 2 ? '심의관 2명 독립 채점 후 확정 가능' : '독립 채점 평균 확정 및 처장·부장 상신'}
                 </button>
               </div>
             </form>
