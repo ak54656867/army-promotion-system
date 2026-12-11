@@ -20,7 +20,7 @@ export interface InterviewEngineProvider {
     question: InterviewQuestionItem;
     applicantAnswer: string;
     isFollowUpPhase: boolean;
-  }): Promise<string>;
+  }): Promise<string | null>;
   evaluateInterviewTranscript(params: {
     application: PromotionApplication;
     messages: InterviewMessage[];
