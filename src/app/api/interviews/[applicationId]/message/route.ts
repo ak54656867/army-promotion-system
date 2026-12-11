@@ -155,7 +155,7 @@ export async function POST(
     interviewReport: [
       '육군인사참모부 2차 구술 면접 기록',
       `문서번호: ${updatedApp.documentNumber}`,
-      `대상자: ${updatedApp.robloxNickname} / ${updatedApp.applicantDiscord}`,
+      `대상자: ${updatedApp.robloxNickname} / ${updatedApp.discordUsername}`,
       `소속 및 진급: ${updatedApp.unitName} · ${updatedApp.currentRank} → ${updatedApp.targetRank}`,
       `면접 일시: ${completedSession.completedAt ?? new Date().toISOString()}`,
       `무결성 참고: 탭/창 이탈 ${completedSession.tabSwitchCount}회, 붙여넣기 차단 ${completedSession.pasteBlockCount}회`,
