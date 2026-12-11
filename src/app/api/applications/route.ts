@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { ROLE_LABELS } from '@/lib/constants';
 import { getStage1Evaluator } from '@/lib/ai/stage1-evaluator';
+import type { Stage1AiDraft } from '@/types/domain';
 import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { submitApplicationSchema } from '@/lib/validators';
@@ -39,7 +40,7 @@ export async function POST(request: Request) {
 
   const { applicationId, ...submitData } = parsed.data;
   let updated = await repo.submitApplication(user, applicationId, submitData);
-  let aiDraft = null;
+  let aiDraft: Stage1AiDraft | null = null;
   let aiError: string | null = null;
 
   try {
