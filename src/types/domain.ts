@@ -160,6 +160,9 @@ export interface InterviewQuestionItem {
   prompt: string;
   followUpPrompt: string;
   timeLimitSec: number;
+  questionType?: 'COMMON' | 'PERSONAL';
+  maxScore?: number;
+  rubric?: string;
 }
 
 export interface IntegrityEvent {
@@ -170,10 +173,14 @@ export interface IntegrityEvent {
 }
 
 export interface InterviewAiDraftBreakdown {
-  doctrineAccuracy: number;   // 교리·규정 이해 (15점)
-  commandJudgment: number;    // 지휘 판단 및 위기대응 (15점)
-  integrityEthics: number;    // 군인정신 및 청렴성 (10점)
-  communicationClarity: number; // 논리성 및 보고 역량 (10점)
+  questionScores: {
+    index: number;
+    score: number;
+    maxScore: number;
+    question: string;
+    rationale: string;
+    responseTimeComment: string;
+  }[];
   strengths: string[];
   concerns: string[];
   integrityAssessment: string;
