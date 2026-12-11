@@ -59,6 +59,7 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
   try {
     const form = new FormData();
     form.set('payload_json', JSON.stringify({ username: '육군인사참모부 진급심의 알림봇', embeds: [embed] }));
+    let fileIndex = 0;
     if (payload.applicationDetails) {
       const report = [
         '육군인사참모부 1차 진급 신청서 및 AI 평가 보고',
@@ -72,10 +73,10 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
         '===== AI 1차 평가 =====',
         payload.aiDraft ? JSON.stringify(payload.aiDraft, null, 2) : 'AI 평가 미실행 또는 실패. 시스템에서 재평가 필요.'
       ].join('\n');
-      form.append('files[0]', new Blob([report], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_1차심의.txt');
+      form.append(`files[${fileIndex++}]`, new Blob([report], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_1차심의.txt');
     }
     if (payload.interviewReport) {
-      form.append('files[1]', new Blob([payload.interviewReport], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_2차면접_전문.txt');
+      form.append(`files[${fileIndex++}]`, new Blob([payload.interviewReport], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_2차면접_전문.txt');
     }
     const response = await fetch(webhookUrl, { method: 'POST', body: form });
     if (!response.ok) return { sent: false, reason: 'Discord Webhook HTTP ' + response.status };
