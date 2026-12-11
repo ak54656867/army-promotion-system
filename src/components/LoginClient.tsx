@@ -9,11 +9,22 @@ interface LoginClientProps {
   supabaseReady: boolean;
   demoUsers: import('@/types/domain').UserProfile[];
   currentUserId: string | null;
+  initialError?: string;
 }
 
-export function LoginClient({ supabaseReady }: LoginClientProps) {
+export function LoginClient({ supabaseReady, initialError = '' }: LoginClientProps) {
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const errorMessages: Record<string, string> = {
+    oauth_code_missing: 'Discord 인증 코드가 전달되지 않았습니다. 다시 로그인해 주세요.',
+    supabase_not_configured: 'Supabase 연결 설정이 필요합니다.',
+    oauth_exchange_failed: 'Discord 인증 토큰 교환에 실패했습니다. Supabase Provider와 Redirect URL을 확인하세요.',
+    oauth_user_missing: '인증된 Discord 계정을 확인할 수 없습니다.',
+    server_configuration_missing: '서버의 Supabase Service Role Key가 설정되지 않았습니다.',
+    discord_identity_missing: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.',
+    discord_already_linked: '이미 다른 시스템 계정에 연결된 Discord 계정입니다.',
+    profile_provision_failed: '계정 프로필 생성에 실패했습니다. 관리자에게 문의하세요.',
+  };
+  const [message, setMessage] = useState(errorMessages[initialError] ?? '');
 
   async function handleDiscordLogin() {
     const supabase = createSupabaseBrowserClient();
