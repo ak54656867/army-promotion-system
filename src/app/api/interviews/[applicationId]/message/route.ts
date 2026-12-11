@@ -88,20 +88,22 @@ export async function POST(
       isFollowUpPhase: false,
     });
 
-    await repo.appendInterviewMessage({
-      sessionId: session.id,
-      questionIndex: qIndex,
-      sender: 'ai',
-      messageType: 'followup',
-      content: followUpText,
-      elapsedSeconds: null,
-    });
+    if (followUpText) {
+      await repo.appendInterviewMessage({
+        sessionId: session.id,
+        questionIndex: qIndex,
+        sender: 'ai',
+        messageType: 'followup',
+        content: followUpText,
+        elapsedSeconds: null,
+      });
 
-    const refreshed = await repo.getInterviewSessionByApplicationId(applicationId);
-    return NextResponse.json({ session: refreshed, completed: false });
+      const refreshed = await repo.getInterviewSessionByApplicationId(applicationId);
+      return NextResponse.json({ session: refreshed, completed: false });
+    }
   }
 
-  // 2-B. 다음 본문 문항이 남은 경우 -> 다음 문항 출제
+  // 2-B. 추가 확인이 불필요하면 다음 본문 문항으로 이동
   const nextIndex = qIndex + 1;
   if (nextIndex < session.questionsPlan.length) {
     const nextQ = session.questionsPlan[nextIndex];
@@ -124,6 +126,7 @@ export async function POST(
   const evaluation = await engine.evaluateInterviewTranscript({
     application,
     messages: latestSession?.messages ?? session.messages,
+    questionsPlan: session.questionsPlan,
     pasteBlockCount: latestSession?.pasteBlockCount ?? session.pasteBlockCount,
     tabSwitchCount: latestSession?.tabSwitchCount ?? session.tabSwitchCount,
   });
