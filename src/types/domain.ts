@@ -5,7 +5,9 @@ export type UserRole =
   | 'chief_of_staff'   // 참모장
   | 'personnel_review_officer' // 인사심의담당관
   | 'personnel_review_chief'   // 인사심의처장
-  | 'department_head';         // 인사참모부장
+  | 'department_head'
+  | 'reviewer' // legacy
+  | 'director'; // legacy         // 인사참모부장
 // Legacy values remain readable for existing profiles during migration.
 
 
