@@ -46,7 +46,7 @@ export async function POST(
   }
 
   const engine = getInterviewEngine();
-  const questionsPlan = engine.buildQuestionsPlan(application);
+  const questionsPlan = await engine.buildQuestionsPlan(application);
   const session = await repo.startOrResumeInterviewSession(user, applicationId, questionsPlan);
   const refreshedApp = await repo.getApplicationById(applicationId);
 
