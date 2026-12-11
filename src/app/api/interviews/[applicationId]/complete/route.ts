@@ -39,6 +39,7 @@ export async function POST(
   const evaluation = await engine.evaluateInterviewTranscript({
     application,
     messages: session.messages,
+    questionsPlan: session.questionsPlan,
     pasteBlockCount: session.pasteBlockCount,
     tabSwitchCount: session.tabSwitchCount,
   });
