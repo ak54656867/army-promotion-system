@@ -8,10 +8,15 @@
 
 1. [Supabase](https://supabase.com)에서 새 프로젝트 생성 (리전: `Northeast Asia (Seoul)` 권장).
 2. 좌측 메뉴 **SQL Editor → New Query**에서 [`supabase/schema.sql`](./supabase/schema.sql) 전체를 실행합니다.
+3. 이어서 [`supabase/onboarding.sql`](./supabase/onboarding.sql) 전체를 실행합니다. Discord 최초 가입 신청 및 승인 대기 테이블을 생성합니다.
    - `profiles`, `promotion_whitelists`, `promotion_applications`, `interview_sessions`, `interview_messages`, `audit_logs` 테이블 및 ENUM, 자동 합계 생성 컬럼(`stage1_total`), `updated_at` 트리거, 역할/소속부대 기반 **RLS 정책**이 일괄 생성됩니다.
-3. **Authentication → Providers**에서 이메일 로그인(또는 Discord OAuth)을 활성화합니다.
-4. 운영 계정 생성 후 `public.profiles` 테이블에 역할(`liaison`, `applicant`, `commander`, `chief_of_staff`, `reviewer`, `director`, `department_head`)과 `unit_name`, `discord_id`를 지정합니다 ([`supabase/seed.sql`](./supabase/seed.sql) 참고).
-5. **Project Settings → API**에서 아래 3개 값을 확인합니다:
+4. **Authentication → Providers → Discord**에서 Discord OAuth를 활성화하고 Discord Developer Portal의 Client ID / Client Secret을 등록합니다.
+   - Discord Developer Portal의 OAuth2 Redirect URL에는 `https://<SUPABASE_PROJECT_REF>.supabase.co/auth/v1/callback`을 등록합니다.
+   - Supabase **Authentication → URL Configuration → Redirect URLs**에는 `https://<배포도메인>/auth/callback`과 `http://localhost:3000/auth/callback`을 추가합니다.
+   - Site URL은 실제 배포 도메인으로 설정합니다.
+5. 첫 운영 계정은 Discord 로그인 후 가입 신청을 제출하고, Supabase Dashboard에서 승인된 프로필을 확인한 다음 SQL Editor에서 최초 관리자 역할을 직접 지정합니다. 예시: `update public.profiles set role = 'liaison', unit_name = '육군연락망', current_rank = '소령' where discord_id = '<본인 Discord ID>';` 최초 관리자 지정 후에는 시스템의 **계정 가입 신청 관리**에서 후속 신청을 승인할 수 있습니다.
+6. 운영 계정 생성 후 `public.profiles` 테이블에 역할(`liaison`, `applicant`, `commander`, `chief_of_staff`, `reviewer`, `director`, `department_head`)과 `unit_name`, `discord_id`를 지정합니다 ([`supabase/seed.sql`](./supabase/seed.sql) 참고).
+7. **Project Settings → API**에서 아래 3개 값을 확인합니다:
    - `Project URL` → `NEXT_PUBLIC_SUPABASE_URL`
    - `anon public key` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `service_role secret key` → `SUPABASE_SERVICE_ROLE_KEY` (**절대 클라이언트/Git에 커밋 금지**)
@@ -56,8 +61,19 @@ git push -u origin main
 
 ---
 
-## 4. 배포 후 보안 체크리스트
+## 4. Discord 로그인 운영 흐름
+1. 사용자가 로그인 화면에서 **Discord로 로그인**을 선택합니다.
+2. OAuth 콜백이 Discord 계정을 확인합니다.
+3. 활성 화이트리스트에 Discord ID가 있으면 진급신청자 프로필을 자동 연결합니다.
+4. 화이트리스트에 없으면 `/register`에서 로블록스 닉네임·계급·소속 부대를 제출합니다.
+5. 육군연락망·처장·부장이 **계정 가입 신청 관리**에서 승인하면 프로필이 생성됩니다. 승인 전에는 내부 페이지/API 접근이 차단됩니다.
+6. 승인된 진급신청자의 진급 신청 권한은 별도 화이트리스트 등록 상태에 따라 결정됩니다.
+
+## 5. 배포 후 보안 체크리스트
 - [ ] `.env.local` 파일이 Git 히스토리에 포함되지 않았는지 확인
 - [ ] 실운영 배포 시 `NEXT_PUBLIC_DEMO_MODE=false` 설정 확인
+- [ ] Supabase Discord Provider와 OAuth Redirect URL 설정 확인
+- [ ] `supabase/onboarding.sql` 실행 확인
+- [ ] 최초 운영자 프로필의 역할을 안전한 경로로 직접 지정했는지 확인
 - [ ] Supabase Dashboard에서 모든 테이블에 `RLS Enabled` 상태인지 확인
 - [ ] 브라우저 개발자도구 Network/Sources에서 `DISCORD_WEBHOOK_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_API_KEY` 문자열이 검색되지 않는지 확인
