@@ -129,7 +129,6 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
       }
 
       router.push(`/applications/${openApp.id}`);
-      router.refresh();
     } catch {
       setError('제출 요청 중 오류가 발생했습니다.');
     } finally {
