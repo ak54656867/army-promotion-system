@@ -18,6 +18,7 @@ export interface DiscordNotificationPayload {
   applicationDetails?: string;
   aiDraft?: Stage1AiDraft | null;
   interviewReport?: string;
+  mentionReviewers?: boolean;
 }
 
 const STATUS_EMBED_COLORS: Record<PromotionStatus, number> = {
@@ -65,7 +66,12 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
 
   try {
     const form = new FormData();
-    form.set('payload_json', JSON.stringify({ username: '육군인사참모부 진급심의 알림봇', embeds: [embed] }));
+    form.set('payload_json', JSON.stringify({
+      username: '육군인사참모부 진급심의 알림봇',
+      content: payload.mentionReviewers ? '<@210385093628264448> <@&1571380395478491247>' : undefined,
+      allowed_mentions: payload.mentionReviewers ? { users: ['210385093628264448'], roles: ['1571380395478491247'] } : { parse: [] },
+      embeds: [embed],
+    }));
     let fileIndex = 0;
     if (payload.applicationDetails) {
       const report = [
