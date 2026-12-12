@@ -15,7 +15,7 @@ export default async function AuditPage() {
             <div className="rounded-lg border border-rose-200 bg-white p-8 text-center">
               <h1 className="text-lg font-bold text-[#17201c]">접근 권한이 없습니다</h1>
               <p className="mt-2 text-sm text-[#54625a]">
-                감사 로그는 육군연락망·심의관·처장·부장만 열람할 수 있습니다.
+                감사 로그는 인사심의담당관·인사심의처장·육군인사참모부장만 열람할 수 있습니다.
               </p>
               <Link
                 href="/"
