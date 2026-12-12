@@ -118,8 +118,6 @@ export function ApplicationDetailClient({
 
     let active = true;
     let attempts = 0;
-    let timer: number | undefined;
-
     const refreshApplication = async () => {
       attempts += 1;
       try {
@@ -129,23 +127,23 @@ export function ApplicationDetailClient({
         if (response.ok) {
           const data = await response.json();
           if (active && data.application) setApp(data.application);
-          if (data.application?.stage1AiDraft && timer !== undefined) {
+          if (data.application?.stage1AiDraft) {
             window.clearInterval(timer);
           }
         }
       } catch {
         // A later poll can recover from transient network errors.
       }
-      if (attempts >= 12 && timer !== undefined) {
+      if (attempts >= 12) {
         window.clearInterval(timer);
       }
     };
 
     void refreshApplication();
-    timer = window.setInterval(() => { void refreshApplication(); }, 2500);
+    const timer = window.setInterval(() => { void refreshApplication(); }, 2500);
     return () => {
       active = false;
-      if (timer !== undefined) window.clearInterval(timer);
+      window.clearInterval(timer);
     };
   }, [app.id, app.stage1AiDraft, app.status]);
 

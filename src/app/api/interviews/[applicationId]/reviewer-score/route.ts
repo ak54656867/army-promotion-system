@@ -35,9 +35,17 @@ export async function POST(request: Request, context: { params: Promise<{ applic
   if (!body || !Array.isArray(body.questionScores) || body.questionScores.length !== 4 || typeof body.comment !== 'string' || !body.comment.trim()) {
     return NextResponse.json({ error: '4개 문항의 점수와 심의 의견을 모두 입력하세요.' }, { status: 400 });
   }
-  const questionScores = body.questionScores.map((item: any, index: number) => {
-    const scale = index < 2 ? COMMON_SCALE : PERSONAL_SCALE;
-    return { index, score: Number(item?.score), rationale: String(item?.rationale ?? '').trim().slice(0, 1200), maxScore: index < 2 ? 10 : 15 };
+  const questionScores = body.questionScores.map((item: unknown, index: number) => {
+    const scoreInput =
+      item && typeof item === 'object'
+        ? (item as Record<string, unknown>)
+        : {};
+    return {
+      index,
+      score: Number(scoreInput.score),
+      rationale: String(scoreInput.rationale ?? '').trim().slice(0, 1200),
+      maxScore: index < 2 ? 10 : 15,
+    };
   });
   for (let i = 0; i < 4; i++) {
     if (!(indexScale(i).includes(questionScores[i].score))) return NextResponse.json({ error: `문항 ${i + 1}의 점수가 허용 척도와 일치하지 않습니다.` }, { status: 400 });

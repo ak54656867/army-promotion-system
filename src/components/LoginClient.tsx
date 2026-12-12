@@ -32,6 +32,8 @@ export function LoginClient({ supabaseReady, initialError = '' }: LoginClientPro
     }
     setLoading(true);
     setMessage('');
+    // OAuth must follow the API route's HTTP redirect as a full document navigation.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign('/api/auth/discord');
   }
 
