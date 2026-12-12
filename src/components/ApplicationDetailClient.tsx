@@ -53,6 +53,10 @@ export function ApplicationDetailClient({
     app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : ''
   );
 
+  useEffect(() => {
+    setScoreCommanderOpinion(app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : '');
+  }, [app.commanderOpinionScore]);
+
   // 1차 심의 채점 state
   const [disciplineNotes, setDisciplineNotes] = useState(app.disciplineRecordNotes);
   const [scoreDiscipline, setScoreDiscipline] = useState<string>(
