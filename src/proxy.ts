@@ -13,14 +13,20 @@ export function proxy(request: NextRequest) {
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');
 
+    const hasTrustedOrigin = origin === request.nextUrl.origin;
+    const hasTrustedFetchMetadata = fetchSite === 'same-origin';
+
+    // Require at least one browser provenance signal. If either signal is
+    // present but disagrees, reject the request even when the other matches.
     if (
-      (origin && origin !== request.nextUrl.origin) ||
-      (fetchSite && fetchSite !== 'same-origin')
+      (!hasTrustedOrigin && !hasTrustedFetchMetadata) ||
+      (origin !== null && !hasTrustedOrigin) ||
+      (fetchSite !== null && !hasTrustedFetchMetadata)
     ) {
       return NextResponse.json(
         { error: '외부 사이트에서 시작된 요청은 허용되지 않습니다.' },
-        { status: 403 },
-        );
+        { status: 403 }
+      );
     }
   }
 
