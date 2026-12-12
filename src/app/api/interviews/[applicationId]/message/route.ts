@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
-import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { interviewAnswerSchema } from '@/lib/validators';
 
@@ -140,7 +140,7 @@ export async function POST(
       aiDraftSummary: evaluation.summary,
     });
 
-  await sendDiscordPromotionWebhook({
+  scheduleDiscordPromotionWebhook({
     eventTitle: '2차 웹 AI 구술 면접 응시 완료',
     applicationId: updatedApp.id,
     documentNumber: updatedApp.documentNumber,
