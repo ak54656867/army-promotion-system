@@ -5,6 +5,8 @@ import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 
+export const maxDuration = 60;
+
 export async function POST(
   _request: Request,
   context: { params: Promise<{ applicationId: string }> }
