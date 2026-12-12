@@ -67,6 +67,11 @@ function mapApplication(row: any): PromotionApplication {
     postTransferAchievements: row.post_transfer_achievements ?? '',
     evidenceLinks: Array.isArray(row.evidence_links) ? row.evidence_links : [],
     submittedAt: row.submitted_at,
+    applicationDurationSeconds: Number(row.application_duration_seconds ?? 0),
+    applicationSubmitAttempts: Number(row.application_submit_attempts ?? 0),
+    applicationPasteBlockCount: Number(row.application_paste_block_count ?? 0),
+    applicationTabSwitchCount: Number(row.application_tab_switch_count ?? 0),
+    applicationIntegrityEvents: Array.isArray(row.application_integrity_events) ? row.application_integrity_events : [],
     commanderOpinionText: row.commander_opinion_text ?? '',
     commanderOpinionScore:
       row.commander_opinion_score !== null ? Number(row.commander_opinion_score) : null,
@@ -296,6 +301,11 @@ export class SupabasePromotionRepository implements PromotionRepository {
         duty_performance_history: input.dutyPerformanceHistory,
         post_transfer_achievements: input.postTransferAchievements,
         evidence_links: input.evidenceLinks,
+        application_duration_seconds: input.applicationDurationSeconds,
+        application_submit_attempts: input.applicationSubmitAttempts,
+        application_paste_block_count: input.applicationPasteBlockCount,
+        application_tab_switch_count: input.applicationTabSwitchCount,
+        application_integrity_events: input.applicationIntegrityEvents,
         status: 'STAGE1_SUBMITTED',
         submitted_at: now,
       })
