@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { canWriteCommanderOpinion, ROLE_LABELS } from '@/lib/constants';
-import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { commanderOpinionSchema } from '@/lib/validators';
 
@@ -54,7 +54,7 @@ export async function POST(
 
   const updated = await repo.saveCommanderOpinion(user, id, parsed.data);
 
-  const webhookResult = await sendDiscordPromotionWebhook({
+  const webhookResult = scheduleDiscordPromotionWebhook({
     eventTitle: '지휘관 종합 의견 등록 완료',
     applicationId: updated.id,
     documentNumber: updated.documentNumber,
