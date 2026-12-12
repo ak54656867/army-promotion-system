@@ -144,7 +144,7 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
       if (userId) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id')
+          .select('id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id, promotion_access_enabled')
           .eq('id', userId)
           .maybeSingle();
 
@@ -159,6 +159,7 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
             robloxNickname: profile.roblox_nickname ?? undefined,
             discordUsername: profile.discord_username ?? undefined,
             discordId: profile.discord_id ?? undefined,
+            promotionAccessEnabled: profile.promotion_access_enabled !== false,
           };
         }
       }
