@@ -5,7 +5,7 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getPromotionRepository } from '@/lib/repository';
 
 const COMMON_SCALE = [10, 8, 6, 4];
-const PERSONAL_SCALE = [15, 12, 9, 6];
+const PERSONAL_SCALE = [10, 8, 6, 4];
 
 export async function GET(_request: Request, context: { params: Promise<{ applicationId: string }> }) {
   const user = await getCurrentUser();
@@ -44,7 +44,7 @@ export async function POST(request: Request, context: { params: Promise<{ applic
       index,
       score: Number(scoreInput.score),
       rationale: String(scoreInput.rationale ?? '').trim().slice(0, 1200),
-      maxScore: index < 2 ? 10 : 15,
+      maxScore: 10,
     };
   });
   for (let i = 0; i < 4; i++) {
@@ -67,7 +67,7 @@ export async function POST(request: Request, context: { params: Promise<{ applic
   await admin.from('audit_logs').insert({
     actor_id: user.id, actor_name: user.displayName, actor_role: user.role,
     target_type: 'interview', target_id: applicationId, action: 'STAGE2_INDEPENDENT_SCORE_SAVED',
-    summary: `${application.documentNumber} 2차 독립 채점 저장 (${totalScore}/50점)`,
+    summary: `${application.documentNumber} 2차 독립 채점 저장 (${totalScore}/40점)`,
     after_data: { totalScore, questionScores },
   });
   const { data: all, error: listError } = await admin.from('stage2_reviewer_scores').select('reviewer_id, reviewer_name, total_score').eq('application_id', applicationId);
