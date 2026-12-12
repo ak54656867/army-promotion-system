@@ -183,7 +183,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       postTransferAchievements: '',
       evidenceLinks: [],
       submittedAt: null,
-      commanderOpinionText: '',
+      commanderOpinionText: input.notes,
       commanderOpinionScore: null,
       commanderActorName: null,
       commanderActorRole: null,
