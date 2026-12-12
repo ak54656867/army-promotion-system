@@ -4,7 +4,7 @@ export const CURRENT_PROMOTION_CYCLE = '2026년 하반기 정기 진급심의';
 
 export const STAGE1_PASS_CUTOFF = 35;
 export const STAGE1_MAX_SCORE = 50;
-export const STAGE2_MAX_SCORE = 40;
+export const STAGE2_MAX_SCORE = 50;
 export const STAGE2_PASS_CUTOFF = 40;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -81,35 +81,35 @@ export const STAGE1_RUBRIC = [
     label: '징계 기록',
     max: 5,
     owner: '심의관',
-    criteria: '무징계 5점 / 주의·경고 3~4점 / 근신 이상 이력 0~2점',
+    criteria: '5 무징계·품행 및 군기 위반 없음 / 4 과거 징계 후 뚜렷한 개선 / 3 최근 징계 또는 경미한 주의·경고 / 2 동일 문제 재발·반복 지적 / 중대·반복 징계 및 부실 소명은 심의 보류·제외 검토',
   },
   {
     key: 'reason',
     label: '진급 신청 사유',
     max: 10,
     owner: '심의관',
-    criteria: '진급 후 지휘·참모 비전 구체성, 조직 기여 의지, 사명감 논리성',
+    criteria: '10 주도적 역할·개선 사례·자정 노력 및 상위 계급 역량 입증 / 8 구체적 직무 사례와 기여, 일부 근거 부족 / 6 경력은 있으나 성과·비전 근거 부족 / 4 직책·활동 단순 나열 / 2 추상적·의례적 표현 위주',
   },
   {
     key: 'dutyHistory',
     label: '직무 수행 이력',
     max: 10,
     owner: '심의관',
-    criteria: '보직 수행 연속성, 규정 준수, 부대 운영 참여도 및 책임감',
+    criteria: '10 유관 공동체 핵심 지휘·참모 경력 다수 및 직책 연계 / 8 관련 직무와 지휘·행정 역량 확인 / 6 관련 활동은 있으나 기간·연관성 부족 / 4 소속·활동 나열 / 2 경력 전무·허위·과장·무관 활동',
   },
   {
     key: 'achievements',
     label: '전입 후 업무 성과',
     max: 15,
     owner: '심의관',
-    criteria: '정량적 훈련·작전·행정 성과, 증빙 링크의 객관성과 검증 가능성',
+    criteria: '15 수치·증빙으로 본인 기여와 실질 변화 명확 / 12 구체적 성과와 상당한 기여, 일부 자료 부족 / 9 기여는 확인되나 수치·전후 변화 부족 / 6 단순 업무 나열 / 3 구체적 성과·변화 거의 없음',
   },
   {
     key: 'commanderOpinion',
     label: '지휘관 종합 의견',
     max: 10,
     owner: '심의관 (AI 참고 후 확정)',
-    criteria: '화이트리스트에 등록된 부대장 종합의견의 구체성·근거·직책 적합성',
+    criteria: '10 실적·통솔·인원관리·책임감·품행 및 직책 적합성의 구체적 근거 / 8 주요 실적·추천 근거 명확 / 6 경력·성과·품행 평가는 있으나 직책 연계 부족 / 4 추상적 호평 / 2 형식적 추천·근거 거의 없음',
   },
 ] as const;
 
