@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   Bot,
@@ -45,7 +44,6 @@ export function ApplicationDetailClient({
   initialApplication,
   initialInterview,
 }: ApplicationDetailClientProps) {
-  const router = useRouter();
   const [app, setApp] = useState<PromotionApplication>(initialApplication);
   const [interview] = useState<InterviewSession | null>(initialInterview);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -200,7 +198,6 @@ export function ApplicationDetailClient({
         type: 'ok',
         text: '지휘관 종합 의견(10점)이 저장되었습니다. 디스코드 알림은 백그라운드에서 전송됩니다.',
       });
-      router.refresh();
     } finally {
       setBusy(null);
     }
@@ -223,7 +220,6 @@ export function ApplicationDetailClient({
         type: 'ok',
         text: `1차 AI 가채점 초안(${data.draft.suggestedTotal}/50점)이 생성되었습니다. 심의관 검토 후 반영하세요.`,
       });
-      router.refresh();
     } finally {
       setBusy(null);
     }
@@ -270,7 +266,6 @@ export function ApplicationDetailClient({
           ? `1차 심의 확정 완료 (${data.application.stage1Total}/50점). 상태가 갱신되었습니다.`
           : '1차 채점 임시 저장이 완료되었습니다.',
       });
-      router.refresh();
     } finally {
       setBusy(null);
     }
@@ -331,7 +326,6 @@ export function ApplicationDetailClient({
         type: 'ok',
         text: `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/50점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.`,
       });
-      router.refresh();
     } finally {
       setBusy(null);
     }
@@ -362,7 +356,6 @@ export function ApplicationDetailClient({
             ? `최종 진급 인가 승인 완료 (${data.application.approvalSerial}). 육본 인사보고서를 출력할 수 있습니다.`
             : '최종 진급 심의 반려 처리가 완료되었습니다.',
       });
-      router.refresh();
     } finally {
       setBusy(null);
     }
