@@ -254,7 +254,7 @@ export function ApplicationDetailClient({
 
   async function handlePanelScoreSave(e: React.FormEvent) {
     e.preventDefault();
-    if (panelScores.some((score, index) => score <= 0 || (score < 10 && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5) {
+    if (panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5) {
       setPanelFeedback('각 문항 점수를 선택하고, 만점 미만 문항에는 감점 근거를 5자 이상 입력하세요.');
       return;
     }
@@ -274,7 +274,7 @@ export function ApplicationDetailClient({
         setPanelFeedback(data.error || '독립 채점 저장에 실패했습니다.');
         return;
       }
-      setPanelFeedback(`본인 채점 ${data.review.total_score}/40점 저장 완료 · 현재 ${data.reviewerCount}명 평균 ${data.averageScore}/40점`);
+      setPanelFeedback(`본인 채점 ${data.review.total_score}/50점 저장 완료 · 현재 ${data.reviewerCount}명 평균 ${data.averageScore}/50점`);
       const refreshed = await fetch(`/api/interviews/${app.id}/reviewer-score`);
       if (refreshed.ok) {
         const latest = await refreshed.json();
@@ -309,7 +309,7 @@ export function ApplicationDetailClient({
       setApp(data.application);
       setFeedback({
         type: 'ok',
-        text: data.application.status === 'FINAL_APPROVAL_PENDING' ? `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/40점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.` : `2차 구술 면접 ${data.application.stage2FinalScore}/40점으로 미통과 처리되었습니다.`,
+        text: data.application.status === 'FINAL_APPROVAL_PENDING' ? `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/50점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.` : `2차 구술 면접 ${data.application.stage2FinalScore}/50점으로 미통과 처리되었습니다.`,
       });
     } catch {
       setFeedback({ type: 'err', text: '2차 점수 확정 중 네트워크 오류가 발생했습니다.' });
@@ -845,7 +845,7 @@ export function ApplicationDetailClient({
                 <p className="text-xs font-bold text-[#1c3127]">
                   {interview.aiDraftBreakdown.evaluationStatus === 'FAILED'
                     ? 'AI 채점 실패 · 점수 미평가 (심의관 직접 채점 필요)'
-                    : `AI 2차 면접 채점 초안: ${interview.aiDraftScore?.toFixed(1)} / 40.0점`}
+                    : `AI 2차 면접 채점 초안: ${interview.aiDraftScore?.toFixed(1)} / 50.0점`}
                 </p>
                 <span className="text-xs font-semibold text-[#5c4b27]">
                   무결성 판정: {interview.aiDraftBreakdown.integrityAssessment}
@@ -929,10 +929,10 @@ export function ApplicationDetailClient({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {[0, 1, 2, 3].map((index) => {
-                  const options = [10, 8, 6, 4];
+                  const options = index < 2 ? [10, 8, 6, 4] : [15, 12, 9, 6];
                   return (
                     <div key={index} className="rounded border border-[#dce1da] bg-white p-3">
-                      <label className="block text-xs font-bold text-[#26372e]">문항 {index + 1} · {index < 2 ? '공통 10점' : '개별 10점'}</label>
+                      <label className="block text-xs font-bold text-[#26372e]">문항 {index + 1} · {index < 2 ? '공통 10점' : '개별 15점'}</label>
                       <select value={panelScores[index] || ''} onChange={(e) => setPanelScores((prev) => prev.map((v, i) => i === index ? Number(e.target.value) : v))} className="mt-2 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm">
                         <option value="" disabled>점수 선택</option>
                         {options.map((score) => <option key={score} value={score}>{score}점</option>)}
@@ -948,17 +948,17 @@ export function ApplicationDetailClient({
               </div>
               {panelFeedback && <p className="text-xs font-semibold text-[#1c3127]">{panelFeedback}</p>}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#314038]">본인 합계: {panelScores.reduce((sum, score) => sum + score, 0)}/40점 · 제출 심의관: {panelReviews.length}명</span>
-                <button type="submit" disabled={busy === 'panel-score' || panelScores.some((score, index) => score <= 0 || (score < 10 && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'panel-score' ? '저장 중...' : '본인 독립 채점 제출 / 수정'}</button>
+                <span className="text-xs font-semibold text-[#314038]">본인 합계: {panelScores.reduce((sum, score) => sum + score, 0)}/50점 · 제출 심의관: {panelReviews.length}명</span>
+                <button type="submit" disabled={busy === 'panel-score' || panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'panel-score' ? '저장 중...' : '본인 독립 채점 제출 / 수정'}</button>
               </div>
               {panelReviews.length > 0 && (
                 <div className="overflow-x-auto">
                   <p className="mb-2 text-xs font-bold text-[#314038]">제출된 심의관 점수</p>
                   <table className="w-full text-left text-xs">
                     <thead><tr className="border-b border-[#dce1da] text-[#59675f]"><th className="py-2">심의관</th><th className="py-2">점수</th><th className="py-2">문항별</th></tr></thead>
-                    <tbody>{panelReviews.map((review) => <tr key={review.reviewer_id} className="border-b border-[#edf0eb]"><td className="py-2">{review.reviewer_name}</td><td className="py-2 font-mono">{review.total_score}/40</td><td className="py-2">{review.question_scores.map((q) => q.score).join(' / ')}</td></tr>)}</tbody>
+                    <tbody>{panelReviews.map((review) => <tr key={review.reviewer_id} className="border-b border-[#edf0eb]"><td className="py-2">{review.reviewer_name}</td><td className="py-2 font-mono">{review.total_score}/50</td><td className="py-2">{review.question_scores.map((q) => q.score).join(' / ')}</td></tr>)}</tbody>
                   </table>
-                  <p className="mt-2 text-xs font-bold text-[#1c3127]">현재 독립 채점 평균: {(panelReviews.reduce((sum, review) => sum + Number(review.total_score), 0) / panelReviews.length).toFixed(1)}/40점</p>
+                  <p className="mt-2 text-xs font-bold text-[#1c3127]">현재 독립 채점 평균: {(panelReviews.reduce((sum, review) => sum + Number(review.total_score), 0) / panelReviews.length).toFixed(1)}/50점</p>
                 </div>
               )}
             </form>
@@ -971,7 +971,7 @@ export function ApplicationDetailClient({
               className="mt-5 space-y-3 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4"
             >
               <h3 className="text-xs font-bold text-[#17201c]">
-                심의관 2명 이상 독립 채점 평균 확정 (40점 만점)
+                심의관 2명 이상 독립 채점 평균 확정 (50점 만점)
               </h3>
               <div className="grid gap-3 sm:grid-cols-4">
                 <div>
@@ -983,7 +983,7 @@ export function ApplicationDetailClient({
                     type="number"
                     step="0.1"
                     min={0}
-                    max={40}
+                    max={50}
                     readOnly
                     value={stage2Score}
                     onChange={(e) => setStage2Score(e.target.value)}
