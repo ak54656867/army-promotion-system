@@ -138,7 +138,11 @@ export function InterviewRoomClient({
             timedOut,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
+        if (!data) {
+          setError(`서버 응답 오류 (HTTP ${res.status}). 새로고침 후 면접 진행 상태를 확인하세요.`);
+          return;
+        }
         if (!res.ok) {
           setError(data.error || '답변 전송에 실패했습니다.');
           return;
@@ -186,7 +190,11 @@ export function InterviewRoomClient({
       const res = await fetch(`/api/interviews/${application.id}/start`, {
         method: 'POST',
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) {
+        setError(`면접 서버 응답 오류 (HTTP ${res.status}). 잠시 후 다시 시도하세요.`);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || '면접 시작에 실패했습니다.');
         return;
