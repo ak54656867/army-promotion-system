@@ -51,7 +51,7 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
       { status },
     );
   }
-  if (status === 404 || providerCode.includes('model_not_found') || detail.includes('model')) {
+  if (status === 404 || providerCode.includes('model_not_found')) {
     return new AiProviderError(
       '설정된 AI 모델을 찾을 수 없습니다. AI_STAGE1_MODEL 또는 AI_INTERVIEW_MODEL 값을 gpt-4.1 등 사용 가능한 모델명으로 확인하세요.',
       'AI_MODEL_NOT_FOUND',
