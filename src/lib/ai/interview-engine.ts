@@ -61,63 +61,9 @@ function fallbackPersonalQuestions(application: PromotionApplication) {
 }
 
 async function generatePersonalQuestions(application: PromotionApplication) {
-  const apiKey = process.env.AI_API_KEY;
-  if (process.env.AI_PROVIDER !== 'openai' || !apiKey) return fallbackPersonalQuestions(application);
-  const source = {
-    rank: `${application.currentRank} → ${application.targetRank}`,
-    unit: application.unitName,
-    position: application.currentPosition,
-    promotionReason: application.promotionReason,
-    dutyHistory: application.dutyPerformanceHistory,
-    transferAchievements: application.postTransferAchievements,
-    serviceHistory: application.serviceHistorySummary,
-    commendations: application.commendationsSummary,
-    discipline: application.disciplineRecordNotes,
-    commanderOpinion: application.commanderOpinionText,
-    stage1ReviewerComment: application.stage1ReviewerComment,
-    stage1AiRationale: application.stage1AiDraft?.rationale ?? null,
-  };
-  try {
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: process.env.AI_MODEL || 'gpt-4o-mini',
-        temperature: 0.7,
-        max_tokens: 900,
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content: [
-              '당신은 육군 진급 2차 면접의 개별 질문 설계관입니다.',
-              '제공된 신청서만 근거로 서로 다른 검증 목적의 맞춤 질문을 정확히 2개 작성합니다.',
-              '첫 질문은 전입 후 업무 성과의 본인 기여도·실행 과정·객관적 근거를 검증합니다.',
-              '두 번째 질문은 신청서의 직무 이력, 진급 사유, 징계·보완 사항 또는 지휘관 의견 중 실제로 확인할 가치가 큰 특이사항을 검증합니다.',
-              '신청서에 없는 사실이나 징계가 있다고 지어내지 마세요. 자료가 없으면 직무 수행의 한계와 상위 직책 개선 계획을 묻습니다.',
-              '질문은 구체적이고 답변자가 실제 경험을 설명하도록 구성합니다. 서로 중복되지 않게 합니다.',
-              'JSON 형식: {"questions":[{"category":"...","prompt":"...","rubric":"15점 기준: ..."} , ...]}',
-            ].join(' '),
-          },
-          { role: 'user', content: JSON.stringify(source) },
-        ],
-      }),
-    });
-    if (!response.ok) return fallbackPersonalQuestions(application);
-    const data = await response.json();
-    const parsed = JSON.parse(data.choices?.[0]?.message?.content ?? '{}');
-    const questions = Array.isArray(parsed.questions) ? parsed.questions : [];
-    if (questions.length !== 2 || questions.some((q: any) => typeof q.prompt !== 'string' || q.prompt.length < 25)) {
-      return fallbackPersonalQuestions(application);
-    }
-    return questions.slice(0, 2).map((q: any, i: number) => ({
-      category: `개별 맞춤 질의 ${i + 1} · ${String(q.category || '서류 기반 검증').slice(0, 60)}`,
-      prompt: String(q.prompt).slice(0, 1200),
-      rubric: String(q.rubric || '15점: 본인 기여, 실행 과정, 객관적 근거 및 상위 직책 수행 역량을 종합 평가.').slice(0, 1200),
-    }));
-  } catch {
-    return fallbackPersonalQuestions(application);
-  }
+  // Build personalized questions locally from the submitted application.
+  // Avoid blocking the interview start on a third-party model round-trip.
+  return fallbackPersonalQuestions(application);
 }
 
 class DefaultInterviewEngine implements InterviewEngineProvider {
