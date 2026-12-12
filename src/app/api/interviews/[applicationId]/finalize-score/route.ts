@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
-import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { finalizeStage2ScoreSchema } from '@/lib/validators';
@@ -70,7 +70,7 @@ export async function POST(
     ((updated.stage1Total || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
   );
 
-  const webhookResult = await sendDiscordPromotionWebhook({
+  const webhookResult = scheduleDiscordPromotionWebhook({
     eventTitle: '2차 구술 면접 점수 확정 (최종 인가 대기)',
     applicationId: updated.id,
     documentNumber: updated.documentNumber,
