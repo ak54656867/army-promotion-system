@@ -54,6 +54,7 @@ export interface Stage1ScoreInput {
   scoreReason: number;
   scoreDutyHistory: number;
   scoreAchievements: number;
+  scoreCommanderOpinion: number;
   stage1ReviewerComment: string;
   finalizeStage1: boolean;
 }
