@@ -58,7 +58,7 @@ export const stage1ScoreSchema = z.object({
   scoreReason: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '진급 신청 사유는 2·4·6·8·10점 중 선택하세요.'),
   scoreDutyHistory: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '직무 수행 이력은 2·4·6·8·10점 중 선택하세요.'),
   scoreAchievements: z.coerce.number().refine((value) => [3, 6, 9, 12, 15].includes(value), '전입 후 업무 성과는 3·6·9·12·15점 중 선택하세요.'),
-  scoreCommanderOpinion: z.coerce.number().min(0).max(10),
+  scoreCommanderOpinion: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '지휘관 종합 의견은 2·4·6·8·10점 중 선택하세요.'),
   stage1ReviewerComment: z.string().trim().min(5, '심의관 종합 검토 의견을 입력하세요.').max(2000),
   finalizeStage1: z.boolean().optional().default(true),
 });
