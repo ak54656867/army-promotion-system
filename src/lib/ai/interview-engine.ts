@@ -6,6 +6,7 @@ import type {
   PromotionApplication,
 } from '@/types/domain';
 import type { InterviewEngineProvider } from '@/lib/ai/types';
+import { AiProviderError, callOpenAiJson } from '@/lib/ai/openai-client';
 
 const COMMON_QUESTIONS = [
   {
@@ -46,13 +47,6 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
-function parseObject(content: unknown): JsonObject {
-  if (typeof content !== 'string' || !content.trim()) throw new Error('AI 응답이 비어 있습니다.');
-  const parsed: unknown = JSON.parse(content);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('AI 응답 JSON 형식이 올바르지 않습니다.');
-  return parsed as JsonObject;
-}
-
 function textValue(value: unknown, max = 1600): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
@@ -78,33 +72,6 @@ function fallbackPersonalQuestions(application: PromotionApplication) {
       rubric: '15점: 구체적 실패·한계를 인정하고 원인 분석, 개선 절차, 책임자·점검 지표까지 제시. 12점: 개선 방향은 타당하나 실행 또는 측정 기준 일부 부족. 9점: 일반적인 개선 의지만 제시. 6점: 경험을 설명하지 못하거나 책임 회피.',
     },
   ];
-}
-
-async function callOpenAiJson(systemPrompt: string, userPrompt: string, maxTokens: number): Promise<JsonObject> {
-  const apiKey = process.env.AI_API_KEY;
-  if (!apiKey) throw new Error('AI_API_KEY가 설정되지 않았습니다.');
-  const model = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1';
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model,
-      temperature: 0.15,
-      max_tokens: maxTokens,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-      ],
-    }),
-    signal: AbortSignal.timeout(18000),
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => '');
-    throw new Error(`OpenAI 면접 AI 오류 (${response.status}): ${detail.slice(0, 500)}`);
-  }
-  const data = await response.json();
-  return parseObject(data.choices?.[0]?.message?.content);
 }
 
 function applicationContext(application: PromotionApplication) {
