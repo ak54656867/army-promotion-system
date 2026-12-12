@@ -72,3 +72,6 @@ Discord OAuth Client ID/Secret은 이 앱의 환경변수가 아닙니다. 기�
 ## 제한 사항
 
 Cloudflare Workers Free에는 일일 요청 및 CPU 한도가 있고, 외부 AI API 호출에는 별도 공급자 비용이 발생할 수 있습니다. Cloudflare Workers 대시보드에서 실제 Worker 압축 업로드 크기와 실행 제한을 확인하세요. OpenNext의 Next.js 16 Proxy 지원은 실험적이므로 특히 인증과 보안 동작을 실제 테스트 주소에서 확인해야 합니다.
+
+
+테스트 Worker의 Workers Builds 연결 이후에는 이 브랜치에 새 커밋을 푸시하면 첫 빌드가 시작됩니다.
