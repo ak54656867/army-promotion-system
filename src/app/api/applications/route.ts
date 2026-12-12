@@ -7,6 +7,8 @@ import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { submitApplicationSchema } from '@/lib/validators';
 
+export const maxDuration = 60;
+
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
