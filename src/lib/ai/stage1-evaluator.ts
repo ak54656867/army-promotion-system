@@ -32,7 +32,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
     '평가 원칙: 제공된 사실만 평가한다. 글자 수, 문장력, 맞춤법, 화려한 표현, 직급 자체로 가산하지 않는다. 직책과 실제 기여, 결과, 재현 가능한 절차, 증빙 가능성을 평가한다.',
     '신청자 주장과 검증된 사실을 구분한다. 링크는 URL이 제출되었다는 사실만 확인 가능하며 링크 내용 자체를 열어 검증한 것으로 표현하지 않는다.',
     '자료가 없으면 추측하지 말고 0점 또는 낮은 점수와 함께 자료 부족을 명시한다. 단, 자료 미제출을 위반 사실로 단정하지 않는다.',
-    '징계 자료가 없거나 "미제공"이면 징계 점수는 0점으로 두고 disciplineReviewHold=true, 심의관 확인 필요 플래그를 반드시 추가한다. 무징계라고 임의 추정하지 않는다.',
+    '신청자가 작성한 제재·징계 기록은 자기신고 자료다. 심의처 공식 확인 메모(disciplineReviewNotes)가 없으면 무징계로 확정하지 말고 최대 3점까지만 부여하며 disciplineReviewHold=true로 표시한다. 5점은 심의처 공식 기록으로 무징계가 확인된 경우에만 부여한다. 자료가 아예 없으면 0점과 확인 보류를 적용한다.',
     '부대장 추천 의견은 화이트리스트 등록 시 입력된 원문만 평가한다. 부대장에게 점수를 부여하게 하지 않는다. 인사심의처의 참고용 가채점으로 10점 만점 평가하고, 최종 점수는 심의처가 직접 확정한다. 추천 의견이 비어 있으면 0점과 확인 필요 플래그를 남긴다.',
     '평가 기준:',
     '1) 징계 기록 5점: 5 확인된 무징계 / 4 과거 경미한 처분 후 장기간 개선 / 3 경미한 주의·경고 / 2 반복 경고 또는 재발 / 0 중대한 반복 위반으로 정상 직무 수행 곤란. 자료 미제공은 0점+확인 보류이지 징계 확정이 아니다.',
@@ -51,6 +51,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
     service: { timeInGrade: application.timeInGrade, enlistmentDate: application.enlistmentDate, serviceHistorySummary: application.serviceHistorySummary, commendationsSummary: application.commendationsSummary },
     records: {
       disciplineRecordNotes: application.disciplineRecordNotes || null,
+      disciplineReviewNotes: application.disciplineReviewNotes || null,
       commanderOpinionText: application.commanderOpinionText || null,
   
     },
@@ -132,8 +133,8 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
     const evidenceGaps = Array.isArray(parsed.evidenceGaps)
       ? parsed.evidenceGaps.filter((x): x is string => typeof x === 'string').slice(0, 12).map((x) => x.slice(0, 300))
       : [];
-    const disciplineReviewHold = parsed.disciplineReviewHold === true || !application.disciplineRecordNotes.trim();
-    if (!application.disciplineRecordNotes.trim()) reviewFlags.unshift('징계 기록 미입력: 무징계로 간주하지 말고 공식 기록을 확인해야 합니다.');
+    const disciplineReviewHold = parsed.disciplineReviewHold === true || !application.disciplineReviewNotes?.trim();
+    if (disciplineReviewHold) reviewFlags.unshift('제재·징계 기록은 심의처 공식 확인 메모가 필요합니다. 신청자 자기신고만으로 무징계를 확정하지 마십시오.');
     if (!application.commanderOpinionText.trim()) reviewFlags.push('부대장 추천 의견이 비어 있어 해당 항목의 심의처 확인이 필요합니다.');
     if (!application.evidenceLinks.length) evidenceGaps.push('제출된 증빙 링크가 없습니다. 성과 주장을 별도 확인해야 합니다.');
 
