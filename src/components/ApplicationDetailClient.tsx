@@ -52,7 +52,7 @@ export function ApplicationDetailClient({
   // 지휘관 의견 state
   const [cmdText, setCmdText] = useState(app.commanderOpinionText);
   const [cmdScore, setCmdScore] = useState<string>(
-    app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : '8.5'
+    app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : ''
   );
 
   // 1차 심의 채점 state
@@ -177,6 +177,10 @@ export function ApplicationDetailClient({
 
   async function handleCommanderSave(e: React.FormEvent) {
     e.preventDefault();
+    if (!cmdScore.trim() || cmdText.trim().length < 15) {
+      setFeedback({ type: 'err', text: '지휘관 종합 의견과 점수를 모두 입력하세요.' });
+      return;
+    }
     setBusy('commander');
     setFeedback(null);
     try {
@@ -734,6 +738,16 @@ export function ApplicationDetailClient({
               <p className="mt-2 text-xs leading-relaxed text-[#26382f]">
                 {app.stage1AiDraft.overallSummary}
               </p>
+              {app.stage1AiDraft.confidence !== undefined && (
+                <p className="mt-2 text-[11px] font-semibold text-[#526258]">
+                  AI 분석 신뢰도 참고치: {app.stage1AiDraft.confidence}/100 · 징계 확인 보류: {app.stage1AiDraft.disciplineReviewHold ? '필요' : '아님'}
+                </p>
+              )}
+              {!!app.stage1AiDraft.reviewFlags?.length && (
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-[11px] text-[#8a4b24]">
+                  {app.stage1AiDraft.reviewFlags.map((flag, index) => <li key={index}>{flag}</li>)}
+                </ul>
+              )}
               <div className="mt-3 grid gap-2 text-[11px] text-[#3a4d43] sm:grid-cols-2">
                 <p>• 징계 ({app.stage1AiDraft.suggestedScores.discipline}/5): {app.stage1AiDraft.rationale.discipline}</p>
                 <p>• 사유 ({app.stage1AiDraft.suggestedScores.reason}/10): {app.stage1AiDraft.rationale.reason}</p>
@@ -789,11 +803,7 @@ export function ApplicationDetailClient({
                               : '미입력'}
                           </span>
                         ) : (
-                          <input
-                            type="number"
-                            step="0.5"
-                            min={0}
-                            max={row.max}
+                          <select
                             value={
                               row.key === 'discipline'
                                 ? scoreDiscipline
@@ -809,8 +819,13 @@ export function ApplicationDetailClient({
                               else if (row.key === 'dutyHistory') setScoreDuty(e.target.value);
                               else setScoreAchievements(e.target.value);
                             }}
-                            className="w-20 rounded border border-[#cfd7ce] px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
-                          />
+                            className="w-24 rounded border border-[#cfd7ce] bg-white px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
+                          >
+                            <option value="">선택</option>
+                            {(row.key === 'discipline' ? [0, 2, 3, 4, 5] : row.key === 'achievements' ? [3, 6, 9, 12, 15] : [2, 4, 6, 8, 10]).map((score) => (
+                              <option key={score} value={score}>{score}점</option>
+                            ))}
+                          </select>
                         )}
                       </td>
                     </tr>
@@ -915,7 +930,9 @@ export function ApplicationDetailClient({
             <div className="mt-4 rounded-md border border-[#d6e0da] bg-[#f5f8f6] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[#1c3127]">
-                  AI 2차 면접 채점 초안: {interview.aiDraftScore?.toFixed(1)} / 50.0점
+                  {interview.aiDraftBreakdown.evaluationStatus === 'FAILED'
+                    ? 'AI 채점 실패 · 점수 미평가 (심의관 직접 채점 필요)'
+                    : `AI 2차 면접 채점 초안: ${interview.aiDraftScore?.toFixed(1)} / 50.0점`}
                 </p>
                 <span className="text-xs font-semibold text-[#5c4b27]">
                   무결성 판정: {interview.aiDraftBreakdown.integrityAssessment}
