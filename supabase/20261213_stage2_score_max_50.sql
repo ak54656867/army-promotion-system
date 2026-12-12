@@ -2,6 +2,24 @@
 -- Common questions 1-2: 10 points each (10/8/6/4)
 -- Tailored questions 3-4: 15 points each (15/12/9/6)
 -- Existing scores are preserved; all previous 40-point scores remain valid.
+create table if not exists public.stage2_reviewer_scores (
+  id uuid primary key default gen_random_uuid(),
+  application_id uuid not null references public.promotion_applications(id) on delete cascade,
+  reviewer_id uuid not null references public.profiles(id) on delete restrict,
+  reviewer_name text not null,
+  reviewer_role public.user_role not null,
+  question_scores jsonb not null,
+  total_score numeric(5,1) not null check (total_score >= 0 and total_score <= 50),
+  comment text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint uq_stage2_review_application_reviewer unique (application_id, reviewer_id)
+);
+create index if not exists idx_stage2_reviewer_scores_application on public.stage2_reviewer_scores(application_id);
+alter table public.stage2_reviewer_scores enable row level security;
+revoke all on public.stage2_reviewer_scores from anon, authenticated;
+grant all on public.stage2_reviewer_scores to service_role;
+
 alter table public.promotion_applications
   drop constraint if exists promotion_applications_stage2_final_score_check;
 alter table public.promotion_applications
