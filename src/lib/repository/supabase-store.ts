@@ -802,7 +802,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: applicationId,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/40점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
+      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
       beforeData: { status: existing.status, stage2FinalScore: existing.stage2FinalScore },
       afterData: { status: score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', stage2FinalScore: score },
     });
