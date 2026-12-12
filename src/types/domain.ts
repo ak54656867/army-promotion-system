@@ -119,6 +119,11 @@ export interface PromotionApplication {
   postTransferAchievements: string;
   evidenceLinks: EvidenceLink[];
   submittedAt: string | null;
+  applicationDurationSeconds?: number;
+  applicationSubmitAttempts?: number;
+  applicationPasteBlockCount?: number;
+  applicationTabSwitchCount?: number;
+  applicationIntegrityEvents?: { type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR'; elapsedSeconds: number }[];
 
   // 지휘관 종합 의견 (10점)
   commanderOpinionText: string;
