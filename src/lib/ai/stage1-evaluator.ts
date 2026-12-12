@@ -1,3 +1,4 @@
+import 'server-only';
 import type { PromotionApplication, Stage1AiDraft } from '@/types/domain';
 import type { Stage1EvaluatorProvider } from '@/lib/ai/types';
 
@@ -58,7 +59,8 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
           { role: 'system', content: prompts.systemPrompt },
           { role: 'user', content: prompts.userPrompt }
         ]
-      })
+      }),
+      signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) throw new Error('OpenAI API error: ' + response.status);
     const data = await response.json();
