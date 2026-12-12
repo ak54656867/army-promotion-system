@@ -94,6 +94,7 @@ export async function POST(
     status: application.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
     summaryNote,
+    mentionReviewers: true,
   });
 
   return NextResponse.json({ application, notification: { pending: true } });
