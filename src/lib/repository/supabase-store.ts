@@ -677,10 +677,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
         status: 'FINAL_APPROVAL_PENDING',
       })
       .eq('id', applicationId)
+      .eq('status', 'STAGE2_REVIEW_PENDING')
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('이미 다른 심의관이 2차 점수를 확정했거나 심의 대기 상태가 아닙니다.');
+      throw new Error(error.message);
+    }
 
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
@@ -724,10 +728,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
         status: decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
       })
       .eq('id', applicationId)
+      .eq('status', 'FINAL_APPROVAL_PENDING')
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('이미 다른 결재자가 처리했거나 최종 결재 대기 상태가 아닙니다.');
+      throw new Error(error.message);
+    }
 
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
