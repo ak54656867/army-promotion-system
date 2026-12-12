@@ -58,16 +58,16 @@ export function ApplicationDetailClient({
   // 1차 심의 채점 state
   const [disciplineNotes, setDisciplineNotes] = useState(app.disciplineRecordNotes);
   const [scoreDiscipline, setScoreDiscipline] = useState<string>(
-    app.scoreDiscipline !== null ? String(app.scoreDiscipline) : '5'
+    app.scoreDiscipline !== null ? String(app.scoreDiscipline) : ''
   );
   const [scoreReason, setScoreReason] = useState<string>(
-    app.scoreReason !== null ? String(app.scoreReason) : '8'
+    app.scoreReason !== null ? String(app.scoreReason) : ''
   );
   const [scoreDuty, setScoreDuty] = useState<string>(
-    app.scoreDutyHistory !== null ? String(app.scoreDutyHistory) : '8'
+    app.scoreDutyHistory !== null ? String(app.scoreDutyHistory) : ''
   );
   const [scoreAchievements, setScoreAchievements] = useState<string>(
-    app.scoreAchievements !== null ? String(app.scoreAchievements) : '12'
+    app.scoreAchievements !== null ? String(app.scoreAchievements) : ''
   );
   const [stage1Comment, setStage1Comment] = useState(app.stage1ReviewerComment);
 
@@ -80,7 +80,7 @@ export function ApplicationDetailClient({
         : ''
   );
   const [stage2Comment, setStage2Comment] = useState(app.stage2ReviewerComment);
-  const [panelScores, setPanelScores] = useState<number[]>([10, 10, 15, 15]);
+  const [panelScores, setPanelScores] = useState<number[]>([0, 0, 0, 0]);
   const [panelReasons, setPanelReasons] = useState<string[]>(['', '', '', '']);
   const [panelComment, setPanelComment] = useState('');
   const [panelReviews, setPanelReviews] = useState<Array<{ reviewer_id: string; reviewer_name: string; total_score: number; question_scores: Array<{ index: number; score: number; rationale: string }> }>>([]);
@@ -238,6 +238,11 @@ export function ApplicationDetailClient({
   }
 
   async function handleStage1Save(finalizeStage1: boolean) {
+    const scoreInputs = [scoreDiscipline, scoreReason, scoreDuty, scoreAchievements];
+    if (scoreInputs.some((value) => value.trim() === '') || stage1Comment.trim().length < 5) {
+      setFeedback({ type: 'err', text: '4개 항목의 점수와 심의관 종합 검토 의견을 모두 입력하세요.' });
+      return;
+    }
     setBusy('stage1');
     setFeedback(null);
     try {
@@ -273,6 +278,10 @@ export function ApplicationDetailClient({
 
   async function handlePanelScoreSave(e: React.FormEvent) {
     e.preventDefault();
+    if (panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5) {
+      setPanelFeedback('각 문항 점수를 선택하고, 만점 미만 문항에는 감점 근거를 5자 이상 입력하세요.');
+      return;
+    }
     setBusy('panel-score');
     setPanelFeedback(null);
     try {
@@ -994,7 +1003,8 @@ export function ApplicationDetailClient({
                   return (
                     <div key={index} className="rounded border border-[#dce1da] bg-white p-3">
                       <label className="block text-xs font-bold text-[#26372e]">문항 {index + 1} · {index < 2 ? '공통 10점' : '개별 15점'}</label>
-                      <select value={panelScores[index]} onChange={(e) => setPanelScores((prev) => prev.map((v, i) => i === index ? Number(e.target.value) : v))} className="mt-2 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm">
+                      <select value={panelScores[index] || ''} onChange={(e) => setPanelScores((prev) => prev.map((v, i) => i === index ? Number(e.target.value) : v))} className="mt-2 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm">
+                        <option value="" disabled>점수 선택</option>
                         {options.map((score) => <option key={score} value={score}>{score}점</option>)}
                       </select>
                       <textarea rows={2} value={panelReasons[index]} onChange={(e) => setPanelReasons((prev) => prev.map((v, i) => i === index ? e.target.value : v))} placeholder={panelScores[index] < (index < 2 ? 10 : 15) ? '감점 근거를 구체적으로 입력하세요. (필수)' : '평가 근거 (선택)'} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
@@ -1009,7 +1019,7 @@ export function ApplicationDetailClient({
               {panelFeedback && <p className="text-xs font-semibold text-[#1c3127]">{panelFeedback}</p>}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-[#314038]">본인 합계: {panelScores.reduce((sum, score) => sum + score, 0)}/50점 · 제출 심의관: {panelReviews.length}명</span>
-                <button type="submit" disabled={busy === 'panel-score'} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'panel-score' ? '저장 중...' : '본인 독립 채점 제출 / 수정'}</button>
+                <button type="submit" disabled={busy === 'panel-score' || panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'panel-score' ? '저장 중...' : '본인 독립 채점 제출 / 수정'}</button>
               </div>
               {panelReviews.length > 0 && (
                 <div className="overflow-x-auto">
