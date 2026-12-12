@@ -760,7 +760,7 @@ export function ApplicationDetailClient({
                               ? [2, 4, 6, 8, 10]
                               : row.key === 'achievements'
                                 ? [3, 6, 9, 12, 15]
-                                : [0, 2, 4, 6, 8, 10]
+                                : [2, 4, 6, 8, 10]
                           ).map((score) => (
                             <option key={score} value={score}>{score}점</option>
                           ))}
