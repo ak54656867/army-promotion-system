@@ -56,16 +56,6 @@ export async function POST(
     );
   }
 
-  if (parsed.data.finalizeStage1 && existing.commanderOpinionScore === null) {
-    return NextResponse.json(
-      {
-        error:
-          '소속 부대 지휘관 종합 의견(10점)이 아직 입력되지 않았습니다. 임시 저장(미확정)하거나 지휘관 의견 등록 후 1차 평가를 확정하세요.',
-      },
-      { status: 409 }
-    );
-  }
-
   const { application, nextStatus } = await repo.saveStage1Score(user, id, parsed.data);
 
   const eventTitle =
