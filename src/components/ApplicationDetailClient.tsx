@@ -15,7 +15,6 @@ import {
   Printer,
   ShieldAlert,
   Sparkles,
-  UserCheck,
 } from 'lucide-react';
 import type {
   InterviewSession,
@@ -25,7 +24,6 @@ import type {
 import {
   canMakeFinalDecision,
   canReviewStage1Or2,
-  ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
   STAGE1_RUBRIC,
 } from '@/lib/constants';
