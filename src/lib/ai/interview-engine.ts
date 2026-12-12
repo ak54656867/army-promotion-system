@@ -47,6 +47,11 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+function aiFailureReason(error: unknown): string {
+  if (error instanceof AiProviderError) return error.message;
+  return error instanceof Error ? error.message.slice(0, 300) : '알 수 없는 AI 오류';
+}
+
 function textValue(value: unknown, max = 1600): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
@@ -92,7 +97,7 @@ function applicationContext(application: PromotionApplication) {
 
 async function generatePersonalQuestions(application: PromotionApplication) {
   const fallback = fallbackPersonalQuestions(application);
-  if (!process.env.AI_API_KEY) return { questions: fallback, generatedByAI: false };
+  if (!process.env.AI_API_KEY) return { questions: fallback, generatedByAI: false, fallbackReason: 'AI_API_KEY가 설정되지 않았습니다.' };
   try {
     const parsed = await callOpenAiJson({
       systemPrompt: [
@@ -110,7 +115,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
       timeoutMs: 16000,
     });
     const rows = Array.isArray(parsed.questions) ? parsed.questions : [];
-    if (rows.length !== 2) return { questions: fallback, generatedByAI: false };
+    if (rows.length !== 2) throw new AiProviderError('AI 맞춤 질문이 정확히 2개 생성되지 않았습니다.', 'AI_INVALID_QUESTION_SCHEMA', { retryable: true });
     const normalized = rows.map((row: unknown, index: number) => {
       const item = row as JsonObject;
       const category = textValue(item.category, 100);
@@ -135,7 +140,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
     return [...common, ...personalResult.questions].map((q, index) => ({
       index,
       category: q.category,
-      manualRef: index < 2 ? '2차 구술 면접 공통 질의 문항풀' : personalResult.generatedByAI ? 'AI 신청서 분석 기반 맞춤 질의' : 'AI 장애 시 대체된 신청서 참고 질의',
+      manualRef: index < 2 ? '2차 구술 면접 공통 질의 문항풀' : personalResult.generatedByAI ? 'AI 신청서 분석 기반 맞춤 질의' : `AI 생성 실패 · 대체 질문: ${personalResult.fallbackReason ?? '응답 검증 실패'}`,
       prompt: q.prompt,
       followUpPrompt: '답변의 핵심 사실, 본인 역할, 실행 과정 또는 결과 중 불명확한 부분을 구체적으로 확인하십시오.',
       timeLimitSec: 150,
