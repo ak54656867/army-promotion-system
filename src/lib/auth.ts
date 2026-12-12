@@ -128,21 +128,30 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
   if (isSupabaseConfigured()) {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      // Verify the access token from its signed claims instead of making a
+      // separate Auth HTTP request on every page render and API request.
+      // Supabase verifies asymmetric JWTs locally using its cached JWKS.
+      const { data: claimsData, error: claimsError } = await supabase.auth.getClaims();
+      const userId =
+        !claimsError && typeof claimsData?.claims?.sub === 'string'
+          ? claimsData.claims.sub
+          : null;
+      const tokenEmail =
+        !claimsError && typeof claimsData?.claims?.email === 'string'
+          ? claimsData.claims.email
+          : '';
 
-      if (user) {
+      if (userId) {
         const { data: profile } = await supabase
           .from('profiles')
           .select('id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id')
-          .eq('id', user.id)
-          .single();
+          .eq('id', userId)
+          .maybeSingle();
 
         if (profile) {
           return {
             id: profile.id,
-            email: profile.email ?? user.email ?? '',
+            email: profile.email ?? tokenEmail,
             displayName: profile.display_name,
             role: profile.role,
             unitName: profile.unit_name,
