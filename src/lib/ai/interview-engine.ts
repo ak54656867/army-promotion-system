@@ -97,7 +97,7 @@ async function callOpenAiJson(systemPrompt: string, userPrompt: string, maxToken
         { role: 'user', content: userPrompt },
       ],
     }),
-    signal: AbortSignal.timeout(35000),
+    signal: AbortSignal.timeout(18000),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
