@@ -19,6 +19,7 @@ export type PromotionStatus =
   | 'STAGE2_INTERVIEW_PENDING'
   | 'STAGE2_INTERVIEW_IN_PROGRESS'
   | 'STAGE2_REVIEW_PENDING'
+  | 'STAGE2_FAILED'
   | 'FINAL_APPROVAL_PENDING'
   | 'APPROVED'
   | 'REJECTED';
@@ -39,6 +40,7 @@ export interface UserProfile {
   robloxNickname?: string;
   discordUsername?: string;
   discordId?: string;
+  promotionAccessEnabled?: boolean;
 }
 
 export interface EvidenceLink {
