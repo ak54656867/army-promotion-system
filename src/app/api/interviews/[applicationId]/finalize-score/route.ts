@@ -65,7 +65,7 @@ export async function POST(
       user,
       applicationId,
       averageScore,
-      `심의관 ${panelScores.length}명 독립 채점 평균: ${averageScore}/50점. ${parsed.data.stage2ReviewerComment}`
+      `심의관 ${panelScores.length}명 독립 채점 평균: ${averageScore}/40점. ${parsed.data.stage2ReviewerComment}`
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : '2차 점수 확정 중 오류가 발생했습니다.';
@@ -80,7 +80,7 @@ export async function POST(
   );
 
   scheduleDiscordPromotionWebhook({
-    eventTitle: '2차 구술 면접 점수 확정 (최종 인가 대기)',
+    eventTitle: updated.status === 'FINAL_APPROVAL_PENDING' ? '2차 구술 면접 통과 (최종 인가 대기)' : '2차 구술 면접 미통과',
     applicationId: updated.id,
     documentNumber: updated.documentNumber,
     applicantRoblox: updated.robloxNickname,
@@ -90,7 +90,7 @@ export async function POST(
     targetRank: updated.targetRank,
     status: updated.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `심의관 ${panelScores.length}명 독립 채점 평균 ${updated.stage2FinalScore}/50점 확정 (총합 ${totalScore}/100점). 처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.`,
+    summaryNote: `심의관 ${panelScores.length}명 독립 채점 평균 ${updated.stage2FinalScore}/40점 확정 (총합 ${totalScore}/90점). ${updated.status === 'FINAL_APPROVAL_PENDING' ? '처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.' : '2차 면접 미통과로 처리되었습니다.'}`,
   });
 
   return NextResponse.json({ application: updated, notification: { pending: true } });
