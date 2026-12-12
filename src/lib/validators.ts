@@ -48,10 +48,10 @@ export const commanderOpinionSchema = z.object({
 
 export const stage1ScoreSchema = z.object({
   disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
-  scoreDiscipline: z.coerce.number().refine((value) => [0, 2, 3, 4, 5].includes(value), '징계 점수는 0, 2, 3, 4, 5점 중 선택하세요.'),
-  scoreReason: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '신청 사유 점수는 2, 4, 6, 8, 10점 중 선택하세요.'),
-  scoreDutyHistory: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '직무 이력 점수는 2, 4, 6, 8, 10점 중 선택하세요.'),
-  scoreAchievements: z.coerce.number().refine((value) => [3, 6, 9, 12, 15].includes(value), '업무 성과 점수는 3, 6, 9, 12, 15점 중 선택하세요.'),
+  scoreDiscipline: z.coerce.number().min(0).max(5),
+  scoreReason: z.coerce.number().min(0).max(10),
+  scoreDutyHistory: z.coerce.number().min(0).max(10),
+  scoreAchievements: z.coerce.number().min(0).max(15),
   stage1ReviewerComment: z.string().trim().min(5, '심의관 종합 검토 의견을 입력하세요.').max(2000),
   finalizeStage1: z.boolean().optional().default(true),
 });
