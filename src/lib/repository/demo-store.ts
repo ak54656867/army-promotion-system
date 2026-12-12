@@ -314,7 +314,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       stage1AiDraft: null,
       stage1EvaluatedByName: '최현석 대령',
       stage1EvaluatedAt: daysAgo(6),
-      stage2FinalScore: 45.5,
+      stage2FinalScore: 40,
       stage2ReviewerComment:
         '2차 AI 구술 면접 대화 로그 및 부정행위 방지 지표(이탈 0회, 붙여넣기 0회) 확인 완료. 교리 이해도와 위기대응 논리가 매우 탁월하여 45.5점 확정.',
       stage2FinalizedByName: '최현석 대령',
@@ -342,13 +342,13 @@ function buildInitialDemoState(): DemoDatabaseState {
       pasteBlockCount: 0,
       tabSwitchCount: 0,
       integrityEvents: [],
-      aiDraftScore: 45.2,
+      aiDraftScore: 36.2,
       aiDraftBreakdown: {
         questionScores: [
           { index: 0, score: 10, maxScore: 10, question: '지휘 가치관 및 지휘 소양', rationale: '규정과 지휘 원칙을 구체적 실행 사례와 연결함.', responseTimeComment: '응답 시간 정상 범위' },
           { index: 1, score: 8, maxScore: 10, question: '현장 조직관리 및 실무 판단', rationale: '우선순위는 타당하나 사후 점검 방안 보완 필요.', responseTimeComment: '응답 시간 정상 범위' },
-          { index: 2, score: 15, maxScore: 15, question: '업무 성과 검증', rationale: '본인 역할과 정량 성과를 구체적으로 설명함.', responseTimeComment: '응답 시간 정상 범위' },
-          { index: 3, score: 12, maxScore: 15, question: '직무 수행 및 상위 직책 역량', rationale: '개선 방향은 타당하나 실행 관리 기준이 일부 부족함.', responseTimeComment: '응답 시간 정상 범위' },
+          { index: 2, score: 10, maxScore: 10, question: '업무 성과 검증', rationale: '본인 역할과 정량 성과를 구체적으로 설명함.', responseTimeComment: '응답 시간 정상 범위' },
+          { index: 3, score: 10, maxScore: 10, question: '직무 수행 및 상위 직책 역량', rationale: '개선 방향은 타당하나 실행 관리 기준이 일부 부족함.', responseTimeComment: '응답 시간 정상 범위' },
         ],
         strengths: [
           '업무 성과의 본인 기여도와 현장 적용 결과를 구체적으로 설명함.',
@@ -447,7 +447,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       targetType: 'interview',
       targetId: 'app-004',
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: 'ROKA-HR-2026-004 2차 구술 면접 점수 확정 (45.5/50점) → 최종 인가 대기 전환',
+      summary: 'ROKA-HR-2026-004 2차 구술 면접 점수 확정 (40/40점) → 최종 인가 대기 전환',
       beforeData: { status: 'STAGE2_REVIEW_PENDING', stage2FinalScore: null },
       afterData: { status: 'FINAL_APPROVAL_PENDING', stage2FinalScore: 45.5 },
       createdAt: daysAgo(1),
@@ -983,7 +983,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: app.id,
       action: 'STAGE2_INTERVIEW_COMPLETED',
-      summary: `${app.documentNumber} 2차 웹 AI 구술 면접 종료 (AI 초안 ${params.aiDraftScore}/50점, 이탈 ${session.tabSwitchCount}회, 붙여넣기 차단 ${session.pasteBlockCount}회)`,
+      summary: `${app.documentNumber} 2차 웹 AI 구술 면접 종료 (AI 초안 ${params.aiDraftScore}/40점, 이탈 ${session.tabSwitchCount}회, 붙여넣기 차단 ${session.pasteBlockCount}회)`,
       beforeData: { status: beforeStatus },
       afterData: {
         status: app.status,
