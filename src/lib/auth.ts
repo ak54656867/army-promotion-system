@@ -57,8 +57,7 @@ export const DEMO_USERS: UserProfile[] = [
     role: 'chief_of_staff',
     unitName: '제1보병사단',
     currentRank: '대령',
-    robloxNickname: 'ROKA_1DivCoS',
-    discordUsername: 'cos_1st_div',
+    robloxNickname: 'cos_1st_div',
     discordId: '900100000000000004',
   },
   {
@@ -171,7 +170,8 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     const rawCookie = cookieStore.get(DEMO_SESSION_COOKIE)?.value;
     const verifiedUserId = verifyDemoUserCookie(rawCookie);
     const matched = DEMO_USERS.find((u) => u.id === verifiedUserId);
-    return matched ?? DEMO_USERS[5]; // 기본 시연 역할: 심의관
+    // An absent or invalid demo-session cookie must remain unauthenticated.
+    return matched ?? null;
   }
 
   return null;
