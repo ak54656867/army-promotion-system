@@ -174,7 +174,6 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
               },
             ],
           }),
-        }),
           signal: AbortSignal.timeout(20000),
         });
         if (response.ok) {
