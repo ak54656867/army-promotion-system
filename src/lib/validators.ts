@@ -58,6 +58,7 @@ export const stage1ScoreSchema = z.object({
   scoreReason: z.coerce.number().min(0).max(10),
   scoreDutyHistory: z.coerce.number().min(0).max(10),
   scoreAchievements: z.coerce.number().min(0).max(15),
+  scoreCommanderOpinion: z.coerce.number().min(0).max(10),
   stage1ReviewerComment: z.string().trim().min(5, '심의관 종합 검토 의견을 입력하세요.').max(2000),
   finalizeStage1: z.boolean().optional().default(true),
 });
@@ -75,7 +76,7 @@ export const integrityEventSchema = z.object({
 });
 
 export const finalizeStage2ScoreSchema = z.object({
-  stage2FinalScore: z.coerce.number().min(0).max(50),
+  stage2FinalScore: z.coerce.number().min(0).max(40),
   stage2ReviewerComment: z.string().trim().min(5, '2차 면접 확정 의견을 입력하세요.').max(2000),
 });
 
