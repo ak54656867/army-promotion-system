@@ -742,7 +742,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: params.applicationId,
       action: 'STAGE2_INTERVIEW_COMPLETED',
-      summary: `2차 웹 AI 구술 면접 종료 (AI 초안 ${params.aiDraftScore}/50점)`,
+      summary: `2차 웹 AI 구술 면접 종료 (AI 초안 ${params.aiDraftScore}/40점)`,
       beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
       afterData: { status: 'STAGE2_REVIEW_PENDING', aiDraftScore: params.aiDraftScore },
     });
