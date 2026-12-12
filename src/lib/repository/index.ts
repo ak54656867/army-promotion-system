@@ -9,7 +9,7 @@ export function getPromotionRepository(): PromotionRepository {
     return new SupabasePromotionRepository(adminClient);
   }
   if (process.env.NODE_ENV === 'production') {
-    throw new Error('운영 DB 연결이 불완전합니다. Supabase Service Role Key를 Vercel 환경변수에 설정해야 합니다.');
+    throw new Error('운영 DB 연결이 불완전합니다. SUPABASE_SERVICE_ROLE_KEY를 배포 환경변수에 설정해야 합니다.');
   }
   return new DemoPromotionRepository();
 }
