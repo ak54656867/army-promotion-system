@@ -123,6 +123,11 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
       commanderOpinion: cleanText(rawRationale.commanderOpinion),
     };
 
+    if (!application.disciplineReviewNotes?.trim() && scores.discipline > 3) {
+      scores.discipline = 3;
+      rationale.discipline = `${rationale.discipline} 심의처 공식 확인 메모가 없어 신청자 자기신고 점수는 최대 3점으로 제한했습니다.`;
+    }
+
     for (const [key, value] of Object.entries(rationale)) {
       if (!value || value.length < 5) throw new Error(`AI 평가 근거가 누락되었습니다: ${key}`);
     }
