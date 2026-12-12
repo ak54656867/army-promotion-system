@@ -23,7 +23,7 @@ export async function POST(
     return NextResponse.json({ error: '진급 신청서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
+  const isOwner = user.role === 'applicant' && user.promotionAccessEnabled !== false && application.discordId === user.discordId;
   const isBoard = canReviewStage1Or2(user.role);
 
   if (!isOwner && !isBoard) {

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { ARMY_RANKS, ARMY_UNITS, canManageWhitelist, ROLE_LABELS } from '@/lib/constants';
+import { ARMY_RANKS, ARMY_UNITS, ROLE_LABELS } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { createWhitelistSchema } from '@/lib/validators';

@@ -25,7 +25,6 @@ import type {
 import {
   canMakeFinalDecision,
   canReviewStage1Or2,
-  canWriteCommanderOpinion,
   ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
   STAGE1_RUBRIC,
@@ -49,11 +48,14 @@ export function ApplicationDetailClient({
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // 지휘관 의견 state
-  const [cmdText, setCmdText] = useState(app.commanderOpinionText);
-  const [cmdScore, setCmdScore] = useState<string>(
+  // 화이트리스트 부대장 종합의견의 AI 점수를 심의관이 확인·확정한다.
+  const [scoreCommanderOpinion, setScoreCommanderOpinion] = useState<string>(
     app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : ''
   );
+
+  useEffect(() => {
+    setScoreCommanderOpinion(app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : '');
+  }, [app.commanderOpinionScore]);
 
   // 1차 심의 채점 state
   const [disciplineNotes, setDisciplineNotes] = useState(app.disciplineRecordNotes);
@@ -118,8 +120,6 @@ export function ApplicationDetailClient({
 
     let active = true;
     let attempts = 0;
-    let timer: number | undefined;
-
     const refreshApplication = async () => {
       attempts += 1;
       try {
@@ -129,23 +129,23 @@ export function ApplicationDetailClient({
         if (response.ok) {
           const data = await response.json();
           if (active && data.application) setApp(data.application);
-          if (data.application?.stage1AiDraft && timer !== undefined) {
+          if (data.application?.stage1AiDraft) {
             window.clearInterval(timer);
           }
         }
       } catch {
         // A later poll can recover from transient network errors.
       }
-      if (attempts >= 12 && timer !== undefined) {
+      if (attempts >= 12) {
         window.clearInterval(timer);
       }
     };
 
     void refreshApplication();
-    timer = window.setInterval(() => { void refreshApplication(); }, 2500);
+    const timer = window.setInterval(() => { void refreshApplication(); }, 2500);
     return () => {
       active = false;
-      if (timer !== undefined) window.clearInterval(timer);
+      window.clearInterval(timer);
     };
   }, [app.id, app.stage1AiDraft, app.status]);
 
@@ -153,8 +153,6 @@ export function ApplicationDetailClient({
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
   const [copiedReport, setCopiedReport] = useState(false);
 
-  const isUnitCommander =
-    canWriteCommanderOpinion(user.role) && user.unitName === app.unitName;
   const isBoardReviewer = canReviewStage1Or2(user.role);
   const isFinalDecider = canMakeFinalDecision(user.role);
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
@@ -165,7 +163,7 @@ export function ApplicationDetailClient({
       (Number(scoreReason) || 0) +
       (Number(scoreDuty) || 0) +
       (Number(scoreAchievements) || 0) +
-      (app.commanderOpinionScore ?? 0)
+      (Number(scoreCommanderOpinion) || 0)
     ).toFixed(1)
   );
 
@@ -175,40 +173,6 @@ export function ApplicationDetailClient({
 
   const reportText = generatePersonnelReportText(app, interview);
 
-  async function handleCommanderSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (!cmdScore.trim() || cmdText.trim().length < 15) {
-      setFeedback({ type: 'err', text: '지휘관 종합 의견과 점수를 모두 입력하세요.' });
-      return;
-    }
-    setBusy('commander');
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/applications/${app.id}/commander-opinion`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          commanderOpinionText: cmdText,
-          commanderOpinionScore: Number(cmdScore),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || '지휘관 의견 저장 실패' });
-        return;
-      }
-      setApp(data.application);
-      setFeedback({
-        type: 'ok',
-        text: '지휘관 종합 의견(10점)이 저장되었습니다. 디스코드 알림은 백그라운드에서 전송됩니다.',
-      });
-    } catch {
-      setFeedback({ type: 'err', text: '지휘관 의견 저장 중 네트워크 오류가 발생했습니다.' });
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function handleAiPrescore() {
     setBusy('ai-prescore');
     setFeedback(null);
@@ -216,9 +180,13 @@ export function ApplicationDetailClient({
       const res = await fetch(`/api/applications/${app.id}/ai-prescore`, {
         method: 'POST',
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) {
+        setFeedback({ type: 'err', text: `AI 서버가 올바른 응답을 반환하지 않았습니다. (HTTP ${res.status}) 잠시 후 다시 시도하세요.` });
+        return;
+      }
       if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || 'AI 가채점 생성 실패' });
+        setFeedback({ type: 'err', text: data.error || `AI 가채점 생성 실패 (${data.code || res.status})` });
         return;
       }
       setApp(data.application);
@@ -240,15 +208,16 @@ export function ApplicationDetailClient({
     setScoreReason(String(s.reason));
     setScoreDuty(String(s.dutyHistory));
     setScoreAchievements(String(s.achievements));
+    setScoreCommanderOpinion(String(s.commanderOpinion));
     if (!stage1Comment) {
       setStage1Comment(`[AI 초안 검토 후 컨펌] ${app.stage1AiDraft.overallSummary}`);
     }
   }
 
   async function handleStage1Save(finalizeStage1: boolean) {
-    const scoreInputs = [scoreDiscipline, scoreReason, scoreDuty, scoreAchievements];
+    const scoreInputs = [scoreDiscipline, scoreReason, scoreDuty, scoreAchievements, scoreCommanderOpinion];
     if (scoreInputs.some((value) => value.trim() === '') || stage1Comment.trim().length < 5) {
-      setFeedback({ type: 'err', text: '4개 항목의 점수와 심의관 종합 검토 의견을 모두 입력하세요.' });
+      setFeedback({ type: 'err', text: '5개 항목의 점수와 심의관 종합 검토 의견을 모두 입력하세요.' });
       return;
     }
     setBusy('stage1');
@@ -263,12 +232,25 @@ export function ApplicationDetailClient({
           scoreReason: Number(scoreReason),
           scoreDutyHistory: Number(scoreDuty),
           scoreAchievements: Number(scoreAchievements),
+          scoreCommanderOpinion: Number(scoreCommanderOpinion),
           stage1ReviewerComment: stage1Comment,
           finalizeStage1,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) {
+        setFeedback({ type: 'err', text: `서버가 올바른 응답을 반환하지 않았습니다. (HTTP ${res.status}) 새로고침 후 상태를 확인하세요.` });
+        if (res.status >= 500) {
+          const refreshed = await fetch(`/api/applications/${app.id}`, { cache: 'no-store' }).catch(() => null);
+          if (refreshed?.ok) {
+            const latest = await refreshed.json().catch(() => null);
+            if (latest?.application) setApp(latest.application);
+          }
+        }
+        return;
+      }
       if (!res.ok) {
+        if (data.application) setApp(data.application);
         setFeedback({ type: 'err', text: data.error || '1차 채점 저장 실패' });
         return;
       }
@@ -343,7 +325,7 @@ export function ApplicationDetailClient({
       setApp(data.application);
       setFeedback({
         type: 'ok',
-        text: `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/50점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.`,
+        text: data.application.status === 'FINAL_APPROVAL_PENDING' ? `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/50점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.` : `2차 구술 면접 ${data.application.stage2FinalScore}/50점으로 미통과 처리되었습니다.`,
       });
     } catch {
       setFeedback({ type: 'err', text: '2차 점수 확정 중 네트워크 오류가 발생했습니다.' });
@@ -467,10 +449,10 @@ export function ApplicationDetailClient({
         <div className="rounded-lg border border-[#dce1da] bg-white p-4">
           <p className="text-xs font-medium text-[#5c6a62]">지휘관 종합 의견</p>
           <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#17201c]">
-            {app.commanderOpinionScore !== null ? `${app.commanderOpinionScore.toFixed(1)} / 10` : '미입력'}
+            {app.commanderOpinionText ? '화이트리스트 등록 의견' : '미등록'}
           </p>
           <p className="mt-0.5 text-[11px] text-[#6c7a72]">
-            {app.commanderActorName ?? '부대장/참모장 평가 대기'}
+            {app.commanderActorName ?? '육군연락망 화이트리스트 의견'}
           </p>
         </div>
 
@@ -586,6 +568,13 @@ export function ApplicationDetailClient({
             </div>
 
             <div>
+              <h3 className="text-xs font-bold text-[#314038]">향후 복무 계획 (별도 배점 없음)</h3>
+              <p className="mt-1 whitespace-pre-wrap rounded border border-[#ecefe9] bg-[#fcfdfb] p-3.5 leading-relaxed text-[#1f2b25]">
+                {app.futureServicePlan || '미기재'}
+              </p>
+            </div>
+
+            <div>
               <h3 className="text-xs font-bold text-[#314038]">
                 증빙 링크 ({app.evidenceLinks.length}건)
               </h3>
@@ -613,91 +602,27 @@ export function ApplicationDetailClient({
         )}
       </section>
 
-      {/* 지휘관 종합 의견 (부대장 / 참모장 입력 또는 전체 열람) */}
+      {/* 화이트리스트 부대장 종합의견 */}
       <section className="rounded-lg border border-[#dce1da] bg-white p-6">
         <div className="flex items-center justify-between border-b border-[#ebeee9] pb-3">
           <div className="flex items-center gap-2">
             <UserCheck className="h-4 w-4 text-[#8f6f32]" />
-            <h2 className="text-sm font-bold text-[#17201c]">
-              지휘관 종합 의견 (10점 만점 · 소속 부대장/참모장 전용)
-            </h2>
+            <h2 className="text-sm font-bold text-[#17201c]">부대장 종합의견 · AI 평가 대상</h2>
           </div>
-          {app.commanderActorName && (
-            <span className="text-xs text-[#54625a]">
-              작성자: {app.commanderActorName} (
-              {app.commanderActorRole ? ROLE_LABELS[app.commanderActorRole] : '지휘관'})
-            </span>
+          <span className="text-xs text-[#54625a]">화이트리스트 등록 단계에서 작성</span>
+        </div>
+        <div className="mt-4 rounded-md border border-[#ebeee9] bg-[#f9faf8] p-4 text-sm">
+          {app.commanderOpinionText ? (
+            <p className="whitespace-pre-wrap leading-relaxed text-[#26332c]">{app.commanderOpinionText}</p>
+          ) : (
+            <p className="text-xs text-[#8a4b24]">부대장 종합의견이 등록되지 않았습니다. AI는 자료 부족으로 낮은 참고 점수를 제안할 수 있습니다.</p>
+          )}
+          {app.commanderOpinionScore !== null && (
+            <p className="mt-3 border-t border-[#e3e7e0] pt-3 font-mono text-xs font-bold text-[#75561f]">
+              심의관 확정 점수: {app.commanderOpinionScore.toFixed(1)} / 10점
+            </p>
           )}
         </div>
-
-        {isUnitCommander && (app.status === 'STAGE1_SUBMITTED' || app.status === 'STAGE1_REVIEWING') ? (
-          <form onSubmit={handleCommanderSave} className="mt-4 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div>
-                <label
-                  htmlFor="cmd-score"
-                  className="block text-xs font-semibold text-[#314038]"
-                >
-                  지휘관 평가 점수 (0 ~ 10점)
-                </label>
-                <input
-                  id="cmd-score"
-                  type="number"
-                  step="0.5"
-                  min={0}
-                  max={10}
-                  required
-                  value={cmdScore}
-                  onChange={(e) => setCmdScore(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 font-mono text-sm outline-none focus:border-[#1c3127]"
-                />
-              </div>
-              <div className="sm:col-span-3">
-                <label
-                  htmlFor="cmd-text"
-                  className="block text-xs font-semibold text-[#314038]"
-                >
-                  지휘관 종합 의견서 (최소 15자)
-                </label>
-                <textarea
-                  id="cmd-text"
-                  rows={3}
-                  required
-                  value={cmdText}
-                  onChange={(e) => setCmdText(e.target.value)}
-                  placeholder="대상자의 평시 지휘 통솔력, 부대 기여도, 진급 적격성에 대한 종합 의견을 작성하세요."
-                  className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={busy === 'commander'}
-                className="rounded-md bg-[#8f6f32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#775b26] disabled:opacity-50"
-              >
-                {busy === 'commander' ? '저장 중...' : '지휘관 종합 의견 저장'}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="mt-4 rounded-md border border-[#ebeee9] bg-[#f9faf8] p-4 text-sm">
-            {app.commanderOpinionScore !== null ? (
-              <div className="space-y-2">
-                <p className="font-mono text-sm font-bold text-[#75561f]">
-                  부여 점수: {app.commanderOpinionScore.toFixed(1)} / 10.0점
-                </p>
-                <p className="whitespace-pre-wrap leading-relaxed text-[#26332c]">
-                  {app.commanderOpinionText}
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs text-[#6c7a72]">
-                아직 소속 부대장 또는 참모장의 종합 의견이 등록되지 않았습니다.
-              </p>
-            )}
-          </div>
-        )}
       </section>
 
       {/* 1차 심의관 채점 및 AI 가채점 초안 패널 */}
@@ -763,7 +688,7 @@ export function ApplicationDetailClient({
                 <p>• 사유 ({app.stage1AiDraft.suggestedScores.reason}/10): {app.stage1AiDraft.rationale.reason}</p>
                 <p>• 이력 ({app.stage1AiDraft.suggestedScores.dutyHistory}/10): {app.stage1AiDraft.rationale.dutyHistory}</p>
                 <p>• 성과 ({app.stage1AiDraft.suggestedScores.achievements}/15): {app.stage1AiDraft.rationale.achievements}</p>
-                <p>• 지휘관 의견 ({app.stage1AiDraft.suggestedScores.commanderOpinion}/10): {app.stage1AiDraft.rationale.commanderOpinion}</p>
+                <p className="sm:col-span-2">• 부대장 종합의견 ({app.stage1AiDraft.suggestedScores.commanderOpinion}/10): {app.stage1AiDraft.rationale.commanderOpinion} · 심의관이 확인·수정한 점수만 최종 합계에 반영됩니다.</p>
               </div>
             </div>
           )}
@@ -806,36 +731,40 @@ export function ApplicationDetailClient({
                       <td className="px-4 py-2.5 text-[#54625a]">{row.criteria}</td>
                       <td className="px-4 py-2.5 text-right font-mono">{row.max}점</td>
                       <td className="px-4 py-2.5 text-right">
-                        {row.key === 'commanderOpinion' ? (
-                          <span className="font-mono font-bold text-[#75561f]">
-                            {app.commanderOpinionScore !== null
-                              ? app.commanderOpinionScore.toFixed(1)
-                              : '미입력'}
-                          </span>
-                        ) : (
-                          <input
-                            type="number"
-                            step="0.5"
-                            min={0}
-                            max={row.max}
-                            value={
-                              row.key === 'discipline'
-                                ? scoreDiscipline
-                                : row.key === 'reason'
-                                  ? scoreReason
-                                  : row.key === 'dutyHistory'
-                                    ? scoreDuty
-                                    : scoreAchievements
-                            }
-                            onChange={(e) => {
-                              if (row.key === 'discipline') setScoreDiscipline(e.target.value);
-                              else if (row.key === 'reason') setScoreReason(e.target.value);
-                              else if (row.key === 'dutyHistory') setScoreDuty(e.target.value);
-                              else setScoreAchievements(e.target.value);
-                            }}
-                            className="w-20 rounded border border-[#cfd7ce] px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
-                          />
-                        )}
+                        <select
+                          aria-label={`${row.label} 점수`}
+                          value={
+                            row.key === 'discipline'
+                              ? scoreDiscipline
+                              : row.key === 'reason'
+                                ? scoreReason
+                                : row.key === 'dutyHistory'
+                                  ? scoreDuty
+                                  : row.key === 'achievements'
+                                    ? scoreAchievements
+                                    : scoreCommanderOpinion
+                          }
+                          onChange={(e) => {
+                            if (row.key === 'discipline') setScoreDiscipline(e.target.value);
+                            else if (row.key === 'reason') setScoreReason(e.target.value);
+                            else if (row.key === 'dutyHistory') setScoreDuty(e.target.value);
+                            else if (row.key === 'achievements') setScoreAchievements(e.target.value);
+                            else setScoreCommanderOpinion(e.target.value);
+                          }}
+                          className="w-20 rounded border border-[#cfd7ce] bg-white px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
+                        >
+                          <option value="">선택</option>
+                          {(row.key === 'discipline'
+                            ? [0, 2, 3, 4, 5]
+                            : row.key === 'reason' || row.key === 'dutyHistory'
+                              ? [2, 4, 6, 8, 10]
+                              : row.key === 'achievements'
+                                ? [3, 6, 9, 12, 15]
+                                : [2, 4, 6, 8, 10]
+                          ).map((score) => (
+                            <option key={score} value={score}>{score}점</option>
+                          ))}
+                        </select>
                       </td>
                     </tr>
                   ))}

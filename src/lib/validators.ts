@@ -29,6 +29,12 @@ export const submitApplicationSchema = z.object({
     .trim()
     .min(30, '전입 후 업무 성과를 30자 이상 작성하세요.')
     .max(4000),
+  futureServicePlan: z.string().trim().min(30, '향후 복무 계획을 30자 이상 작성하세요.').max(4000),
+  applicationDurationSeconds: z.coerce.number().int().min(0).max(86400).optional().default(0),
+  applicationSubmitAttempts: z.coerce.number().int().min(1).max(100).optional().default(1),
+  applicationPasteBlockCount: z.coerce.number().int().min(0).max(1000).optional().default(0),
+  applicationTabSwitchCount: z.coerce.number().int().min(0).max(1000).optional().default(0),
+  applicationIntegrityEvents: z.array(z.object({ type: z.enum(['PASTE_BLOCKED','TAB_HIDDEN','WINDOW_BLUR']), elapsedSeconds: z.number().int().min(0).max(86400) })).max(1000).optional().default([]),
   evidenceLinks: z
     .array(
       z.object({
@@ -43,15 +49,16 @@ export const submitApplicationSchema = z.object({
 
 export const commanderOpinionSchema = z.object({
   commanderOpinionText: z.string().trim().min(15, '지휘관 종합 의견을 15자 이상 입력하세요.').max(3000),
-  commanderOpinionScore: z.coerce.number().min(0).max(10),
+  commanderOpinionScore: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '지휘관 종합 의견은 2·4·6·8·10점 중 선택하세요.'),
 });
 
 export const stage1ScoreSchema = z.object({
   disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
-  scoreDiscipline: z.coerce.number().min(0).max(5),
-  scoreReason: z.coerce.number().min(0).max(10),
-  scoreDutyHistory: z.coerce.number().min(0).max(10),
-  scoreAchievements: z.coerce.number().min(0).max(15),
+  scoreDiscipline: z.coerce.number().refine((value) => [0, 2, 3, 4, 5].includes(value), '징계 기록은 2·3·4·5점 중 선택하세요. (0점은 기록 확인 보류)'),
+  scoreReason: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '진급 신청 사유는 2·4·6·8·10점 중 선택하세요.'),
+  scoreDutyHistory: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '직무 수행 이력은 2·4·6·8·10점 중 선택하세요.'),
+  scoreAchievements: z.coerce.number().refine((value) => [3, 6, 9, 12, 15].includes(value), '전입 후 업무 성과는 3·6·9·12·15점 중 선택하세요.'),
+  scoreCommanderOpinion: z.coerce.number().refine((value) => [2, 4, 6, 8, 10].includes(value), '지휘관 종합 의견은 2·4·6·8·10점 중 선택하세요.'),
   stage1ReviewerComment: z.string().trim().min(5, '심의관 종합 검토 의견을 입력하세요.').max(2000),
   finalizeStage1: z.boolean().optional().default(true),
 });

@@ -314,9 +314,9 @@ function buildInitialDemoState(): DemoDatabaseState {
       stage1AiDraft: null,
       stage1EvaluatedByName: '최현석 대령',
       stage1EvaluatedAt: daysAgo(6),
-      stage2FinalScore: 45.5,
+      stage2FinalScore: 40,
       stage2ReviewerComment:
-        '2차 AI 구술 면접 대화 로그 및 부정행위 방지 지표(이탈 0회, 붙여넣기 0회) 확인 완료. 교리 이해도와 위기대응 논리가 매우 탁월하여 45.5점 확정.',
+        '2차 AI 구술 면접 대화 로그 및 부정행위 방지 지표(이탈 0회, 붙여넣기 0회) 확인 완료. 교리 이해도와 위기대응 논리가 매우 탁월하여 40/50점 확정.',
       stage2FinalizedByName: '최현석 대령',
       stage2FinalizedAt: daysAgo(1),
       finalDecision: null,
@@ -342,7 +342,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       pasteBlockCount: 0,
       tabSwitchCount: 0,
       integrityEvents: [],
-      aiDraftScore: 45.2,
+      aiDraftScore: 45,
       aiDraftBreakdown: {
         questionScores: [
           { index: 0, score: 10, maxScore: 10, question: '지휘 가치관 및 지휘 소양', rationale: '규정과 지휘 원칙을 구체적 실행 사례와 연결함.', responseTimeComment: '응답 시간 정상 범위' },
@@ -447,7 +447,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       targetType: 'interview',
       targetId: 'app-004',
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: 'ROKA-HR-2026-004 2차 구술 면접 점수 확정 (45.5/50점) → 최종 인가 대기 전환',
+      summary: 'ROKA-HR-2026-004 2차 구술 면접 점수 확정 (40/50점) → 최종 인가 대기 전환',
       beforeData: { status: 'STAGE2_REVIEW_PENDING', stage2FinalScore: null },
       afterData: { status: 'FINAL_APPROVAL_PENDING', stage2FinalScore: 45.5 },
       createdAt: daysAgo(1),
@@ -576,7 +576,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       postTransferAchievements: '',
       evidenceLinks: [],
       submittedAt: null,
-      commanderOpinionText: '',
+      commanderOpinionText: input.notes,
       commanderOpinionScore: null,
       commanderActorName: null,
       commanderActorRole: null,
@@ -662,6 +662,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.promotionReason = input.promotionReason;
     app.dutyPerformanceHistory = input.dutyPerformanceHistory;
     app.postTransferAchievements = input.postTransferAchievements;
+    app.futureServicePlan = input.futureServicePlan;
     app.evidenceLinks = input.evidenceLinks;
     app.status = 'STAGE1_SUBMITTED';
     app.submittedAt = now;
@@ -778,6 +779,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.scoreReason = input.scoreReason;
     app.scoreDutyHistory = input.scoreDutyHistory;
     app.scoreAchievements = input.scoreAchievements;
+    app.commanderOpinionScore = input.scoreCommanderOpinion;
     app.stage1ReviewerComment = input.stage1ReviewerComment;
     app.stage1EvaluatedByName = user.displayName;
     app.stage1EvaluatedAt = now;
@@ -1016,7 +1018,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage2ReviewerComment = comment;
     app.stage2FinalizedByName = user.displayName;
     app.stage2FinalizedAt = now;
-    app.status = 'FINAL_APPROVAL_PENDING';
+    app.status = score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
     app.updatedAt = now;
 
     await this.appendAuditLog({
@@ -1026,7 +1028,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: app.id,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${app.documentNumber} 2차 구술 면접 최종 점수 확정 (${score}/50점) → 처장·부장 인가 대기`,
+      summary: `${app.documentNumber} 2차 구술 면접 최종 점수 확정 (${score}/50점) → ${score >= 40 ? '처장·부장 인가 대기' : '2차 미통과'}`,
       beforeData: before,
       afterData: { status: app.status, stage2FinalScore: score },
     });

@@ -17,9 +17,19 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: '육군인사참모부 | 진급 심의 및 웹 AI 구술 면접 통합 시스템',
+  title: {
+    default: 'ROKA PERSONNEL COMMAND',
+    template: '%s | ROKA PERSONNEL COMMAND',
+  },
   description:
-    '대한민국 육군인사참모부 대상자 화이트리스트 등록, 1차 서류 심의, 2차 웹 AI 구술 면접, 최종 인가 및 육본 인사보고 출력 통합 웹 애플리케이션',
+    '대한민국 육군 인사 및 진급 심의 시스템',
+  applicationName: 'ROKA PERSONNEL COMMAND',
+  openGraph: {
+    title: 'ROKA PERSONNEL COMMAND',
+    description: '대한민국 육군 인사 및 진급 심의 시스템',
+    locale: 'ko_KR',
+    type: 'website',
+  },
 };
 
 export default function RootLayout({

@@ -19,6 +19,7 @@ export type PromotionStatus =
   | 'STAGE2_INTERVIEW_PENDING'
   | 'STAGE2_INTERVIEW_IN_PROGRESS'
   | 'STAGE2_REVIEW_PENDING'
+  | 'STAGE2_FAILED'
   | 'FINAL_APPROVAL_PENDING'
   | 'APPROVED'
   | 'REJECTED';
@@ -39,6 +40,7 @@ export interface UserProfile {
   robloxNickname?: string;
   discordUsername?: string;
   discordId?: string;
+  promotionAccessEnabled?: boolean;
 }
 
 export interface EvidenceLink {
@@ -117,8 +119,14 @@ export interface PromotionApplication {
   promotionReason: string;
   dutyPerformanceHistory: string;
   postTransferAchievements: string;
+  futureServicePlan?: string;
   evidenceLinks: EvidenceLink[];
   submittedAt: string | null;
+  applicationDurationSeconds?: number;
+  applicationSubmitAttempts?: number;
+  applicationPasteBlockCount?: number;
+  applicationTabSwitchCount?: number;
+  applicationIntegrityEvents?: { type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR'; elapsedSeconds: number }[];
 
   // 지휘관 종합 의견 (10점)
   commanderOpinionText: string;

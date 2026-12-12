@@ -177,7 +177,7 @@ create table if not exists public.interview_sessions (
   application_id uuid not null unique references public.promotion_applications(id) on delete cascade,
   status public.interview_status not null default 'NOT_STARTED',
   current_question_index integer not null default 0,
-  total_questions integer not null default 5,
+  total_questions integer not null default 4,
   question_time_limit_sec integer not null default 120,
   questions_plan jsonb not null default '[]'::jsonb,
 

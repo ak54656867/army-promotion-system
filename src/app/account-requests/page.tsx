@@ -1,6 +1,5 @@
 import { AuthenticatedShell } from '@/components/AuthenticatedShell';
 import { AccountRequestsManager } from '@/components/AccountRequestsManager';
-import { canManageWhitelist } from '@/lib/constants';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';

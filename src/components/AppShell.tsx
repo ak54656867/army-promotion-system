@@ -24,6 +24,7 @@ import {
   ROLE_LABELS,
 } from '@/lib/constants';
 import { RoleBadge } from '@/components/RoleBadge';
+import { UpdateNotice } from '@/components/UpdateNotice';
 
 interface AppShellProps {
   user: UserProfile;
@@ -143,6 +144,7 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-3">
+            <UpdateNotice />
             <span
               className={`hidden items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium md:inline-flex ${
                 repositoryMode === 'supabase'

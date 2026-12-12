@@ -3,7 +3,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 
 export async function GET(request: Request) {
   const supabase = await createSupabaseServerClient();
-  const origin = new URL(request.url).origin;
+  // Canonical production origin: never redirect authentication back to a legacy host.
+  const origin = 'https://roka-personnel-command.kimroka.workers.dev';
 
   if (!supabase) {
     return NextResponse.redirect(new URL('/login?error=supabase_not_configured', origin));

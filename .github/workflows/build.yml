@@ -12,13 +12,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      NEXT_PUBLIC_APP_URL: https://example.vercel.app
+      NEXT_PUBLIC_APP_URL: https://example.invalid
       NEXT_PUBLIC_DEMO_MODE: "false"
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
       SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
       APP_SESSION_SECRET: ci-only-build-secret-with-more-than-32-characters
-      AI_PROVIDER: mock
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

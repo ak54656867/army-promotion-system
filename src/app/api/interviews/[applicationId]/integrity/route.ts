@@ -20,7 +20,7 @@ export async function POST(
     return NextResponse.json({ error: '신청서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
+  const isOwner = user.role === 'applicant' && user.promotionAccessEnabled !== false && application.discordId === user.discordId;
   if (!isOwner) {
     return NextResponse.json({ error: '응시자 본인의 면접 무결성 기록만 접수할 수 있습니다.' }, { status: 403 });
   }
