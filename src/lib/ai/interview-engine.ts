@@ -1,3 +1,4 @@
+import 'server-only';
 import type {
   InterviewAiDraftBreakdown,
   InterviewMessage,
@@ -173,6 +174,8 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
               },
             ],
           }),
+        }),
+          signal: AbortSignal.timeout(20000),
         });
         if (response.ok) {
           const data = await response.json();
