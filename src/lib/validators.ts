@@ -29,6 +29,11 @@ export const submitApplicationSchema = z.object({
     .trim()
     .min(30, '전입 후 업무 성과를 30자 이상 작성하세요.')
     .max(4000),
+  applicationDurationSeconds: z.coerce.number().int().min(0).max(86400).optional().default(0),
+  applicationSubmitAttempts: z.coerce.number().int().min(1).max(100).optional().default(1),
+  applicationPasteBlockCount: z.coerce.number().int().min(0).max(1000).optional().default(0),
+  applicationTabSwitchCount: z.coerce.number().int().min(0).max(1000).optional().default(0),
+  applicationIntegrityEvents: z.array(z.object({ type: z.enum(['PASTE_BLOCKED','TAB_HIDDEN','WINDOW_BLUR']), elapsedSeconds: z.number().int().min(0).max(86400) })).max(1000).optional().default([]),
   evidenceLinks: z
     .array(
       z.object({
