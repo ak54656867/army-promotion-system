@@ -76,7 +76,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
       userPrompt: prompts.userPrompt,
       maxTokens: 3600,
       model: this.modelName,
-      timeoutMs: 22000,
+      timeoutMs: 24000,
     });
     const rawScores = parsed.suggestedScores as Record<string, unknown> | undefined;
     const rawRationale = parsed.rationale as Record<string, unknown> | undefined;
