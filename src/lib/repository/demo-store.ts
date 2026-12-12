@@ -662,6 +662,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.promotionReason = input.promotionReason;
     app.dutyPerformanceHistory = input.dutyPerformanceHistory;
     app.postTransferAchievements = input.postTransferAchievements;
+    app.futureServicePlan = input.futureServicePlan;
     app.evidenceLinks = input.evidenceLinks;
     app.status = 'STAGE1_SUBMITTED';
     app.submittedAt = now;

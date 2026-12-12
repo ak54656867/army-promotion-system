@@ -584,6 +584,13 @@ export function ApplicationDetailClient({
             </div>
 
             <div>
+              <h3 className="text-xs font-bold text-[#314038]">향후 복무 계획 (별도 배점 없음)</h3>
+              <p className="mt-1 whitespace-pre-wrap rounded border border-[#ecefe9] bg-[#fcfdfb] p-3.5 leading-relaxed text-[#1f2b25]">
+                {app.futureServicePlan || '미기재'}
+              </p>
+            </div>
+
+            <div>
               <h3 className="text-xs font-bold text-[#314038]">
                 증빙 링크 ({app.evidenceLinks.length}건)
               </h3>
@@ -761,6 +768,7 @@ export function ApplicationDetailClient({
                 <p>• 사유 ({app.stage1AiDraft.suggestedScores.reason}/10): {app.stage1AiDraft.rationale.reason}</p>
                 <p>• 이력 ({app.stage1AiDraft.suggestedScores.dutyHistory}/10): {app.stage1AiDraft.rationale.dutyHistory}</p>
                 <p>• 성과 ({app.stage1AiDraft.suggestedScores.achievements}/15): {app.stage1AiDraft.rationale.achievements}</p>
+                <p className="sm:col-span-2">• 지휘관 의견 참고 점수 ({app.stage1AiDraft.suggestedScores.commanderOpinion}/10): {app.stage1AiDraft.rationale.commanderOpinion} · 실제 반영 점수는 지휘관이 제출한 점수로 확정됩니다.</p>
                 <p>• 지휘관 의견 ({app.stage1AiDraft.suggestedScores.commanderOpinion}/10): {app.stage1AiDraft.rationale.commanderOpinion}</p>
               </div>
             </div>

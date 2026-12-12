@@ -119,6 +119,7 @@ export interface PromotionApplication {
   promotionReason: string;
   dutyPerformanceHistory: string;
   postTransferAchievements: string;
+  futureServicePlan?: string;
   evidenceLinks: EvidenceLink[];
   submittedAt: string | null;
   applicationDurationSeconds?: number;

@@ -58,6 +58,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
       promotionReason: application.promotionReason,
       dutyPerformanceHistory: application.dutyPerformanceHistory,
       postTransferAchievements: application.postTransferAchievements,
+      futureServicePlan: application.futureServicePlan ?? '',
       evidenceLinks: application.evidenceLinks,
     },
     instruction: '이 자료를 평가하고, 신청서에 없는 사실은 만들어내지 마십시오.',

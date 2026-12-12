@@ -34,6 +34,7 @@ export interface SubmitApplicationInput {
   promotionReason: string;
   dutyPerformanceHistory: string;
   postTransferAchievements: string;
+  futureServicePlan: string;
   evidenceLinks: EvidenceLink[];
   applicationDurationSeconds: number;
   applicationSubmitAttempts: number;

@@ -24,6 +24,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   const [promotionReason, setPromotionReason] = useState('');
   const [dutyPerformanceHistory, setDutyPerformanceHistory] = useState('');
   const [postTransferAchievements, setPostTransferAchievements] = useState('');
+  const [futureServicePlan, setFutureServicePlan] = useState('');
   const [evidenceLinks, setEvidenceLinks] = useState<EvidenceLink[]>([
     { label: '', url: '' },
   ]);
@@ -155,6 +156,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           promotionReason,
           dutyPerformanceHistory,
           postTransferAchievements,
+          futureServicePlan,
           evidenceLinks: cleanedLinks,
           applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)),
           applicationSubmitAttempts: attemptsRef.current,
@@ -389,6 +391,15 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
               placeholder="현 부대 전입 이후 달성한 정량적·객관적 성과와 개선 사례를 작성하세요."
               className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[#1c3127]"
             />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="app-future-plan" className="text-xs font-semibold text-[#314038]">향후 복무 계획 (최소 30자) *</label>
+              <span className="font-mono text-[11px] text-[#6c7a72]">{futureServicePlan.length}자</span>
+            </div>
+            <textarea id="app-future-plan" required rows={4} minLength={30} maxLength={4000} value={futureServicePlan} onChange={(e) => setFutureServicePlan(e.target.value)} placeholder="진급 후 맡고자 하는 역할, 개선할 업무, 부대와 조직에 기여할 구체적인 계획을 작성하세요." className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[#1c3127]" />
+            <p className="mt-1 text-[11px] text-[#6c7a72]">참고 서술 항목이며 별도 배점은 없습니다. AI는 진급 사유와 함께 맥락을 검토합니다.</p>
           </div>
 
           {/* 증빙 링크 */}
