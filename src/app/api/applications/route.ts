@@ -106,6 +106,7 @@ export async function POST(request: Request) {
         : '1차 서류는 접수되었습니다. AI 자동평가에 실패하여 관리자 확인이 필요합니다.',
       applicationDetails,
       aiDraft,
+      mentionReviewers: true,
     });
   });
 
