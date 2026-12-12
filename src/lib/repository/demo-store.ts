@@ -629,6 +629,7 @@ export class DemoPromotionRepository implements PromotionRepository {
   }
 
   async listApplications(user: UserProfile): Promise<PromotionApplication[]> {
+    if (user.role === 'liaison') return [];
     const state = getState();
     return filterByRole(user, state.applications).sort((a, b) =>
       b.updatedAt.localeCompare(a.updatedAt)
