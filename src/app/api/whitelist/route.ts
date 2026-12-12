@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { ARMY_RANKS, ARMY_UNITS, canManageWhitelist, ROLE_LABELS } from '@/lib/constants';
-import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { createWhitelistSchema } from '@/lib/validators';
 
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
     const repo = getPromotionRepository();
     const { whitelist, application } = await repo.createWhitelist(user, parsed.data);
 
-    const webhookResult = await sendDiscordPromotionWebhook({
+    scheduleDiscordPromotionWebhook({
       eventTitle: '진급 대상자 등록 및 1차 제출 권한 개방',
       applicationId: application.id,
       documentNumber: application.documentNumber,
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      { whitelist, application, webhook: webhookResult },
+      { whitelist, application, webhook: { sent: false, reason: '백그라운드 전송 대기' } },
       { status: 201 }
     );
   } catch (error) {
