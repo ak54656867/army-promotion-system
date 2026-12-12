@@ -147,7 +147,7 @@ export interface PromotionApplication {
   stage1EvaluatedByName: string | null;
   stage1EvaluatedAt: string | null;
 
-  // 2차 구술 면접 최종 점수 (총 50점)
+  // 2차 구술 면접 최종 점수 (총 40점)
   stage2FinalScore: number | null;
   stage2ReviewerComment: string;
   stage2FinalizedByName: string | null;
