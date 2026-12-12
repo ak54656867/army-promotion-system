@@ -171,7 +171,8 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
     const rawCookie = cookieStore.get(DEMO_SESSION_COOKIE)?.value;
     const verifiedUserId = verifyDemoUserCookie(rawCookie);
     const matched = DEMO_USERS.find((u) => u.id === verifiedUserId);
-    return matched ?? DEMO_USERS[5]; // 기본 시연 역할: 심의관
+    // An absent or invalid demo-session cookie must remain unauthenticated.
+    return matched ?? null;
   }
 
   return null;

@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
-  // Reject cross-site state-changing requests before they reach privileged API handlers.
+  // Reject cross-site and sibling-origin state-changing requests before they
+  // reach privileged API handlers. SameSite cookies are defense-in-depth,
+  // not a substitute for checking Fetch Metadata and Origin.
   const isApiMutation =
     request.nextUrl.pathname.startsWith('/api/') &&
     !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
@@ -10,9 +12,16 @@ export function proxy(request: NextRequest) {
   if (isApiMutation) {
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');
+
+    const hasTrustedOrigin = origin === request.nextUrl.origin;
+    const hasTrustedFetchMetadata = fetchSite === 'same-origin';
+
+    // Require at least one browser provenance signal. If either signal is
+    // present but disagrees, reject the request even when the other matches.
     if (
-      (origin && origin !== request.nextUrl.origin) ||
-      fetchSite === 'cross-site'
+      (!hasTrustedOrigin && !hasTrustedFetchMetadata) ||
+      (origin !== null && !hasTrustedOrigin) ||
+      (fetchSite !== null && !hasTrustedFetchMetadata)
     ) {
       return NextResponse.json(
         { error: '외부 사이트에서 시작된 요청은 허용되지 않습니다.' },
@@ -75,6 +84,8 @@ export function proxy(request: NextRequest) {
   response.headers.set('X-Permitted-Cross-Domain-Policies', 'none');
   response.headers.set('X-DNS-Prefetch-Control', 'off');
   response.headers.set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  response.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  response.headers.set('Origin-Agent-Cluster', '?1');
 
   if (isProduction && request.nextUrl.protocol === 'https:') {
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
