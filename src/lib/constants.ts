@@ -4,7 +4,7 @@ export const CURRENT_PROMOTION_CYCLE = '2026년 하반기 정기 진급심의';
 
 export const STAGE1_PASS_CUTOFF = 35;
 export const STAGE1_MAX_SCORE = 50;
-export const STAGE2_MAX_SCORE = 50;
+export const STAGE2_MAX_SCORE = 40;
 export const STAGE2_PASS_CUTOFF = 40;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -108,8 +108,8 @@ export const STAGE1_RUBRIC = [
     key: 'commanderOpinion',
     label: '지휘관 종합 의견',
     max: 10,
-    owner: '부대장 / 참모장',
-    criteria: '소속 부대장 또는 참모장의 직무 신뢰도·지휘 통솔 평가 점수',
+    owner: '심의관 (AI 참고 후 확정)',
+    criteria: '화이트리스트에 등록된 부대장 종합의견의 구체성·근거·직책 적합성',
   },
 ] as const;
 
