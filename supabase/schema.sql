@@ -147,7 +147,7 @@ create table if not exists public.promotion_applications (
   stage1_evaluated_by_name text,
   stage1_evaluated_at timestamptz,
 
-  -- 2차 평가 최종 점수 (총 50점)
+  -- 2차 평가 최종 점수 (총 40점)
   stage2_final_score numeric(5,1) check (stage2_final_score >= 0 and stage2_final_score <= 40),
   stage2_reviewer_comment text not null default '',
   stage2_finalized_by uuid references public.profiles(id) on delete set null,
