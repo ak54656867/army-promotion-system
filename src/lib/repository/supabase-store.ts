@@ -74,6 +74,7 @@ function mapApplication(row: any): PromotionApplication {
     commanderActorRole: row.commander_actor_role,
     commanderUpdatedAt: row.commander_updated_at,
     disciplineRecordNotes: row.discipline_record_notes ?? '',
+    disciplineReviewNotes: row.discipline_review_notes ?? '',
     scoreDiscipline: row.score_discipline !== null ? Number(row.score_discipline) : null,
     scoreReason: row.score_reason !== null ? Number(row.score_reason) : null,
     scoreDutyHistory: row.score_duty_history !== null ? Number(row.score_duty_history) : null,
@@ -282,11 +283,17 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const existing = await this.getApplicationById(applicationId);
     if (!existing) throw new Error('신청서를 찾을 수 없습니다.');
 
+    const { data: generatedServiceNumber, error: numberError } = await this.supabase.rpc('next_promotion_service_number');
+    if (numberError || typeof generatedServiceNumber !== 'string') {
+      throw new Error(`군번 자동 발급에 실패했습니다. Supabase 군번 발급 마이그레이션 적용 여부를 확인하세요. ${numberError?.message ?? ''}`);
+    }
+
     const now = new Date().toISOString();
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
-        service_number: input.serviceNumber,
+        service_number: generatedServiceNumber,
+        discipline_record_notes: input.disciplineRecordNotes,
         enlistment_date: input.enlistmentDate,
         current_position: input.currentPosition,
         time_in_grade: input.timeInGrade,
@@ -448,7 +455,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         input.scoreReason +
         input.scoreDutyHistory +
         input.scoreAchievements +
-        (existing.commanderOpinionScore ?? 0)
+        input.scoreCommanderOpinion
       ).toFixed(1)
     );
 
@@ -461,11 +468,12 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
-        discipline_record_notes: input.disciplineRecordNotes,
+        discipline_review_notes: input.disciplineReviewNotes,
         score_discipline: input.scoreDiscipline,
         score_reason: input.scoreReason,
         score_duty_history: input.scoreDutyHistory,
         score_achievements: input.scoreAchievements,
+        commander_opinion_score: input.scoreCommanderOpinion,
         stage1_reviewer_comment: input.stage1ReviewerComment,
         stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
         stage1_evaluated_by_name: user.displayName,

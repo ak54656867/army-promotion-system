@@ -104,10 +104,10 @@ export const STAGE1_RUBRIC = [
   },
   {
     key: 'commanderOpinion',
-    label: '지휘관 종합 의견',
+    label: '부대장 추천 의견',
     max: 10,
-    owner: '부대장 / 참모장',
-    criteria: '소속 부대장 또는 참모장의 직무 신뢰도·지휘 통솔 평가 점수',
+    owner: '인사심의처',
+    criteria: '화이트리스트 등록 시 제출된 추천 의견의 구체성·근거·직무 및 성과와의 연관성',
   },
 ] as const;
 

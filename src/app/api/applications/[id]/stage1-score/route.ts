@@ -49,19 +49,9 @@ export async function POST(
     );
   }
 
-  if (parsed.data.finalizeStage1 && parsed.data.disciplineRecordNotes.trim().length < 5) {
+  if (parsed.data.finalizeStage1 && parsed.data.disciplineReviewNotes.trim().length < 5) {
     return NextResponse.json(
       { error: '징계 기록을 확인한 결과를 5자 이상 입력해야 1차 평가를 확정할 수 있습니다. 무징계라면 공식 조회 결과를 기재하세요.' },
-      { status: 409 }
-    );
-  }
-
-  if (parsed.data.finalizeStage1 && existing.commanderOpinionScore === null) {
-    return NextResponse.json(
-      {
-        error:
-          '소속 부대 지휘관 종합 의견(10점)이 아직 입력되지 않았습니다. 임시 저장(미확정)하거나 지휘관 의견 등록 후 1차 평가를 확정하세요.',
-      },
       { status: 409 }
     );
   }

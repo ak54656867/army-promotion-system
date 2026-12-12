@@ -91,6 +91,7 @@ create index if not exists idx_whitelist_discord_id on public.promotion_whitelis
 create index if not exists idx_whitelist_unit on public.promotion_whitelists(unit_name);
 
 -- 4. 진급 심의 신청서 및 통합 평가 테이블
+create sequence if not exists public.promotion_service_number_seq start with 1 increment by 1 minvalue 1 maxvalue 9999 no cycle;
 create table if not exists public.promotion_applications (
   id uuid primary key default gen_random_uuid(),
   document_number text unique not null,
@@ -130,6 +131,7 @@ create table if not exists public.promotion_applications (
 
   -- 1차 평가 점수 (총 50점, 35점 이상 2차 진출)
   discipline_record_notes text not null default '',
+  discipline_review_notes text not null default '',
   score_discipline numeric(4,1) check (score_discipline >= 0 and score_discipline <= 5),
   score_reason numeric(4,1) check (score_reason >= 0 and score_reason <= 10),
   score_duty_history numeric(4,1) check (score_duty_history >= 0 and score_duty_history <= 10),

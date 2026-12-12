@@ -25,7 +25,7 @@ export interface CreateWhitelistInput {
 }
 
 export interface SubmitApplicationInput {
-  serviceNumber: string;
+  disciplineRecordNotes: string;
   enlistmentDate: string;
   currentPosition: string;
   timeInGrade: string;
@@ -43,11 +43,12 @@ export interface CommanderOpinionInput {
 }
 
 export interface Stage1ScoreInput {
-  disciplineRecordNotes: string;
+  disciplineReviewNotes: string;
   scoreDiscipline: number;
   scoreReason: number;
   scoreDutyHistory: number;
   scoreAchievements: number;
+  scoreCommanderOpinion: number;
   stage1ReviewerComment: string;
   finalizeStage1: boolean;
 }

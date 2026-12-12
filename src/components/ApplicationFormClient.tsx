@@ -15,7 +15,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   const router = useRouter();
   const openApp = applications.find((a) => a.status === 'WHITELISTED');
 
-  const [serviceNumber, setServiceNumber] = useState('');
+  const [disciplineRecordNotes, setDisciplineRecordNotes] = useState('');
   const [enlistmentDate, setEnlistmentDate] = useState('');
   const [currentPosition, setCurrentPosition] = useState('');
   const [timeInGrade, setTimeInGrade] = useState('');
@@ -109,7 +109,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           applicationId: openApp.id,
-          serviceNumber,
+          disciplineRecordNotes,
           enlistmentDate,
           currentPosition,
           timeInGrade,
@@ -193,18 +193,8 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="app-service-num" className="block text-xs font-semibold text-[#314038]">
-                군번 / 식별번호 *
-              </label>
-              <input
-                id="app-service-num"
-                type="text"
-                required
-                placeholder="예: 23-10524"
-                value={serviceNumber}
-                onChange={(e) => setServiceNumber(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-              />
+              <p className="block text-xs font-semibold text-[#314038]">군번 / 식별번호</p>
+              <p className="mt-1 rounded-md border border-[#d4dbd2] bg-[#f8f9f7] px-3 py-2 text-sm font-mono font-semibold text-[#1c3127]">접수 시 0001부터 자동 발급</p>
             </div>
             <div>
               <label htmlFor="app-enlist-date" className="block text-xs font-semibold text-[#314038]">
@@ -262,6 +252,16 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
               placeholder="주요 경유 보직 및 기간을 시간순으로 요약하세요."
               className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
             />
+          </div>
+
+          <div>
+            <label htmlFor="app-discipline" className="block text-xs font-semibold text-[#314038]">
+              제재·징계 기록 * (해당 없으면 '확인 결과 없음' 기재)
+            </label>
+            <textarea id="app-discipline" required rows={2} value={disciplineRecordNotes}
+              onChange={(e) => setDisciplineRecordNotes(e.target.value)}
+              placeholder="예: 인사기록 조회 결과 제재·징계 이력 없음 / 경고 1회(일자 및 사유)"
+              className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]" />
           </div>
 
           <div>

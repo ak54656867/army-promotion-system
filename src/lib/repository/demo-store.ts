@@ -653,7 +653,9 @@ export class DemoPromotionRepository implements PromotionRepository {
     const before = { status: app.status, submittedAt: app.submittedAt };
     const now = new Date().toISOString();
 
-    app.serviceNumber = input.serviceNumber;
+    const usedNumbers = state.applications.map((item) => Number(item.serviceNumber)).filter((value) => Number.isInteger(value) && value > 0);
+    app.serviceNumber = String(Math.max(0, ...usedNumbers) + 1).padStart(4, '0');
+    app.disciplineRecordNotes = input.disciplineRecordNotes;
     app.enlistmentDate = input.enlistmentDate;
     app.currentPosition = input.currentPosition;
     app.timeInGrade = input.timeInGrade;
@@ -773,11 +775,12 @@ export class DemoPromotionRepository implements PromotionRepository {
     };
 
     const now = new Date().toISOString();
-    app.disciplineRecordNotes = input.disciplineRecordNotes;
+    app.disciplineReviewNotes = input.disciplineReviewNotes;
     app.scoreDiscipline = input.scoreDiscipline;
     app.scoreReason = input.scoreReason;
     app.scoreDutyHistory = input.scoreDutyHistory;
     app.scoreAchievements = input.scoreAchievements;
+    app.commanderOpinionScore = input.scoreCommanderOpinion;
     app.stage1ReviewerComment = input.stage1ReviewerComment;
     app.stage1EvaluatedByName = user.displayName;
     app.stage1EvaluatedAt = now;

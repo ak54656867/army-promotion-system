@@ -11,12 +11,12 @@ export const createWhitelistSchema = z.object({
   currentRank: z.string().trim().min(1, '현 계급을 선택하세요.'),
   targetRank: z.string().trim().min(1, '진급 계급을 선택하세요.'),
   unitName: z.string().trim().min(1, '소속 부대를 선택하세요.'),
-  notes: z.string().trim().max(500).optional().default(''),
+  notes: z.string().trim().min(15, '부대장 추천 의견을 15자 이상 작성하세요.').max(500),
 });
 
 export const submitApplicationSchema = z.object({
   applicationId: z.string().min(1),
-  serviceNumber: z.string().trim().min(3, '군번 또는 식별번호를 입력하세요.').max(40),
+  disciplineRecordNotes: z.string().trim().min(5, '제재·징계 기록을 5자 이상 작성하세요.').max(1500),
   enlistmentDate: z.string().trim().min(4, '임관/입대일을 입력하세요.').max(30),
   currentPosition: z.string().trim().min(2, '현재 보직을 입력하세요.').max(80),
   timeInGrade: z.string().trim().min(1, '현 계급 복무 기간을 입력하세요.').max(50),
@@ -47,11 +47,12 @@ export const commanderOpinionSchema = z.object({
 });
 
 export const stage1ScoreSchema = z.object({
-  disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
+  disciplineReviewNotes: z.string().trim().max(1500).optional().default(''),
   scoreDiscipline: z.coerce.number().min(0).max(5),
   scoreReason: z.coerce.number().min(0).max(10),
   scoreDutyHistory: z.coerce.number().min(0).max(10),
   scoreAchievements: z.coerce.number().min(0).max(15),
+  scoreCommanderOpinion: z.coerce.number().min(0).max(10),
   stage1ReviewerComment: z.string().trim().min(5, '심의관 종합 검토 의견을 입력하세요.').max(2000),
   finalizeStage1: z.boolean().optional().default(true),
 });

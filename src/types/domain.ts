@@ -129,6 +129,7 @@ export interface PromotionApplication {
 
   // 1차 평가 (총 50점, 35점 이상 2차 진출)
   disciplineRecordNotes: string;
+  disciplineReviewNotes?: string;
   scoreDiscipline: number | null;    // max 5
   scoreReason: number | null;        // max 10
   scoreDutyHistory: number | null;   // max 10
