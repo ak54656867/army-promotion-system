@@ -353,6 +353,10 @@ export class SupabasePromotionRepository implements PromotionRepository {
             commanderOpinion: `지휘관 ${user.displayName}이 입력한 ${input.commanderOpinionScore}/10점을 반영했습니다. AI가 독립 채점한 점수가 아닙니다.`,
           },
           reviewFlags: (existing.stage1AiDraft.reviewFlags ?? []).filter((flag) => !flag.includes('지휘관 종합 의견 점수')),
+          overallSummary: existing.stage1AiDraft.overallSummary.replace(
+            '지휘관 종합 의견 점수가 미입력 상태입니다.',
+            `지휘관 종합 의견은 담당 지휘관이 입력한 ${input.commanderOpinionScore}/10점을 반영했습니다.`,
+          ),
         }
       : null;
 
