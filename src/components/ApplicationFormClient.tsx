@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Lock, Plus, Send, Trash2 } from 'lucide-react';
@@ -28,6 +28,31 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
     { label: '', url: '' },
   ]);
   const [submitting, setSubmitting] = useState(false);
+  const startedAtRef = useRef(Date.now());
+  const attemptsRef = useRef(0);
+  const integrityRef = useRef<Array<{ type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR'; elapsedSeconds: number }>>([]);
+  const [integrityCounts, setIntegrityCounts] = useState({ paste: 0, tab: 0 });
+  useEffect(() => {
+    const record = (type: 'TAB_HIDDEN' | 'WINDOW_BLUR') => {
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+      integrityRef.current.push({ type, elapsedSeconds });
+      setIntegrityCounts((prev) => ({ ...prev, tab: prev.tab + 1 }));
+    };
+    const visibility = () => { if (document.hidden) record('TAB_HIDDEN'); };
+    const blur = () => record('WINDOW_BLUR');
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('blur', blur);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+  function blockPaste(e: React.ClipboardEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
+    setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
+  }
   const [error, setError] = useState<string | null>(null);
 
   if (!openApp) {
@@ -96,6 +121,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!openApp) return;
+    attemptsRef.current += 1;
     setSubmitting(true);
     setError(null);
 
@@ -119,6 +145,11 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           dutyPerformanceHistory,
           postTransferAchievements,
           evidenceLinks: cleanedLinks,
+          applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)),
+          applicationSubmitAttempts: attemptsRef.current,
+          applicationPasteBlockCount: integrityRef.current.filter((event) => event.type === 'PASTE_BLOCKED').length,
+          applicationTabSwitchCount: integrityRef.current.filter((event) => event.type !== 'PASTE_BLOCKED').length,
+          applicationIntegrityEvents: integrityRef.current,
         }),
       });
 
@@ -179,7 +210,11 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
         </div>
       </section>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} onPasteCapture={blockPaste} onCopyCapture={(e) => e.preventDefault()} onCutCapture={(e) => e.preventDefault()} className="space-y-6">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <strong>작성 무결성 기록</strong> · 작성 시간 {Math.floor((Date.now() - startedAtRef.current) / 1000)}초 · 붙여넣기 차단 {integrityCounts.paste}회 · 탭/창 이탈 {integrityCounts.tab}회 · 제출 시도 {attemptsRef.current}회
+          <p className="mt-1">브라우저 환경에서 기록되는 참고자료이며, 기록만으로 부정행위를 확정하지 않습니다.</p>
+        </div>
         {error && (
           <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
             {error}
