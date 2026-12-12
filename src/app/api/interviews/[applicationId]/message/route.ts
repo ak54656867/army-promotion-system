@@ -88,6 +88,7 @@ export async function POST(
       question: currentQ,
       applicantAnswer: parsed.data.content,
       isFollowUpPhase: false,
+      conversation: session.messages.filter((message) => message.questionIndex === qIndex),
     });
 
     if (followUpText) {
