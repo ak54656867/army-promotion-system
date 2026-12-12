@@ -147,8 +147,8 @@ create table if not exists public.promotion_applications (
   stage1_evaluated_by_name text,
   stage1_evaluated_at timestamptz,
 
-  -- 2차 평가 최종 점수 (총 40점)
-  stage2_final_score numeric(5,1) check (stage2_final_score >= 0 and stage2_final_score <= 40),
+  -- 2차 평가 최종 점수 (총 50점)
+  stage2_final_score numeric(5,1) check (stage2_final_score >= 0 and stage2_final_score <= 50),
   stage2_reviewer_comment text not null default '',
   stage2_finalized_by uuid references public.profiles(id) on delete set null,
   stage2_finalized_by_name text,
@@ -186,8 +186,8 @@ create table if not exists public.interview_sessions (
   tab_switch_count integer not null default 0,
   integrity_events jsonb not null default '[]'::jsonb,
 
-  -- AI 채점 초안 (40점 만점)
-  ai_draft_score numeric(5,1) check (ai_draft_score >= 0 and ai_draft_score <= 40),
+  -- AI 채점 초안 (50점 만점)
+  ai_draft_score numeric(5,1) check (ai_draft_score >= 0 and ai_draft_score <= 50),
   ai_draft_breakdown jsonb,
   ai_draft_summary text,
 
@@ -268,7 +268,7 @@ create table if not exists public.stage2_reviewer_scores (
   reviewer_name text not null,
   reviewer_role public.user_role not null,
   question_scores jsonb not null,
-  total_score numeric(5,1) not null check (total_score >= 0 and total_score <= 40),
+  total_score numeric(5,1) not null check (total_score >= 0 and total_score <= 50),
   comment text not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
