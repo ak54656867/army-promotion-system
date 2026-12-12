@@ -149,7 +149,7 @@ export function InterviewRoomClient({
         setSending(false);
       }
     },
-    [answer, application.id, router, sending, session]
+    [answer, application.id, sending, session]
   );
 
   // 문항별 제한 시간 카운트다운 타이머
