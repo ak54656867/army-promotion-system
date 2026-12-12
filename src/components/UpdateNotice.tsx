@@ -3,10 +3,40 @@
 import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
-const CURRENT_UPDATE = '2026-12-13';
+// Release marker changes whenever the visible release notes change.
+const CURRENT_UPDATE = '2026-12-13-ai-reliability';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: 'AI 안정성 개선',
+    title: 'AI 평가 및 면접 처리 안정화',
+    category: '오류 수정 · 개선',
+    description: '1차 서류 AI 사전평가와 2차 웹 AI 구술 면접에서 발생하던 응답 오류를 더 명확하게 처리하도록 개선했습니다.',
+    details: [
+      'AI 요청이 일시적으로 실패하거나 응답이 잘린 경우 제한적으로 재시도하도록 개선했습니다.',
+      'API 키 오류, 모델 설정 오류, 요청 한도 초과, 서버 장애 등을 구분해 안내하도록 변경했습니다.',
+      '2차 면접 질문 생성이나 추가 질문 생성이 실패하면 기본 질문으로 대체하고, 심의관에게 대체 사유를 표시합니다.',
+      '2차 AI 평가가 실패한 경우 실제 0점으로 오인하지 않도록 미평가 상태로 표시합니다.',
+      'AI 요청 실패 시 서버 로그에 안전한 오류 코드와 원인을 남기도록 개선했습니다.',
+    ],
+    icon: Sparkles,
+  },
+  {
+    date: '2026. 12. 13.',
+    version: '1차 심의 개선',
+    title: '1차 서류 심의 입력 및 오류 안내 개선',
+    category: '오류 수정',
+    description: '1차 심의관의 수동 점수 입력과 AI 사전평가 응답 처리를 보완했습니다.',
+    details: [
+      '1차 점수 입력 항목의 값 처리와 저장 요청 응답 처리를 수정했습니다.',
+      'AI 사전평가 요청이 실패했을 때 원인을 확인할 수 있도록 오류 응답을 개선했습니다.',
+      '지휘관 종합 의견 점수 선택지를 실제 평가 기준인 2·4·6·8·10점으로 통일했습니다.',
+      '면접 및 평가 API가 JSON이 아닌 오류 페이지를 반환해도 화면이 중단되지 않도록 처리했습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '운영 업데이트',
@@ -15,10 +45,10 @@ const updates = [
     description: '상단 메뉴에서 업데이트 내역을 언제든 확인할 수 있습니다.',
     details: [
       '새로운 업데이트가 배포되면 접속 시 안내 창이 자동으로 표시됩니다.',
-      '업데이트 창을 닫은 뒤에도 상단의 업데이트 버튼으로 다시 확인할 수 있습니다.',
+      '업데이트 창을 닫은 뒤에도 상단의 업데이트 사항 버튼으로 다시 확인할 수 있습니다.',
       '신규 기능, 개선 사항, 오류 수정 내역을 날짜별로 확인할 수 있는 구조를 마련했습니다.',
     ],
-    icon: Sparkles,
+    icon: Bell,
   },
 ];
 
@@ -100,10 +130,10 @@ export function UpdateNotice() {
             </div>
 
             <div className="max-h-[calc(90vh-150px)] space-y-5 overflow-y-auto px-5 py-6 sm:px-7">
-              {updates.map((update) => {
+              {updates.map((update, index) => {
                 const Icon = update.icon;
                 return (
-                  <article key={update.date} className="relative pl-5">
+                  <article key={`${update.date}-${update.version}`} className="relative pl-5">
                     <div className="absolute bottom-0 left-0 top-1 w-px bg-[#dce4dc]" />
                     <div className="absolute left-[-5px] top-1 h-3 w-3 rounded-full border-2 border-[#1c3127] bg-white" />
                     <div className="flex flex-wrap items-center gap-2">
