@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { CheckCircle2, ShieldCheck, UserPlus } from 'lucide-react';
 import type { PromotionWhitelist } from '@/types/domain';
 import { ARMY_RANKS, ARMY_UNITS, CURRENT_PROMOTION_CYCLE } from '@/lib/constants';
@@ -13,7 +12,6 @@ interface WhitelistManagerProps {
 }
 
 export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
-  const router = useRouter();
   const [whitelists, setWhitelists] = useState<PromotionWhitelist[]>(initialWhitelists);
   const [cycleName, setCycleName] = useState(CURRENT_PROMOTION_CYCLE);
   const [robloxNickname, setRobloxNickname] = useState('');
@@ -66,7 +64,6 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
             : data.webhook?.reason || '웹훅 백그라운드 전송 중'
         })`
       );
-      router.refresh();
     } catch {
       setError('네트워크 오류가 발생했습니다.');
     } finally {
