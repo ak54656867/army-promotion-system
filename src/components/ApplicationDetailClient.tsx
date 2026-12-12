@@ -803,7 +803,11 @@ export function ApplicationDetailClient({
                               : '미입력'}
                           </span>
                         ) : (
-                          <select
+                          <input
+                            type="number"
+                            step="0.5"
+                            min={0}
+                            max={row.max}
                             value={
                               row.key === 'discipline'
                                 ? scoreDiscipline
@@ -819,13 +823,8 @@ export function ApplicationDetailClient({
                               else if (row.key === 'dutyHistory') setScoreDuty(e.target.value);
                               else setScoreAchievements(e.target.value);
                             }}
-                            className="w-24 rounded border border-[#cfd7ce] bg-white px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
-                          >
-                            <option value="">선택</option>
-                            {(row.key === 'discipline' ? [0, 2, 3, 4, 5] : row.key === 'achievements' ? [3, 6, 9, 12, 15] : [2, 4, 6, 8, 10]).map((score) => (
-                              <option key={score} value={score}>{score}점</option>
-                            ))}
-                          </select>
+                            className="w-20 rounded border border-[#cfd7ce] px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
+                          />
                         )}
                       </td>
                     </tr>
