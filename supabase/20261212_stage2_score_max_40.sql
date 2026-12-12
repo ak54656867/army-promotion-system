@@ -36,4 +36,9 @@ alter table public.stage2_reviewer_scores
   add constraint stage2_reviewer_scores_total_score_check
   check (total_score >= 0 and total_score <= 40) not valid;
 
-update public.interview_sessions set total_questions = 4 where total_questions <> 4;
+alter table public.interview_sessions alter column total_questions set default 4;
+
+drop trigger if exists trg_stage2_reviewer_scores_updated_at on public.stage2_reviewer_scores;
+create trigger trg_stage2_reviewer_scores_updated_at
+  before update on public.stage2_reviewer_scores
+  for each row execute function public.set_updated_at();
