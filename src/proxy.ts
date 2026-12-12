@@ -2,6 +2,14 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
+  // workers.dev does not automatically redirect every plaintext HTTP request.
+  // Enforce HTTPS before rendering pages or processing API routes.
+  if (request.nextUrl.protocol === 'http:') {
+    const secureUrl = request.nextUrl.clone();
+    secureUrl.protocol = 'https:';
+    return NextResponse.redirect(secureUrl, 308);
+  }
+
   // Reject cross-site and sibling-origin state-changing requests before they
   // reach privileged API handlers. SameSite cookies are defense-in-depth,
   // not a substitute for checking Fetch Metadata and Origin.
