@@ -343,10 +343,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
         status: nextStatus,
       })
       .eq('id', applicationId)
+      .eq('status', existing.status)
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('다른 심의관이 먼저 1차 평가를 저장했습니다. 최신 내용을 새로고침하세요.');
+      throw new Error(error.message);
+    }
     const updated = mapApplication(data);
 
     await this.appendAuditLog({
@@ -500,21 +504,34 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === '23505') {
+        const racedSession = await this.getInterviewSessionByApplicationId(applicationId);
+        if (racedSession) return racedSession;
+      }
+      throw new Error(error.message);
+    }
 
-    await this.supabase
+    const { data: appUpdated, error: appUpdateError } = await this.supabase
       .from('promotion_applications')
       .update({ status: 'STAGE2_INTERVIEW_IN_PROGRESS' })
-      .eq('id', applicationId);
+      .eq('id', applicationId)
+      .eq('status', 'STAGE2_INTERVIEW_PENDING')
+      .select('id')
+      .maybeSingle();
 
-    await this.supabase.from('interview_messages').insert([
+    if (appUpdateError || !appUpdated) {
+      await this.supabase.from('interview_sessions').delete().eq('id', sessionRow.id);
+      throw new Error(appUpdateError?.message ?? '신청서 상태가 변경되어 면접을 시작하지 못했습니다. 새로고침하세요.');
+    }
+
+    const { error: messageError } = await this.supabase.from('interview_messages').insert([
       {
         session_id: sessionRow.id,
         question_index: 0,
         sender: 'system',
         message_type: 'system',
-        content:
-          '육군인사참모부 2차 웹 AI 구술 면접을 시작합니다. 붙여넣기(Ctrl+V) 및 탭/창 이탈은 실시간으로 기록되며 심의관에게 보고됩니다.',
+        content: '육군인사참모부 2차 웹 AI 구술 면접을 시작합니다. 붙여넣기(Ctrl+V) 및 탭/창 이탈은 참고 기록으로 남으며, 해당 기록만으로 자동 감점하지 않습니다.',
       },
       {
         session_id: sessionRow.id,
@@ -524,6 +541,15 @@ export class SupabasePromotionRepository implements PromotionRepository {
         content: questionsPlan[0].prompt,
       },
     ]);
+
+    if (messageError) {
+      await this.supabase.from('interview_sessions').delete().eq('id', sessionRow.id);
+      await this.supabase.from('promotion_applications')
+        .update({ status: 'STAGE2_INTERVIEW_PENDING' })
+        .eq('id', applicationId)
+        .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS');
+      throw new Error(messageError.message);
+    }
 
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
@@ -567,10 +593,17 @@ export class SupabasePromotionRepository implements PromotionRepository {
     if (error) throw new Error(error.message);
 
     if (typeof params.nextQuestionIndex === 'number') {
-      await this.supabase
+      const { data: sessionUpdated, error: sessionUpdateError } = await this.supabase
         .from('interview_sessions')
         .update({ current_question_index: params.nextQuestionIndex })
-        .eq('id', params.sessionId);
+        .eq('id', params.sessionId)
+        .eq('status', 'IN_PROGRESS')
+        .select('id')
+        .maybeSingle();
+      if (sessionUpdateError || !sessionUpdated) {
+        await this.supabase.from('interview_messages').delete().eq('id', data.id);
+        throw new Error(sessionUpdateError?.message ?? '면접 진행 상태가 변경되어 다음 문항을 열지 못했습니다.');
+      }
     }
 
     return mapMessage(data);
@@ -617,7 +650,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
     aiDraftSummary: string;
   }): Promise<{ session: InterviewSession; application: PromotionApplication }> {
     const now = new Date().toISOString();
-    const { error: sessErr } = await this.supabase
+    const { data: sessionUpdated, error: sessErr } = await this.supabase
       .from('interview_sessions')
       .update({
         status: 'COMPLETED',
@@ -626,18 +659,31 @@ export class SupabasePromotionRepository implements PromotionRepository {
         ai_draft_summary: params.aiDraftSummary,
         completed_at: now,
       })
-      .eq('application_id', params.applicationId);
+      .eq('application_id', params.applicationId)
+      .eq('status', 'IN_PROGRESS')
+      .select('id')
+      .maybeSingle();
 
-    if (sessErr) throw new Error(sessErr.message);
+    if (sessErr || !sessionUpdated) {
+      throw new Error(sessErr?.message ?? '이미 종료되었거나 진행 중이 아닌 면접입니다.');
+    }
 
     const { data: appRow, error: appErr } = await this.supabase
       .from('promotion_applications')
       .update({ status: 'STAGE2_REVIEW_PENDING' })
       .eq('id', params.applicationId)
+      .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
       .select('*')
-      .single();
+      .maybeSingle();
 
-    if (appErr) throw new Error(appErr.message);
+    if (appErr || !appRow) {
+      // Compensate the first write so the interview is not left half-completed.
+      await this.supabase.from('interview_sessions')
+        .update({ status: 'IN_PROGRESS', ai_draft_score: null, ai_draft_breakdown: null, ai_draft_summary: null, completed_at: null })
+        .eq('id', sessionUpdated.id)
+        .eq('status', 'COMPLETED');
+      throw new Error(appErr?.message ?? '신청서 상태가 변경되어 면접 종료를 완료하지 못했습니다. 다시 시도하세요.');
+    }
 
     const session = await this.getInterviewSessionByApplicationId(params.applicationId);
     if (!session) throw new Error('세션 조회 실패');
