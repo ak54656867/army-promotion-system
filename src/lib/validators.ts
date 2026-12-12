@@ -76,7 +76,7 @@ export const integrityEventSchema = z.object({
 });
 
 export const finalizeStage2ScoreSchema = z.object({
-  stage2FinalScore: z.coerce.number().min(0).max(40),
+  stage2FinalScore: z.coerce.number().min(0).max(50),
   stage2ReviewerComment: z.string().trim().min(5, '2차 면접 확정 의견을 입력하세요.').max(2000),
 });
 
