@@ -198,7 +198,7 @@ export function ApplicationDetailClient({
       setApp(data.application);
       setFeedback({
         type: 'ok',
-        text: '지휘관 종합 의견(10점)이 저장되었고 심의 알림이 처리되었습니다.',
+        text: '지휘관 종합 의견(10점)이 저장되었습니다. 디스코드 알림은 백그라운드에서 전송됩니다.',
       });
       router.refresh();
     } finally {
