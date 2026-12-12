@@ -89,5 +89,5 @@ export async function POST(
     summaryNote,
   });
 
-  return NextResponse.json({ application, webhook: webhookResult });
+  return NextResponse.json({ application, notification: { pending: true } });
 }
