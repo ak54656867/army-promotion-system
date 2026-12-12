@@ -779,6 +779,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.scoreReason = input.scoreReason;
     app.scoreDutyHistory = input.scoreDutyHistory;
     app.scoreAchievements = input.scoreAchievements;
+    app.commanderOpinionScore = input.scoreCommanderOpinion;
     app.stage1ReviewerComment = input.stage1ReviewerComment;
     app.stage1EvaluatedByName = user.displayName;
     app.stage1EvaluatedAt = now;
@@ -1017,7 +1018,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage2ReviewerComment = comment;
     app.stage2FinalizedByName = user.displayName;
     app.stage2FinalizedAt = now;
-    app.status = 'FINAL_APPROVAL_PENDING';
+    app.status = score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
     app.updatedAt = now;
 
     await this.appendAuditLog({
@@ -1027,7 +1028,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: app.id,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${app.documentNumber} 2차 구술 면접 최종 점수 확정 (${score}/50점) → 처장·부장 인가 대기`,
+      summary: `${app.documentNumber} 2차 구술 면접 최종 점수 확정 (${score}/40점) → ${score >= 40 ? '처장·부장 인가 대기' : '2차 미통과'}`,
       beforeData: before,
       afterData: { status: app.status, stage2FinalScore: score },
     });
