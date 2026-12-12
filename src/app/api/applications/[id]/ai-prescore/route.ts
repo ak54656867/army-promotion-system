@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { canReviewStage1Or2 } from '@/lib/constants';
 import { getStage1Evaluator } from '@/lib/ai/stage1-evaluator';
 import { getPromotionRepository } from '@/lib/repository';
