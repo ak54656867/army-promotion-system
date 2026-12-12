@@ -20,7 +20,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
-  if (user.role !== 'applicant') {
+  if (user.role !== 'applicant' || user.promotionAccessEnabled === false) {
     return NextResponse.json({ error: '1차 진급 신청서는 화이트리스트에 등록된 진급신청자 본인만 제출할 수 있습니다.' }, { status: 403 });
   }
 
