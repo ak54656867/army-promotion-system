@@ -63,7 +63,7 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
         `${data.whitelist.robloxNickname} 대상자의 1차 제출 권한이 열렸습니다. (${
           data.webhook?.sent
             ? '디스코드 웹훅 발송 완료'
-            : data.webhook?.reason || '웹훅 대기'
+            : data.webhook?.reason || '웹훅 백그라운드 전송 중'
         })`
       );
       router.refresh();
