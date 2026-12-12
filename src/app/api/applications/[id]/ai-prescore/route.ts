@@ -4,6 +4,8 @@ import { canReviewStage1Or2 } from '@/lib/constants';
 import { getStage1Evaluator } from '@/lib/ai/stage1-evaluator';
 import { getPromotionRepository } from '@/lib/repository';
 
+export const maxDuration = 60;
+
 export async function POST(
   _request: Request,
   context: { params: Promise<{ id: string }> }
