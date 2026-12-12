@@ -42,7 +42,6 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
     ? root.error as Record<string, unknown>
     : {};
   const providerCode = String(providerError.code ?? providerError.type ?? '');
-  const detail = String(providerError.message ?? '').toLowerCase();
 
   if (status === 401 || status === 403) {
     return new AiProviderError(
