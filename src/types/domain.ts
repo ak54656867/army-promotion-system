@@ -67,6 +67,10 @@ export interface Stage1AiDraft {
   };
   overallSummary: string;
   promptVersion: string;
+  confidence?: number;
+  disciplineReviewHold?: boolean;
+  reviewFlags?: string[];
+  evidenceGaps?: string[];
 }
 
 export interface PromotionWhitelist {
@@ -184,6 +188,7 @@ export interface InterviewAiDraftBreakdown {
   strengths: string[];
   concerns: string[];
   integrityAssessment: string;
+  evaluationStatus?: 'COMPLETED' | 'FAILED';
 }
 
 export interface InterviewMessage {
