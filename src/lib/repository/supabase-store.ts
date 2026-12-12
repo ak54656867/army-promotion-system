@@ -764,7 +764,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         stage2_finalized_by: user.id.startsWith('demo-') ? null : user.id,
         stage2_finalized_by_name: user.displayName,
         stage2_finalized_at: new Date().toISOString(),
-        status: 'FINAL_APPROVAL_PENDING',
+        status: score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
       })
       .eq('id', applicationId)
       .eq('status', 'STAGE2_REVIEW_PENDING')
@@ -776,6 +776,22 @@ export class SupabasePromotionRepository implements PromotionRepository {
       throw new Error(error.message);
     }
 
+    if (score >= 40) {
+      const { data: ownerRow, error: ownerError } = await this.supabase
+        .from('promotion_applications')
+        .select('applicant_profile_id')
+        .eq('id', applicationId)
+        .maybeSingle();
+      if (ownerError) throw new Error(ownerError.message);
+      if (ownerRow?.applicant_profile_id) {
+        const { error: accessError } = await this.supabase
+          .from('profiles')
+          .update({ promotion_access_enabled: false })
+          .eq('id', ownerRow.applicant_profile_id);
+        if (accessError) throw new Error('2차 통과 후 진급신청자 권한 회수 실패: ' + accessError.message);
+      }
+    }
+
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
       actorName: user.displayName,
@@ -783,7 +799,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: applicationId,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점)`,
+      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
       beforeData: { status: existing.status, stage2FinalScore: existing.stage2FinalScore },
       afterData: { status: 'FINAL_APPROVAL_PENDING', stage2FinalScore: score },
     });
