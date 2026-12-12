@@ -35,14 +35,14 @@ export default async function ApplicationDetailPage({
           );
         }
 
-        const isBoardOrLiaison = canReviewStage1Or2(user.role) || user.role === 'liaison';
+        const isBoard = canReviewStage1Or2(user.role);
         const isUnitCommander =
           (user.role === 'commander' || user.role === 'chief_of_staff') &&
           application.unitName === user.unitName;
         const isOwner =
           user.role === 'applicant' && application.discordId === user.discordId;
 
-        if (!isBoardOrLiaison && !isUnitCommander && !isOwner) {
+        if (!isBoard && !isUnitCommander && !isOwner) {
           return (
             <div className="rounded-lg border border-rose-200 bg-white p-8 text-center">
               <h1 className="text-lg font-bold text-[#17201c]">열람 권한이 없습니다</h1>
