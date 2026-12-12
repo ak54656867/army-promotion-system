@@ -6,6 +6,8 @@ import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { interviewAnswerSchema } from '@/lib/validators';
 
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ applicationId: string }> }
