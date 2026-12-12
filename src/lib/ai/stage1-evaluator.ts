@@ -1,6 +1,7 @@
 import 'server-only';
 import type { PromotionApplication, Stage1AiDraft } from '@/types/domain';
 import type { Stage1EvaluatorProvider } from '@/lib/ai/types';
+import { AiProviderError, callOpenAiJson } from '@/lib/ai/openai-client';
 
 export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v3.1';
 
@@ -14,15 +15,6 @@ const SCORE_SCALES = {
 
 function cleanText(value: unknown, max = 1800): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
-}
-
-function parseJsonObject(content: unknown): Record<string, unknown> {
-  if (typeof content !== 'string' || !content.trim()) throw new Error('AI 응답 본문이 비어 있습니다.');
-  const parsed: unknown = JSON.parse(content);
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error('AI 응답이 JSON 객체 형식이 아닙니다.');
-  }
-  return parsed as Record<string, unknown>;
 }
 
 export function buildStage1EvaluationPrompt(application: PromotionApplication): { systemPrompt: string; userPrompt: string } {
@@ -79,29 +71,13 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
   async evaluateStage1(application: PromotionApplication): Promise<Stage1AiDraft> {
     const prompts = buildStage1EvaluationPrompt(application);
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
-      body: JSON.stringify({
-        model: this.modelName,
-        temperature: 0.1,
-        max_tokens: 3000,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: prompts.systemPrompt },
-          { role: 'user', content: prompts.userPrompt },
-        ],
-      }),
-      signal: AbortSignal.timeout(45000),
+    const parsed = await callOpenAiJson({
+      systemPrompt: prompts.systemPrompt,
+      userPrompt: prompts.userPrompt,
+      maxTokens: 3600,
+      model: this.modelName,
+      timeoutMs: 24000,
     });
-
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '');
-      throw new Error(`AI 서류평가 API 오류 (${response.status}): ${detail.slice(0, 500)}`);
-    }
-
-    const data = await response.json();
-    const parsed = parseJsonObject(data.choices?.[0]?.message?.content);
     const rawScores = parsed.suggestedScores as Record<string, unknown> | undefined;
     const rawRationale = parsed.rationale as Record<string, unknown> | undefined;
     if (!rawScores || !rawRationale) throw new Error('AI 평가 결과에 점수 또는 항목별 근거가 없습니다.');
@@ -167,5 +143,5 @@ export function getStage1Evaluator(): Stage1EvaluatorProvider {
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_STAGE1_MODEL || 'gpt-4.1';
   if (apiKey) return new OpenAiStage1Evaluator(apiKey, model);
-  throw new Error('AI_API_KEY 설정이 필요합니다.');
+  throw new AiProviderError('AI_API_KEY가 Cloudflare Worker Secret에 설정되지 않았습니다.', 'AI_API_KEY_MISSING');
 }

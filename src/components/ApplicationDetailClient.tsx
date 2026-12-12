@@ -180,9 +180,13 @@ export function ApplicationDetailClient({
       const res = await fetch(`/api/applications/${app.id}/ai-prescore`, {
         method: 'POST',
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) {
+        setFeedback({ type: 'err', text: `AI 서버가 올바른 응답을 반환하지 않았습니다. (HTTP ${res.status}) 잠시 후 다시 시도하세요.` });
+        return;
+      }
       if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || 'AI 가채점 생성 실패' });
+        setFeedback({ type: 'err', text: data.error || `AI 가채점 생성 실패 (${data.code || res.status})` });
         return;
       }
       setApp(data.application);
@@ -756,7 +760,7 @@ export function ApplicationDetailClient({
                               ? [2, 4, 6, 8, 10]
                               : row.key === 'achievements'
                                 ? [3, 6, 9, 12, 15]
-                                : [0, 2, 4, 6, 8, 10]
+                                : [2, 4, 6, 8, 10]
                           ).map((score) => (
                             <option key={score} value={score}>{score}점</option>
                           ))}

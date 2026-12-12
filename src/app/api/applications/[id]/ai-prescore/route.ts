@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { canReviewStage1Or2 } from '@/lib/constants';
 import { getStage1Evaluator } from '@/lib/ai/stage1-evaluator';
+import { AiProviderError } from '@/lib/ai/openai-client';
 import { getPromotionRepository } from '@/lib/repository';
 
 export const maxDuration = 60;
@@ -62,17 +63,24 @@ export async function POST(
 
     return NextResponse.json({ application: updated, draft });
   } catch (error) {
+    if (error instanceof AiProviderError) {
+      console.error('[AI] stage-one prescore failed', {
+        code: error.code,
+        status: error.status,
+        retryable: error.retryable,
+        model: process.env.AI_STAGE1_MODEL || 'gpt-4.1',
+      });
+      const status = error.code === 'AI_RATE_LIMITED' ? 429 : error.code === 'AI_API_KEY_MISSING' ? 503 : error.status === 401 || error.status === 403 ? 503 : error.retryable ? 503 : 502;
+      return NextResponse.json(
+        { error: error.message, code: error.code, retryable: error.retryable },
+        { status }
+      );
+    }
     const message = error instanceof Error ? error.message : 'AI 서류 평가 중 알 수 없는 오류가 발생했습니다.';
-    const missingKey = message.includes('AI_API_KEY');
+    console.error('[AI] stage-one prescore failed', { message: message.slice(0, 300) });
     return NextResponse.json(
-      {
-        error: missingKey
-          ? 'AI_API_KEY가 Cloudflare Worker Secret에 설정되지 않았습니다. Workers & Pages → roka-personnel-command → Settings → Variables and Secrets에서 AI_API_KEY를 Secret으로 등록하세요.'
-          : message,
-        code: missingKey ? 'AI_API_KEY_MISSING' : 'STAGE1_AI_PRESCORE_FAILED',
-        retryable: !missingKey,
-      },
-      { status: missingKey ? 503 : 502 }
+      { error: 'AI 서류평가 처리 중 오류가 발생했습니다. 잠시 후 다시 시도하세요.', code: 'STAGE1_AI_PRESCORE_FAILED', retryable: true },
+      { status: 502 }
     );
   }
 }

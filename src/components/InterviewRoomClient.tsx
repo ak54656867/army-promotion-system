@@ -138,7 +138,11 @@ export function InterviewRoomClient({
             timedOut,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
+        if (!data) {
+          setError(`서버 응답 오류 (HTTP ${res.status}). 새로고침 후 면접 진행 상태를 확인하세요.`);
+          return;
+        }
         if (!res.ok) {
           setError(data.error || '답변 전송에 실패했습니다.');
           return;
@@ -186,7 +190,11 @@ export function InterviewRoomClient({
       const res = await fetch(`/api/interviews/${application.id}/start`, {
         method: 'POST',
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) {
+        setError(`면접 서버 응답 오류 (HTTP ${res.status}). 잠시 후 다시 시도하세요.`);
+        return;
+      }
       if (!res.ok) {
         setError(data.error || '면접 시작에 실패했습니다.');
         return;
@@ -322,15 +330,24 @@ export function InterviewRoomClient({
             <h1 className="text-xl font-bold">2차 웹 AI 구술 면접이 정상 종료되었습니다</h1>
           </div>
           <p className="mt-2 text-sm text-emerald-900/90">
-            전체 대화 로그, 응시 무결성 지표, AI 채점 초안이 육군인사참모부 심의관·처장·부장 검토 대기열로 안전하게 이관되었습니다.
+            전체 대화 로그와 응시 무결성 기록이 검토 대기열로 이관되었습니다. AI 점수는 참고용이며 최종 평가는 심의관이 독립적으로 진행합니다.
           </p>
 
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <div className="rounded-md border border-emerald-200 bg-white p-3.5">
               <p className="text-xs text-[#54625a]">AI 채점 초안 (참고용)</p>
-              <p className="mt-1 font-mono text-lg font-bold text-[#1c3127]">
-                {session.aiDraftScore?.toFixed(1) ?? '-'} / 50.0점
+              <p className={`mt-1 font-mono text-lg font-bold ${session.aiDraftBreakdown?.evaluationStatus === 'FAILED' ? 'text-rose-700' : 'text-[#1c3127]'}`}>
+                {session.aiDraftBreakdown?.evaluationStatus === 'FAILED'
+                  ? '미평가 · 심의관 직접 채점 필요'
+                  : session.aiDraftScore !== null
+                    ? `${session.aiDraftScore.toFixed(1)} / 50.0점`
+                    : '평가 결과 없음'}
               </p>
+              {session.aiDraftBreakdown?.evaluationStatus === 'FAILED' && (
+                <p className="mt-1 text-[11px] leading-relaxed text-rose-700">
+                  {session.aiDraftSummary || 'AI 자동 채점이 완료되지 않았습니다. 0점은 실제 평가 점수가 아닙니다.'}
+                </p>
+              )}
             </div>
             <div className="rounded-md border border-emerald-200 bg-white p-3.5">
               <p className="text-xs text-[#54625a]">붙여넣기 차단 기록</p>
