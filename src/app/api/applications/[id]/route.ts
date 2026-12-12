@@ -20,22 +20,21 @@ export async function GET(
     return NextResponse.json({ error: '진급 심의 건을 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  const isBoardOrLiaison =
-    canReviewStage1Or2(user.role) || user.role === 'liaison';
+  const isBoard = canReviewStage1Or2(user.role);
   const isUnitCommander =
     (user.role === 'commander' || user.role === 'chief_of_staff') &&
     application.unitName === user.unitName;
   const isOwner =
     user.role === 'applicant' && application.discordId === user.discordId;
 
-  if (!isBoardOrLiaison && !isUnitCommander && !isOwner) {
+  if (!isBoard && !isUnitCommander && !isOwner) {
     return NextResponse.json(
       { error: '해당 진급 심의 문서를 열람할 권한이 없습니다.' },
       { status: 403 }
     );
   }
 
-  const canSeeInterview = canReviewStage1Or2(user.role) || isOwner;
+  const canSeeInterview = isBoard || isOwner;
   const interview = canSeeInterview
     ? await repo.getInterviewSessionByApplicationId(application.id)
     : null;
