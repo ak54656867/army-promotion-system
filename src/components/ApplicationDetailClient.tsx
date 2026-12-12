@@ -717,7 +717,7 @@ export function ApplicationDetailClient({
                       <td className="px-4 py-2.5 text-right">
                         <input
                           type="number"
-                          step="0.5"
+                          step="1"
                           min={0}
                           max={row.max}
                           value={
