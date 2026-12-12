@@ -243,10 +243,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
   }
 
   async listApplications(user: UserProfile): Promise<PromotionApplication[]> {
+    // 육군연락망은 화이트리스트 관리 역할이며 개인 진급 심의철 전체 열람 권한은 없습니다.
+    if (user.role === 'liaison') return [];
+
     let query = this.supabase
       .from('promotion_applications')
       .select('*')
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .limit(200);
 
     if (user.role === 'commander' || user.role === 'chief_of_staff') {
       query = query.eq('unit_name', user.unitName);
