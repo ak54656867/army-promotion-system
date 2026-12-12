@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { ROLE_LABELS } from '@/lib/constants';
 import { getStage1Evaluator } from '@/lib/ai/stage1-evaluator';
@@ -39,65 +39,71 @@ export async function POST(request: Request) {
   }
 
   const { applicationId, ...submitData } = parsed.data;
-  let updated = await repo.submitApplication(user, applicationId, submitData);
-  let aiDraft: Stage1AiDraft | null = null;
-  let aiError: string | null = null;
+  const updated = await repo.submitApplication(user, applicationId, submitData);
 
-  try {
-    const evaluator = getStage1Evaluator();
-    aiDraft = await evaluator.evaluateStage1(updated);
-    updated = await repo.saveStage1AiDraft(user, applicationId, aiDraft);
-  } catch (error) {
-    aiError = error instanceof Error ? error.message : 'AI 평가 처리 중 오류';
-  }
+  // The application is committed first. AI scoring and Discord delivery continue
+  // after the response so the applicant is not blocked by third-party latency.
+  after(async () => {
+    let aiDraft: Stage1AiDraft | null = null;
+    let aiError: string | null = null;
+    let latest = updated;
 
-  const applicationDetails = [
-    '군번/식별번호: ' + updated.serviceNumber,
-    '임관/입대일: ' + updated.enlistmentDate,
-    '현재 보직: ' + updated.currentPosition,
-    '현 계급 복무 기간: ' + updated.timeInGrade,
-    '누적 복무 및 보직 이력: ' + updated.serviceHistorySummary,
-    '상훈 및 표창: ' + updated.commendationsSummary,
-    '',
-    '[진급 신청 사유 / 10점]',
-    updated.promotionReason,
-    '',
-    '[직무 수행 이력 / 10점]',
-    updated.dutyPerformanceHistory,
-    '',
-    '[전입 후 업무 성과 / 15점]',
-    updated.postTransferAchievements,
-    '',
-    '[부대장 종합의견 / 10점]',
-    updated.commanderOpinionText || '미제출',
-    '',
-    '[증빙 링크]',
-    ...(updated.evidenceLinks.length ? updated.evidenceLinks.map((link) => link.label + ': ' + link.url) : ['없음']),
-    '',
-    aiError ? '[AI 평가 오류] ' + aiError : ''
-  ].filter(Boolean).join('\n');
+    try {
+      const evaluator = getStage1Evaluator();
+      aiDraft = await evaluator.evaluateStage1(updated);
+      latest = await repo.saveStage1AiDraft(user, applicationId, aiDraft);
+    } catch (error) {
+      aiError = error instanceof Error ? error.message : 'AI 평가 처리 중 오류';
+    }
 
-  const webhookResult = await sendDiscordPromotionWebhook({
-    eventTitle: '1차 진급 신청서 신규 접수 및 AI 평가',
-    applicationId: updated.id,
-    documentNumber: updated.documentNumber,
-    applicantRoblox: updated.robloxNickname,
-    applicantDiscord: updated.discordUsername,
-    unitName: updated.unitName,
-    currentRank: updated.currentRank,
-    targetRank: updated.targetRank,
-    status: updated.status,
-    actorSummary: user.displayName + ' (' + ROLE_LABELS[user.role] + ')',
-    summaryNote: aiDraft
-      ? '1차 서류 접수 및 AI 가채점이 완료되었습니다. AI 점수는 참고용이며 심의관이 검토·수정·확정해야 합니다.'
-      : '1차 서류는 접수되었습니다. AI 자동평가는 설정 또는 API 오류로 실행되지 않아 관리자 확인이 필요합니다.',
-    applicationDetails,
-    aiDraft
+    const applicationDetails = [
+      '군번/식별번호: ' + latest.serviceNumber,
+      '임관/입대일: ' + latest.enlistmentDate,
+      '현재 보직: ' + latest.currentPosition,
+      '현 계급 복무 기간: ' + latest.timeInGrade,
+      '누적 복무 및 보직 이력: ' + latest.serviceHistorySummary,
+      '상훈 및 표창: ' + latest.commendationsSummary,
+      '',
+      '[진급 신청 사유 / 10점]',
+      latest.promotionReason,
+      '',
+      '[직무 수행 이력 / 10점]',
+      latest.dutyPerformanceHistory,
+      '',
+      '[전입 후 업무 성과 / 15점]',
+      latest.postTransferAchievements,
+      '',
+      '[부대장 종합의견 / 10점]',
+      latest.commanderOpinionText || '미제출',
+      '',
+      '[증빙 링크]',
+      ...(latest.evidenceLinks.length ? latest.evidenceLinks.map((link) => link.label + ': ' + link.url) : ['없음']),
+      '',
+      aiError ? '[AI 평가 오류] ' + aiError : '',
+    ].filter(Boolean).join('\n');
+
+    await sendDiscordPromotionWebhook({
+      eventTitle: '1차 진급 신청서 신규 접수 및 AI 평가',
+      applicationId: latest.id,
+      documentNumber: latest.documentNumber,
+      applicantRoblox: latest.robloxNickname,
+      applicantDiscord: latest.discordUsername,
+      unitName: latest.unitName,
+      currentRank: latest.currentRank,
+      targetRank: latest.targetRank,
+      status: latest.status,
+      actorSummary: user.displayName + ' (' + ROLE_LABELS[user.role] + ')',
+      summaryNote: aiDraft
+        ? '1차 서류 접수 및 AI 가채점이 완료되었습니다. AI 점수는 참고용이며 심의관이 검토·수정·확정해야 합니다.'
+        : '1차 서류는 접수되었습니다. AI 자동평가에 실패하여 관리자 확인이 필요합니다.',
+      applicationDetails,
+      aiDraft,
+    });
   });
 
   return NextResponse.json({
     application: updated,
-    aiEvaluation: aiDraft ? { completed: true, score: aiDraft.suggestedTotal } : { completed: false, error: aiError },
-    webhook: webhookResult
-  });
+    aiEvaluation: { completed: false, pending: true },
+    notification: { pending: true },
+  }, { status: 202 });
 }
