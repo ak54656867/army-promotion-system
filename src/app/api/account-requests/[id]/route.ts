@@ -56,7 +56,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (action === 'approve' && actor.role === 'liaison' && requestedRole !== 'applicant') {
     return NextResponse.json({ error: '육군연락망은 진급신청자 권한만 부여할 수 있습니다.' }, { status: 403 });
   }
-  if (action === 'approve' && actor.role === 'personnel_review_chief' && !['applicant','liaison','personnel_review_officer'].includes(requestedRole)) return NextResponse.json({ error: '인사심의처장은 심의처장·인사참모부장 권한을 부여할 수 없습니다.' }, { status: 403 });
+  if (action === 'approve' && ['personnel_review_chief', 'director'].includes(actor.role) && !['applicant', 'liaison', 'personnel_review_officer'].includes(requestedRole)) return NextResponse.json({ error: '인사심의처장은 심의처장·인사참모부장 권한을 부여할 수 없습니다.' }, { status: 403 });
   if (action === 'reject' && rejectionReason.length < 3) {
     return NextResponse.json({ error: '반려 사유를 3자 이상 입력하세요.' }, { status: 400 });
   }
