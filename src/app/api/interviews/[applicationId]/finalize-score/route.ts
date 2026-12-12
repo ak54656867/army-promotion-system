@@ -90,7 +90,7 @@ export async function POST(
     targetRank: updated.targetRank,
     status: updated.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `심의관 ${panelScores.length}명 독립 채점 평균 ${updated.stage2FinalScore}/40점 확정 (총합 ${totalScore}/100점). ${updated.status === 'FINAL_APPROVAL_PENDING' ? '처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.' : '2차 면접 미통과로 처리되었습니다.'}`,
+    summaryNote: `심의관 ${panelScores.length}명 독립 채점 평균 ${updated.stage2FinalScore}/50점 확정 (총합 ${totalScore}/100점). ${updated.status === 'FINAL_APPROVAL_PENDING' ? '처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.' : '2차 면접 미통과로 처리되었습니다.'}`,
   });
 
   return NextResponse.json({ application: updated, notification: { pending: true } });
