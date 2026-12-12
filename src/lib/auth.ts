@@ -135,7 +135,7 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
       if (user) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('*')
+          .select('id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id')
           .eq('id', user.id)
           .single();
 
