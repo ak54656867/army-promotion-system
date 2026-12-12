@@ -5,6 +5,7 @@ export const CURRENT_PROMOTION_CYCLE = '2026년 하반기 정기 진급심의';
 export const STAGE1_PASS_CUTOFF = 35;
 export const STAGE1_MAX_SCORE = 50;
 export const STAGE2_MAX_SCORE = 50;
+export const STAGE2_PASS_CUTOFF = 40;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   liaison: '육군연락망',
@@ -38,6 +39,7 @@ export const STATUS_LABELS: Record<PromotionStatus, string> = {
   STAGE2_INTERVIEW_PENDING: '2차 구술 면접 대기',
   STAGE2_INTERVIEW_IN_PROGRESS: '2차 AI 면접 진행 중',
   STAGE2_REVIEW_PENDING: '2차 면접 채점 대기',
+  STAGE2_FAILED: '2차 면접 미통과 (40점 미만)',
   FINAL_APPROVAL_PENDING: '최종 인가 대기',
   APPROVED: '최종 인가 승인',
   REJECTED: '최종 반려',

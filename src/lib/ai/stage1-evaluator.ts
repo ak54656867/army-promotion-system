@@ -2,13 +2,14 @@ import 'server-only';
 import type { PromotionApplication, Stage1AiDraft } from '@/types/domain';
 import type { Stage1EvaluatorProvider } from '@/lib/ai/types';
 
-export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v2.0';
+export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v3.0';
 
 const SCORE_SCALES = {
   discipline: [0, 2, 3, 4, 5],
   reason: [2, 4, 6, 8, 10],
   dutyHistory: [2, 4, 6, 8, 10],
   achievements: [3, 6, 9, 12, 15],
+  commanderOpinion: [2, 4, 6, 8, 10],
 } as const;
 
 function cleanText(value: unknown, max = 1800): string {
@@ -32,14 +33,15 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
     '신청자 주장과 검증된 사실을 구분한다. 링크는 URL이 제출되었다는 사실만 확인 가능하며 링크 내용 자체를 열어 검증한 것으로 표현하지 않는다.',
     '자료가 없으면 추측하지 말고 0점 또는 낮은 점수와 함께 자료 부족을 명시한다. 단, 자료 미제출을 위반 사실로 단정하지 않는다.',
     '징계 자료가 없거나 "미제공"이면 징계 점수는 0점으로 두고 disciplineReviewHold=true, 심의관 확인 필요 플래그를 반드시 추가한다. 무징계라고 임의 추정하지 않는다.',
-    '지휘관 종합 의견은 AI가 독립 채점하지 않는다. 이미 입력된 commanderOpinionScore를 그대로 반영하고, 미입력은 0으로 표시하며 심의관/지휘관 확인 필요를 남긴다.',
+    '지휘관 종합 의견은 제출된 commanderOpinionText만으로 독립 채점한다. 내용이 없으면 2점으로 제안하고 확인 필요 플래그를 남긴다. 기존 commanderOpinionScore는 AI 점수 산출에 사용하지 않는다.',
     '평가 기준:',
-    '1) 징계 기록 5점: 5 확인된 무징계 / 4 과거 경미한 처분 후 장기간 개선 / 3 경미한 주의·경고 / 2 반복 경고 또는 재발 / 0 중대한 반복 위반으로 정상 직무 수행 곤란. 자료 미제공은 0점+확인 보류이지 징계 확정이 아니다.',
-    '2) 진급 신청 사유 10점: 10 구체적인 상위 직책 계획과 조직 개선 기여, 8 직무 사례와 기여 연결, 6 기본 경력은 있으나 비전·근거 부족, 4 직책·활동 나열, 2 추상적 주장 또는 관련 근거 부족.',
-    '3) 직무 수행 이력 10점: 10 관련 핵심 보직에서 주도적 책임과 성과, 8 관련 실무 경력 구체적, 6 활동은 있으나 기간·역할 불명확, 4 참여 나열, 2 관련 경력 또는 역할 근거 거의 없음.',
-    '4) 전입 후 업무 성과 15점: 15 본인 역할·실행·전후 변화·객관 자료가 뚜렷함, 12 구체적 성과와 상당한 기여, 9 성과 주장은 있으나 본인 기여나 검증 자료 부족, 6 활동 나열, 3 구체적 성과 거의 없음.',
+    '1) 징계 기록 5점: 5 징계 처분이 전혀 없고 심의 기간 품행·군기 위반 미식별 / 4 과거 징계 후 동일 과오 없이 뚜렷한 개선 / 3 반성·개선은 확인되나 처분이 최근이거나 경미한 주의·경고 / 2 동일 문제 재발 또는 반복 주의·경고로 개선 미흡 / 중대한 규정 위반과 반복 징계로 정상 직무 수행 불가, 소명 부실·허위 의심 시 심의 제외 검토 플래그. 자료 미제공은 0점+확인 보류이지 무징계나 위반 확정이 아니다.',
+    '2) 진급 신청 사유 10점: 10 통솔·작전 지휘·부대 운영에서 주도 역할과 개선 사례, 자정 노력·행동 변화 및 상위 계급 역량·책임감 입증 / 8 주요 직무 사례와 기여 구체적, 일부 근거 부족 / 6 기본 경력은 확인되나 변화·성과 근거 및 상위 역할 비전 부족 / 4 직책·활동 단순 나열 / 2 추상적·의례적 표현 위주.',
+    '3) 직무 수행 이력 10점: 10 타 육군·군RP 유관 공동체 핵심 지휘·참모 보직 다수 및 임명 직책과 직접 연계 / 8 관련 직무 경력과 기본 지휘·행정 역량 구체적 / 6 관련 활동은 확인되나 기간 짧거나 직책 연관성 일부 부족 / 4 소속·활동 나열 / 2 관련 직무 이력 전무 또는 허위·과장·무관 활동.',
+    '4) 전입 후 업무 성과 15점: 15 수치·데이터·사례·증빙으로 본인 기여와 실질 변화가 명확 / 12 구체적 성과와 상당한 기여, 일부 객관 자료 부족 / 9 기여는 확인되나 수치·증빙·전후 변화 부족 / 6 단순 업무·활동 나열 / 3 구체적 성과나 변화 거의 없음.',
+    '5) 지휘관 종합 의견 10점: 10 실적·통솔·인원관리·책임감·품행·기여를 사례로 평가하고 장단점·보완점과 직책 적합성 근거가 명확 / 8 주요 실적과 추천 사유 명확, 일부 근거 부족 / 6 경력·성과·품행 및 추천은 있으나 직책 연계 근거 부족 / 4 성실·책임감 등 추상적 호평 / 2 형식적 추천으로 판단 근거 거의 없음.',
     '각 항목은 허용 점수 단계만 사용한다. 점수와 근거가 불일치하면 낮은 점수를 선택하고 불확실성을 flags에 기록한다.',
-    '반드시 JSON 객체만 반환한다. 스키마: {"suggestedScores":{"discipline":0,"reason":2,"dutyHistory":2,"achievements":3},"rationale":{"discipline":"...","reason":"...","dutyHistory":"...","achievements":"..."},"confidence":0,"disciplineReviewHold":true,"reviewFlags":[],"evidenceGaps":[],"overallSummary":"..."}',
+    '반드시 JSON 객체만 반환한다. 스키마: {"suggestedScores":{"discipline":0,"reason":2,"dutyHistory":2,"achievements":3,"commanderOpinion":2},"rationale":{"discipline":"...","reason":"...","dutyHistory":"...","achievements":"...","commanderOpinion":"..."},"confidence":0,"disciplineReviewHold":true,"reviewFlags":[],"evidenceGaps":[],"overallSummary":"..."}',
     'confidence는 0~100 정수. reviewFlags/evidenceGaps는 문자열 배열. 각 rationale에는 신청서의 구체적인 문구 또는 근거 부재를 짧게 인용해 평가 이유를 설명한다.',
   ].join('\n');
 
@@ -56,6 +58,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
       promotionReason: application.promotionReason,
       dutyPerformanceHistory: application.dutyPerformanceHistory,
       postTransferAchievements: application.postTransferAchievements,
+      futureServicePlan: application.futureServicePlan ?? '',
       evidenceLinks: application.evidenceLinks,
     },
     instruction: '이 자료를 평가하고, 신청서에 없는 사실은 만들어내지 마십시오.',
@@ -117,9 +120,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
       reason: cleanText(rawRationale.reason),
       dutyHistory: cleanText(rawRationale.dutyHistory),
       achievements: cleanText(rawRationale.achievements),
-      commanderOpinion: application.commanderOpinionScore === null
-        ? '지휘관 점수 미입력: AI가 대신 채점하지 않았으며 지휘관 확인이 필요합니다.'
-        : `지휘관이 입력한 ${application.commanderOpinionScore}/10점을 그대로 반영했습니다. AI 독립 채점 대상이 아닙니다.`,
+      commanderOpinion: cleanText(rawRationale.commanderOpinion),
     };
 
     for (const [key, value] of Object.entries(rationale)) {
@@ -134,14 +135,14 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
       : [];
     const disciplineReviewHold = parsed.disciplineReviewHold === true || !application.disciplineRecordNotes.trim();
     if (!application.disciplineRecordNotes.trim()) reviewFlags.unshift('징계 기록 미입력: 무징계로 간주하지 말고 공식 기록을 확인해야 합니다.');
-    if (application.commanderOpinionScore === null) reviewFlags.push('지휘관 종합 의견 점수가 미입력 상태입니다.');
+    if (!application.commanderOpinionText.trim()) reviewFlags.push('지휘관 종합 의견 내용이 미입력 상태입니다. AI 제안 점수 2점은 임시값이며 담당자 확인이 필요합니다.');
     if (!application.evidenceLinks.length) evidenceGaps.push('제출된 증빙 링크가 없습니다. 성과 주장을 별도 확인해야 합니다.');
 
     const confidenceRaw = Number(parsed.confidence);
     const confidence = Number.isFinite(confidenceRaw) ? Math.max(0, Math.min(100, Math.round(confidenceRaw))) : 0;
     const suggestedScores = {
       ...scores,
-      commanderOpinion: application.commanderOpinionScore ?? 0,
+      commanderOpinion: scores.commanderOpinion,
     };
     const suggestedTotal = Object.values(suggestedScores).reduce((sum, value) => sum + value, 0);
 

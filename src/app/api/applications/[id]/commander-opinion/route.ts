@@ -54,7 +54,7 @@ export async function POST(
 
   const updated = await repo.saveCommanderOpinion(user, id, parsed.data);
 
-  const webhookResult = scheduleDiscordPromotionWebhook({
+  scheduleDiscordPromotionWebhook({
     eventTitle: '지휘관 종합 의견 등록 완료',
     applicationId: updated.id,
     documentNumber: updated.documentNumber,

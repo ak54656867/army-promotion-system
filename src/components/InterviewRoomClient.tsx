@@ -35,8 +35,15 @@ export function InterviewRoomClient({
   const currentLimit = currentQuestion?.timeLimitSec ?? session?.questionTimeLimitSec ?? 150;
 
   const [secondsLeft, setSecondsLeft] = useState<number>(currentLimit);
-  const questionStartRef = useRef<number>(Date.now());
+  const questionStartRef = useRef<number>(0);
   const autoSubmittedRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (session?.status === 'IN_PROGRESS') {
+      questionStartRef.current = Date.now();
+      autoSubmittedRef.current = false;
+    }
+  }, [session?.currentQuestionIndex, session?.id, session?.status]);
 
   const logIntegrity = useCallback(
     async (

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { canReviewStage1Or2 } from '@/lib/constants';
 import { getStage1Evaluator } from '@/lib/ai/stage1-evaluator';
 import { getPromotionRepository } from '@/lib/repository';
@@ -41,6 +42,7 @@ export async function POST(
     const evaluator = getStage1Evaluator();
     const draft = await evaluator.evaluateStage1(application);
     const updated = await repo.saveStage1AiDraft(user, id, draft);
+    scheduleDiscordPromotionWebhook({ eventTitle: '1차 AI 서류평가 초안 생성 및 컨펌 요청', applicationId: updated.id, documentNumber: updated.documentNumber, applicantRoblox: updated.robloxNickname, applicantDiscord: updated.discordUsername, unitName: updated.unitName, currentRank: updated.currentRank, targetRank: updated.targetRank, status: updated.status, actorSummary: `${user.displayName} (${user.role})`, summaryNote: `AI 가채점 ${draft.suggestedTotal}/50점. 담당자 컨펌 전에는 확정되지 않습니다.`, aiDraft: draft, mentionReviewers: true });
     return NextResponse.json({ application: updated, draft });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'AI 서류 평가 중 알 수 없는 오류가 발생했습니다.';

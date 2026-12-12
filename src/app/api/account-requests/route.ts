@@ -10,7 +10,7 @@ function readDiscordIdentity(user: { identities?: Array<{ provider?: string; id?
   const identity = user.identities?.find(item => item.provider === 'discord');
   const identityData = identity?.identity_data ?? {};
   const metadata = user.user_metadata ?? {};
-  // Supabase identity.id can be its internal UUID; Discord's snowflake ID is in identity_data.sub/provider_id.
+  // Supabase identity.id may be its internal UUID; Discord's snowflake is in provider identity metadata.
   const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
   const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\d{15,22}$/.test(value)) ?? null;
   const discordUsername = (typeof metadata.user_name === 'string' && metadata.user_name) || (typeof metadata.username === 'string' && metadata.username) || (typeof metadata.full_name === 'string' && metadata.full_name) || (typeof metadata.global_name === 'string' && metadata.global_name) || (typeof metadata.name === 'string' && metadata.name) || 'Discord 사용자';
@@ -22,6 +22,7 @@ export async function POST(request: Request) {
   if (!supabase) return NextResponse.json({ error: 'Supabase 설정이 필요합니다.' }, { status: 503 });
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Discord 로그인이 필요합니다.' }, { status: 401 });
+
   const { data: profile } = await supabase.from('profiles').select('id').eq('id', user.id).maybeSingle();
   if (profile) return NextResponse.json({ error: '이미 승인된 계정입니다.' }, { status: 409 });
 
@@ -43,31 +44,22 @@ export async function POST(request: Request) {
 
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
 
-  const { data: priorRequest, error: priorRequestError } = await admin
-    .from('account_requests')
-    .select('id, status')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
-  if (priorRequestError) return NextResponse.json({ error: priorRequestError.message }, { status: 400 });
-  if (priorRequest?.status === 'pending') {
-    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
-  }
-
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
   const initialAdminDiscordId = '210385093628264448';
-  if (initialAdminDiscordId && discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
+  if (discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
     const { data: existingHead } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
     if (!existingHead) {
+      const now = new Date().toISOString();
       const { error: profileError } = await admin.from('profiles').upsert({
         id: user.id, email: user.email ?? null, display_name: displayName, role: 'department_head',
         unit_name: '육군인사참모부', current_rank: currentRank, roblox_nickname: robloxNickname,
-        discord_username: discordUsername, discord_id: discordId,
+        discord_username: discordUsername, discord_id: discordId, promotion_access_enabled: true,
       }, { onConflict: 'id' });
       if (profileError) return NextResponse.json({ error: profileError.message }, { status: 400 });
       const { error: requestError } = await admin.from('account_requests').upsert({
         auth_user_id: user.id, discord_id: discordId, discord_username: discordUsername, display_name: displayName,
         request_type: requestType, roblox_nickname: robloxNickname, current_rank: currentRank,
-        unit_name: '육군인사참모부', status: 'approved', reviewed_at: new Date().toISOString(),
+        unit_name: '육군인사참모부', status: 'approved', reviewed_at: now,
         reviewed_by_name: '최초 관리자 자동 등록',
       }, { onConflict: 'auth_user_id' });
       if (requestError) return NextResponse.json({ error: requestError.message }, { status: 400 });
@@ -75,8 +67,96 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: whitelist } = await admin.from('promotion_whitelists').select('id').eq('discord_id', discordId).eq('is_active', true).limit(1).maybeSingle();
-  if (whitelist) return NextResponse.json({ error: '이미 진급 대상자 화이트리스트에 등록되어 있습니다. 다시 로그인해 주세요.' }, { status: 409 });
+  // 화이트리스트의 Discord 고유 ID가 일치하면 신청자 권한을 자동 부여합니다.
+  // 계급·부대·Roblox 닉네임은 사용자가 다시 입력한 값이 아니라 연락망이 등록한 원본을 사용합니다.
+  if (requestType === 'promotion_applicant') {
+    const { data: whitelist, error: whitelistError } = await admin
+      .from('promotion_whitelists')
+      .select('id, cycle_name, roblox_nickname, discord_username, discord_id, current_rank, target_rank, unit_name, applicant_profile_id')
+      .eq('discord_id', discordId)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (whitelistError) return NextResponse.json({ error: whitelistError.message }, { status: 400 });
+    if (whitelist) {
+      if (whitelist.applicant_profile_id && whitelist.applicant_profile_id !== user.id) {
+        return NextResponse.json({ error: '해당 화이트리스트는 이미 다른 계정에 연결되어 있습니다. 인사참모부에 문의하세요.' }, { status: 409 });
+      }
+      const { data: linkedProfile, error: linkedProfileError } = await admin
+        .from('profiles').select('id').eq('discord_id', discordId).maybeSingle();
+      if (linkedProfileError) return NextResponse.json({ error: linkedProfileError.message }, { status: 400 });
+      if (linkedProfile && linkedProfile.id !== user.id) {
+        return NextResponse.json({ error: '해당 Discord 계정은 이미 다른 프로필에 연결되어 있습니다.' }, { status: 409 });
+      }
+
+      const now = new Date().toISOString();
+      const { error: profileError } = await admin.from('profiles').upsert({
+        id: user.id,
+        email: user.email ?? null,
+        display_name: displayName,
+        role: 'applicant',
+        unit_name: whitelist.unit_name,
+        current_rank: whitelist.current_rank,
+        roblox_nickname: whitelist.roblox_nickname,
+        discord_username: discordUsername || whitelist.discord_username,
+        discord_id: discordId,
+        promotion_access_enabled: true,
+      }, { onConflict: 'id' });
+      if (profileError) return NextResponse.json({ error: profileError.message }, { status: 400 });
+
+      const { error: whitelistUpdateError } = await admin
+        .from('promotion_whitelists').update({ applicant_profile_id: user.id }).eq('id', whitelist.id);
+      if (whitelistUpdateError) return NextResponse.json({ error: whitelistUpdateError.message }, { status: 400 });
+      const { error: applicationUpdateError } = await admin
+        .from('promotion_applications').update({ applicant_profile_id: user.id }).eq('whitelist_id', whitelist.id);
+      if (applicationUpdateError) return NextResponse.json({ error: applicationUpdateError.message }, { status: 400 });
+
+      const { error: requestError } = await admin.from('account_requests').upsert({
+        auth_user_id: user.id,
+        discord_id: discordId,
+        discord_username: discordUsername,
+        display_name: displayName,
+        request_type: 'promotion_applicant',
+        roblox_nickname: whitelist.roblox_nickname,
+        current_rank: whitelist.current_rank,
+        unit_name: whitelist.unit_name,
+        status: 'approved',
+        reviewed_by: null,
+        reviewed_by_name: '화이트리스트 자동 인증',
+        reviewed_at: now,
+        rejection_reason: null,
+      }, { onConflict: 'auth_user_id' });
+      if (requestError) return NextResponse.json({ error: requestError.message }, { status: 400 });
+
+      await admin.from('audit_logs').insert({
+        actor_id: user.id,
+        actor_name: discordUsername,
+        actor_role: 'applicant',
+        target_type: 'account_request',
+        target_id: user.id,
+        action: 'WHITELIST_AUTO_AUTHENTICATED',
+        summary: 'Discord 고유 ID 일치로 진급 신청자 권한 자동 부여',
+        before_data: null,
+        after_data: { whitelist_id: whitelist.id, cycle_name: whitelist.cycle_name, role: 'applicant' },
+      });
+
+      return NextResponse.json({
+        success: true,
+        redirect: '/',
+        autoApproved: true,
+        message: '화이트리스트의 Discord 계정이 확인되어 진급 신청자 권한이 자동 부여되었습니다.',
+      }, { status: 201 });
+    }
+  }
+
+  const { data: priorRequest, error: priorRequestError } = await admin
+    .from('account_requests').select('id, status').eq('auth_user_id', user.id).maybeSingle();
+  if (priorRequestError) return NextResponse.json({ error: priorRequestError.message }, { status: 400 });
+  if (priorRequest?.status === 'pending') {
+    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
+  }
 
   const { error } = await admin.from('account_requests').upsert({
     auth_user_id: user.id, discord_id: discordId, discord_username: discordUsername, display_name: displayName,

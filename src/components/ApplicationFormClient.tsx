@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Lock, Plus, Send, Trash2 } from 'lucide-react';
@@ -24,10 +24,47 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   const [promotionReason, setPromotionReason] = useState('');
   const [dutyPerformanceHistory, setDutyPerformanceHistory] = useState('');
   const [postTransferAchievements, setPostTransferAchievements] = useState('');
+  const [futureServicePlan, setFutureServicePlan] = useState('');
   const [evidenceLinks, setEvidenceLinks] = useState<EvidenceLink[]>([
     { label: '', url: '' },
   ]);
   const [submitting, setSubmitting] = useState(false);
+  const startedAtRef = useRef(Date.now());
+  const attemptsRef = useRef(0);
+  const integrityRef = useRef<Array<{ type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR'; elapsedSeconds: number }>>([]);
+  const [integrityCounts, setIntegrityCounts] = useState({ paste: 0, tab: 0 });
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const record = (type: 'TAB_HIDDEN' | 'WINDOW_BLUR') => {
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+      integrityRef.current.push({ type, elapsedSeconds });
+      setIntegrityCounts((prev) => ({ ...prev, tab: prev.tab + 1 }));
+    };
+    const visibility = () => { if (document.hidden) record('TAB_HIDDEN'); };
+    const blur = () => record('WINDOW_BLUR');
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('blur', blur);
+    return () => {
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('blur', blur);
+    };
+  }, []);
+  function blockCopy(e: React.ClipboardEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
+    setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
+  }
+  function blockPaste(e: React.ClipboardEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
+    setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
+  }
   const [error, setError] = useState<string | null>(null);
 
   if (!openApp) {
@@ -96,6 +133,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!openApp) return;
+    attemptsRef.current += 1;
     setSubmitting(true);
     setError(null);
 
@@ -118,7 +156,13 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           promotionReason,
           dutyPerformanceHistory,
           postTransferAchievements,
+          futureServicePlan,
           evidenceLinks: cleanedLinks,
+          applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)),
+          applicationSubmitAttempts: attemptsRef.current,
+          applicationPasteBlockCount: integrityRef.current.filter((event) => event.type === 'PASTE_BLOCKED').length,
+          applicationTabSwitchCount: integrityRef.current.filter((event) => event.type !== 'PASTE_BLOCKED').length,
+          applicationIntegrityEvents: integrityRef.current,
         }),
       });
 
@@ -179,7 +223,11 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
         </div>
       </section>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} onPasteCapture={blockPaste} onCopyCapture={blockCopy} onCutCapture={blockCopy} className="space-y-6">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <strong>작성 무결성 기록</strong> · 작성 시간 {elapsedSeconds}초 · 복사/붙여넣기 차단 차단 {integrityCounts.paste}회 · 탭/창 이탈 {integrityCounts.tab}회 · 제출 시도 {attemptsRef.current}회
+          <p className="mt-1">브라우저 환경에서 기록되는 참고자료이며, 기록만으로 부정행위를 확정하지 않습니다.</p>
+        </div>
         {error && (
           <div className="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
             {error}
@@ -343,6 +391,15 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
               placeholder="현 부대 전입 이후 달성한 정량적·객관적 성과와 개선 사례를 작성하세요."
               className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[#1c3127]"
             />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between">
+              <label htmlFor="app-future-plan" className="text-xs font-semibold text-[#314038]">향후 복무 계획 (최소 30자) *</label>
+              <span className="font-mono text-[11px] text-[#6c7a72]">{futureServicePlan.length}자</span>
+            </div>
+            <textarea id="app-future-plan" required rows={4} minLength={30} maxLength={4000} value={futureServicePlan} onChange={(e) => setFutureServicePlan(e.target.value)} placeholder="진급 후 맡고자 하는 역할, 개선할 업무, 부대와 조직에 기여할 구체적인 계획을 작성하세요." className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm leading-relaxed outline-none focus:border-[#1c3127]" />
+            <p className="mt-1 text-[11px] text-[#6c7a72]">참고 서술 항목이며 별도 배점은 없습니다. AI는 진급 사유와 함께 맥락을 검토합니다.</p>
           </div>
 
           {/* 증빙 링크 */}

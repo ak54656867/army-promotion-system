@@ -34,7 +34,13 @@ export interface SubmitApplicationInput {
   promotionReason: string;
   dutyPerformanceHistory: string;
   postTransferAchievements: string;
+  futureServicePlan: string;
   evidenceLinks: EvidenceLink[];
+  applicationDurationSeconds: number;
+  applicationSubmitAttempts: number;
+  applicationPasteBlockCount: number;
+  applicationTabSwitchCount: number;
+  applicationIntegrityEvents: { type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR'; elapsedSeconds: number }[];
 }
 
 export interface CommanderOpinionInput {

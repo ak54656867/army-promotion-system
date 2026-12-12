@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
@@ -22,7 +21,8 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  const nonce = Buffer.from(randomUUID()).toString('base64');
+  // Web Crypto keeps this Next.js 16 proxy free from Node-only APIs.
+  const nonce = btoa(crypto.randomUUID());
   const isProduction = process.env.NODE_ENV === 'production';
 
   const scriptSources = [

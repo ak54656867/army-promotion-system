@@ -46,6 +46,7 @@ export function generatePersonnelReportText(
     `- 진급 신청 사유 (10점)    : ${app.scoreReason ?? '-'}점`,
     `- 직무 수행 이력 (10점)    : ${app.scoreDutyHistory ?? '-'}점`,
     `- 전입 후 업무 성과 (15점) : ${app.scoreAchievements ?? '-'}점`,
+    `- 향후 복무 계획 (참고)   : ${app.futureServicePlan || '미기재'}`,
     `- 지휘관 종합 의견 (10점)  : ${app.commanderOpinionScore ?? '-'}점 (${app.commanderActorName ?? '미입력'})`,
     `▶ 1차 합계                : ${app.stage1Total} / 50.0점`,
     `- 심의관 1차 소견         : ${app.stage1ReviewerComment || '없음'}`,

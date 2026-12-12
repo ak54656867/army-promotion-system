@@ -19,11 +19,33 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
   const [discordId, setDiscordId] = useState('');
   const [currentRank, setCurrentRank] = useState<string>('소령');
   const [targetRank, setTargetRank] = useState<string>('중령');
-  const [unitName, setUnitName] = useState<string>('제1보병사단');
+  const [unitName, setUnitName] = useState<string>('제3보병사단');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  async function handleRevoke(wl: PromotionWhitelist) {
+    if (!window.confirm(`${wl.robloxNickname} 대상자의 화이트리스트를 비활성화하고 진급 신청 권한을 회수할까요? 기존 신청서와 심사 이력은 보존됩니다.`)) return;
+    setRevokingId(wl.id);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const res = await fetch(`/api/whitelist/${wl.id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || '권한 회수에 실패했습니다.');
+        return;
+      }
+      setWhitelists((items) => items.map((item) => item.id === wl.id ? { ...item, isActive: false } : item));
+      setSuccessMsg(`${wl.robloxNickname} 대상자의 진급 신청 권한을 회수했습니다. 기존 기록은 보존되었습니다.`);
+    } catch {
+      setError('네트워크 오류로 권한을 회수하지 못했습니다.');
+    } finally {
+      setRevokingId(null);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -290,19 +312,34 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
                       {wl.applicationStatus ? (
                         <StatusBadge status={wl.applicationStatus} />
                       ) : (
-                        <span className="text-[#6c7a72]">권한 개방</span>
+                        <span className="text-[#6c7a72]">{wl.isActive ? '권한 개방' : '권한 회수됨'}</span>
                       )}
+                      {!wl.isActive && <p className="mt-1 text-[10px] text-rose-700">비활성</p>}
                     </td>
                     <td className="px-4 py-3 text-[#4a5750]">{wl.registeredByName}</td>
                     <td className="px-4 py-3 text-right">
-                      {wl.applicationId && (
-                        <Link
-                          href={`/applications/${wl.applicationId}`}
-                          className="rounded border border-[#cfd7ce] px-2.5 py-1 font-semibold text-[#1c3127] hover:bg-[#eef2ed]"
-                        >
-                          열람
-                        </Link>
-                      )}
+                      <div className="flex flex-col items-end gap-2">
+                        {wl.applicationId && (
+                          <Link
+                            href={`/applications/${wl.applicationId}`}
+                            className="rounded border border-[#cfd7ce] px-2.5 py-1 font-semibold text-[#1c3127] hover:bg-[#eef2ed]"
+                          >
+                            열람
+                          </Link>
+                        )}
+                        {wl.isActive ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRevoke(wl)}
+                            disabled={revokingId === wl.id}
+                            className="rounded border border-rose-200 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            {revokingId === wl.id ? '회수 중...' : '권한 회수'}
+                          </button>
+                        ) : (
+                          <span className="text-[10px] text-[#8a958e]">비활성화됨</span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

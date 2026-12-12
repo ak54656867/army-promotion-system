@@ -137,7 +137,7 @@ export function DashboardClient({ user, applications }: DashboardClientProps) {
       </section>
 
       {/* 역할별 우선 조치 배너 */}
-      {user.role === 'applicant' && myPendingInterview && (
+      {user.role === 'applicant' && user.promotionAccessEnabled !== false && myPendingInterview && (
         <div className="flex flex-col items-start justify-between gap-4 rounded-lg border border-[#c6dbc9] bg-[#edf6ef] p-4 sm:flex-row sm:items-center">
           <div>
             <p className="text-sm font-bold text-[#19462d]">

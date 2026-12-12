@@ -65,8 +65,14 @@ function mapApplication(row: any): PromotionApplication {
     promotionReason: row.promotion_reason ?? '',
     dutyPerformanceHistory: row.duty_performance_history ?? '',
     postTransferAchievements: row.post_transfer_achievements ?? '',
+    futureServicePlan: row.future_service_plan ?? '',
     evidenceLinks: Array.isArray(row.evidence_links) ? row.evidence_links : [],
     submittedAt: row.submitted_at,
+    applicationDurationSeconds: Number(row.application_duration_seconds ?? 0),
+    applicationSubmitAttempts: Number(row.application_submit_attempts ?? 0),
+    applicationPasteBlockCount: Number(row.application_paste_block_count ?? 0),
+    applicationTabSwitchCount: Number(row.application_tab_switch_count ?? 0),
+    applicationIntegrityEvents: Array.isArray(row.application_integrity_events) ? row.application_integrity_events : [],
     commanderOpinionText: row.commander_opinion_text ?? '',
     commanderOpinionScore:
       row.commander_opinion_score !== null ? Number(row.commander_opinion_score) : null,
@@ -295,7 +301,13 @@ export class SupabasePromotionRepository implements PromotionRepository {
         promotion_reason: input.promotionReason,
         duty_performance_history: input.dutyPerformanceHistory,
         post_transfer_achievements: input.postTransferAchievements,
+        future_service_plan: input.futureServicePlan,
         evidence_links: input.evidenceLinks,
+        application_duration_seconds: input.applicationDurationSeconds,
+        application_submit_attempts: input.applicationSubmitAttempts,
+        application_paste_block_count: input.applicationPasteBlockCount,
+        application_tab_switch_count: input.applicationTabSwitchCount,
+        application_integrity_events: input.applicationIntegrityEvents,
         status: 'STAGE1_SUBMITTED',
         submitted_at: now,
       })
@@ -754,7 +766,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         stage2_finalized_by: user.id.startsWith('demo-') ? null : user.id,
         stage2_finalized_by_name: user.displayName,
         stage2_finalized_at: new Date().toISOString(),
-        status: 'FINAL_APPROVAL_PENDING',
+        status: score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
       })
       .eq('id', applicationId)
       .eq('status', 'STAGE2_REVIEW_PENDING')
@@ -766,6 +778,22 @@ export class SupabasePromotionRepository implements PromotionRepository {
       throw new Error(error.message);
     }
 
+    if (score >= 40) {
+      const { data: ownerRow, error: ownerError } = await this.supabase
+        .from('promotion_applications')
+        .select('applicant_profile_id')
+        .eq('id', applicationId)
+        .maybeSingle();
+      if (ownerError) throw new Error(ownerError.message);
+      if (ownerRow?.applicant_profile_id) {
+        const { error: accessError } = await this.supabase
+          .from('profiles')
+          .update({ promotion_access_enabled: false })
+          .eq('id', ownerRow.applicant_profile_id);
+        if (accessError) throw new Error('2차 통과 후 진급신청자 권한 회수 실패: ' + accessError.message);
+      }
+    }
+
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
       actorName: user.displayName,
@@ -773,7 +801,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: applicationId,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점)`,
+      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
       beforeData: { status: existing.status, stage2FinalScore: existing.stage2FinalScore },
       afterData: { status: 'FINAL_APPROVAL_PENDING', stage2FinalScore: score },
     });

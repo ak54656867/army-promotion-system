@@ -26,7 +26,7 @@ export async function POST(
     return NextResponse.json({ error: '진행 중인 면접 세션을 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  const isOwner = user.role === 'applicant' && application.discordId === user.discordId;
+  const isOwner = user.role === 'applicant' && user.promotionAccessEnabled !== false && application.discordId === user.discordId;
   if (!isOwner) {
     return NextResponse.json({ error: '면접 답변은 배정된 신청자 본인만 제출할 수 있습니다.' }, { status: 403 });
   }

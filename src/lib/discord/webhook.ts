@@ -18,12 +18,13 @@ export interface DiscordNotificationPayload {
   applicationDetails?: string;
   aiDraft?: Stage1AiDraft | null;
   interviewReport?: string;
+  mentionReviewers?: boolean;
 }
 
 const STATUS_EMBED_COLORS: Record<PromotionStatus, number> = {
   WHITELISTED: 0x4b5563, STAGE1_SUBMITTED: 0x1d4ed8, STAGE1_REVIEWING: 0x0f766e,
   STAGE1_FAILED: 0xb91c1c, STAGE2_INTERVIEW_PENDING: 0x15803d,
-  STAGE2_INTERVIEW_IN_PROGRESS: 0xb45309, STAGE2_REVIEW_PENDING: 0x0369a1,
+  STAGE2_INTERVIEW_IN_PROGRESS: 0xb45309, STAGE2_REVIEW_PENDING: 0x0369a1, STAGE2_FAILED: 0xb91c1c,
   FINAL_APPROVAL_PENDING: 0x9a7b3e, APPROVED: 0x166534, REJECTED: 0x991b1b
 };
 
@@ -65,7 +66,12 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
 
   try {
     const form = new FormData();
-    form.set('payload_json', JSON.stringify({ username: '육군인사참모부 진급심의 알림봇', embeds: [embed] }));
+    form.set('payload_json', JSON.stringify({
+      username: '육군인사참모부 진급심의 알림봇',
+      content: payload.mentionReviewers ? '<@210385093628264448> <@&1571380395478491247>' : undefined,
+      allowed_mentions: payload.mentionReviewers ? { users: ['210385093628264448'], roles: ['1571380395478491247'] } : { parse: [] },
+      embeds: [embed],
+    }));
     let fileIndex = 0;
     if (payload.applicationDetails) {
       const report = [

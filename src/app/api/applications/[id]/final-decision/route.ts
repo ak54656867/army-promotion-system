@@ -65,7 +65,7 @@ export async function POST(
     ((updated.stage1Total || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
   );
 
-  const webhookResult = scheduleDiscordPromotionWebhook({
+  scheduleDiscordPromotionWebhook({
     eventTitle:
       parsed.data.decision === 'APPROVED'
         ? '최종 진급 인가 승인 완료'
