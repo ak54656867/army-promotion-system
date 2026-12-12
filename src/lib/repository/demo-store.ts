@@ -316,7 +316,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       stage1EvaluatedAt: daysAgo(6),
       stage2FinalScore: 40,
       stage2ReviewerComment:
-        '2차 AI 구술 면접 대화 로그 및 부정행위 방지 지표(이탈 0회, 붙여넣기 0회) 확인 완료. 교리 이해도와 위기대응 논리가 매우 탁월하여 45.5점 확정.',
+        '2차 AI 구술 면접 대화 로그 및 부정행위 방지 지표(이탈 0회, 붙여넣기 0회) 확인 완료. 교리 이해도와 위기대응 논리가 매우 탁월하여 40점 확정.',
       stage2FinalizedByName: '최현석 대령',
       stage2FinalizedAt: daysAgo(1),
       finalDecision: null,
@@ -342,7 +342,7 @@ function buildInitialDemoState(): DemoDatabaseState {
       pasteBlockCount: 0,
       tabSwitchCount: 0,
       integrityEvents: [],
-      aiDraftScore: 36.2,
+      aiDraftScore: 38,
       aiDraftBreakdown: {
         questionScores: [
           { index: 0, score: 10, maxScore: 10, question: '지휘 가치관 및 지휘 소양', rationale: '규정과 지휘 원칙을 구체적 실행 사례와 연결함.', responseTimeComment: '응답 시간 정상 범위' },
