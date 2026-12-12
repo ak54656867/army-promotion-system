@@ -129,7 +129,6 @@ export function canMakeFinalDecision(role: UserRole): boolean {
 
 export function canViewAuditLogs(role: UserRole): boolean {
   return (
-    role === 'liaison' ||
     role === 'personnel_review_officer' ||
     role === 'personnel_review_chief' ||
     role === 'reviewer' ||
