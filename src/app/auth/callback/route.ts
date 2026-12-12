@@ -106,5 +106,6 @@ export async function GET(request: Request) {
     .update({ applicant_profile_id: user.id })
     .eq('whitelist_id', whitelist.id);
 
-  return NextResponse.redirect(new URL('/', url.origin));
+  // A newly provisioned whitelist applicant should land directly on the first-stage application form.
+  return NextResponse.redirect(new URL('/apply', url.origin));
 }
