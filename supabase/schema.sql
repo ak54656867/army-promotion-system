@@ -428,7 +428,7 @@ create policy "interview_messages_select"
 drop policy if exists "interview_messages_insert" on public.interview_messages;
 
 -- [audit_logs 정책]
--- 감사 로그는 심의관·처장·부장·육군연락망만 조회 가능, 수정/삭제 불가(Append-only)
+-- 감사 로그는 심의관·처장·부장만 조회 가능, 수정/삭제 불가(Append-only)
 drop policy if exists "audit_logs_read_authorized" on public.audit_logs;
 create policy "audit_logs_read_authorized"
   on public.audit_logs for select
