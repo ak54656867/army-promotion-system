@@ -57,7 +57,8 @@ export const DEMO_USERS: UserProfile[] = [
     role: 'chief_of_staff',
     unitName: '제1보병사단',
     currentRank: '대령',
-    robloxNickname: 'cos_1st_div',
+    robloxNickname: 'ROKA_1DivCoS',
+    discordUsername: 'cos_1st_div',
     discordId: '900100000000000004',
   },
   {
