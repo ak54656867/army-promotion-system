@@ -125,7 +125,7 @@ function applicationContext(application: PromotionApplication) {
 
 async function generatePersonalQuestions(application: PromotionApplication) {
   const fallback = fallbackPersonalQuestions(application);
-  if (!process.env.AI_API_KEY) return fallback;
+  if (!process.env.AI_API_KEY) return { questions: fallback, generatedByAI: false };
   try {
     const parsed = await callOpenAiJson(
       [
@@ -150,9 +150,9 @@ async function generatePersonalQuestions(application: PromotionApplication) {
       if (!category || prompt.length < 60 || rubric.length < 80) throw new Error('맞춤 질문의 구체성이 부족합니다.');
       return { category: `개별 맞춤 질의 ${index + 1} · ${category}`, prompt, rubric };
     });
-    return normalized;
+    return { questions: normalized, generatedByAI: true };
   } catch {
-    return fallback;
+    return { questions: fallback, generatedByAI: false };
   }
 }
 
@@ -162,11 +162,11 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
 
   async buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]> {
     const common = shuffle([...COMMON_QUESTIONS]).slice(0, 2);
-    const personal = await generatePersonalQuestions(application);
-    return [...common, ...personal].map((q, index) => ({
+    const personalResult = await generatePersonalQuestions(application);
+    return [...common, ...personalResult.questions].map((q, index) => ({
       index,
       category: q.category,
-      manualRef: index < 2 ? '2차 구술 면접 공통 질의 문항풀' : '신청서 분석 기반 AI 맞춤 질의',
+      manualRef: index < 2 ? '2차 구술 면접 공통 질의 문항풀' : personalResult.generatedByAI ? 'AI 신청서 분석 기반 맞춤 질의' : 'AI 장애 시 대체된 신청서 참고 질의',
       prompt: q.prompt,
       followUpPrompt: '답변의 핵심 사실, 본인 역할, 실행 과정 또는 결과 중 불명확한 부분을 구체적으로 확인하십시오.',
       timeLimitSec: 180,
