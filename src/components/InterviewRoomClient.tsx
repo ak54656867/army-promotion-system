@@ -329,7 +329,7 @@ export function InterviewRoomClient({
             <div className="rounded-md border border-emerald-200 bg-white p-3.5">
               <p className="text-xs text-[#54625a]">AI 채점 초안 (참고용)</p>
               <p className="mt-1 font-mono text-lg font-bold text-[#1c3127]">
-                {session.aiDraftScore?.toFixed(1) ?? '-'} / 40.0점
+                {session.aiDraftScore?.toFixed(1) ?? '-'} / 50.0점
               </p>
             </div>
             <div className="rounded-md border border-emerald-200 bg-white p-3.5">
