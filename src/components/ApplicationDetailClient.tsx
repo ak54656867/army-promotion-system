@@ -233,8 +233,20 @@ export function ApplicationDetailClient({
           finalizeStage1,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!data) {
+        setFeedback({ type: 'err', text: `서버가 올바른 응답을 반환하지 않았습니다. (HTTP ${res.status}) 새로고침 후 상태를 확인하세요.` });
+        if (res.status >= 500) {
+          const refreshed = await fetch(`/api/applications/${app.id}`, { cache: 'no-store' }).catch(() => null);
+          if (refreshed?.ok) {
+            const latest = await refreshed.json().catch(() => null);
+            if (latest?.application) setApp(latest.application);
+          }
+        }
+        return;
+      }
       if (!res.ok) {
+        if (data.application) setApp(data.application);
         setFeedback({ type: 'err', text: data.error || '1차 채점 저장 실패' });
         return;
       }
@@ -715,11 +727,8 @@ export function ApplicationDetailClient({
                       <td className="px-4 py-2.5 text-[#54625a]">{row.criteria}</td>
                       <td className="px-4 py-2.5 text-right font-mono">{row.max}점</td>
                       <td className="px-4 py-2.5 text-right">
-                        <input
-                          type="number"
-                          step="1"
-                          min={0}
-                          max={row.max}
+                        <select
+                          aria-label={`${row.label} 점수`}
                           value={
                             row.key === 'discipline'
                               ? scoreDiscipline
@@ -738,8 +747,20 @@ export function ApplicationDetailClient({
                             else if (row.key === 'achievements') setScoreAchievements(e.target.value);
                             else setScoreCommanderOpinion(e.target.value);
                           }}
-                          className="w-20 rounded border border-[#cfd7ce] px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
-                        />
+                          className="w-20 rounded border border-[#cfd7ce] bg-white px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
+                        >
+                          <option value="">선택</option>
+                          {(row.key === 'discipline'
+                            ? [0, 2, 3, 4, 5]
+                            : row.key === 'reason' || row.key === 'dutyHistory'
+                              ? [2, 4, 6, 8, 10]
+                              : row.key === 'achievements'
+                                ? [3, 6, 9, 12, 15]
+                                : [0, 2, 4, 6, 8, 10]
+                          ).map((score) => (
+                            <option key={score} value={score}>{score}점</option>
+                          ))}
+                        </select>
                       </td>
                     </tr>
                   ))}
