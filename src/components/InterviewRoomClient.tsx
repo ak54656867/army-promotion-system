@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -24,7 +23,6 @@ export function InterviewRoomClient({
   application,
   initialSession,
 }: InterviewRoomClientProps) {
-  const router = useRouter();
   const [session, setSession] = useState<InterviewSession | null>(initialSession);
   const [answer, setAnswer] = useState('');
   const [starting, setStarting] = useState(false);
@@ -145,9 +143,6 @@ export function InterviewRoomClient({
         const nextQ =
           data.session.questionsPlan?.[data.session.currentQuestionIndex];
         setSecondsLeft(nextQ?.timeLimitSec ?? 150);
-        if (data.completed) {
-          router.refresh();
-        }
       } catch {
         setError('네트워크 오류가 발생했습니다.');
       } finally {
