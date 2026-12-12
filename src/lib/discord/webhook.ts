@@ -66,10 +66,11 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
 
   try {
     const form = new FormData();
+    const shouldMentionReviewers = payload.mentionReviewers !== false;
     form.set('payload_json', JSON.stringify({
       username: '육군인사참모부 진급심의 알림봇',
-      content: payload.mentionReviewers ? '<@210385093628264448> <@&1571380395478491247>' : undefined,
-      allowed_mentions: payload.mentionReviewers ? { users: ['210385093628264448'], roles: ['1571380395478491247'] } : { parse: [] },
+      content: shouldMentionReviewers ? '<@210385093628264448> <@&1571380395478491247>' : undefined,
+      allowed_mentions: shouldMentionReviewers ? { users: ['210385093628264448'], roles: ['1571380395478491247'] } : { parse: [] },
       embeds: [embed],
     }));
     let fileIndex = 0;
