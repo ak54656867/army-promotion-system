@@ -13,11 +13,18 @@ The legacy `AI_MODEL` setting is no longer used by these two evaluation engines.
 ## Stage-one document review
 
 - The AI scores the four evidence-based sections only: discipline record, promotion reason, duty history and post-transfer achievements.
-- The commander opinion score is copied from the human-entered score; the AI does not invent or replace it.
+- The AI may suggest a commander-opinion score from the submitted commander opinion text, but the reviewer must verify and may change it. Only the reviewer-confirmed score enters the official total.
 - Missing discipline records are not interpreted as a clean record. The AI draft flags the missing information and the reviewer must enter the official lookup result before finalizing stage one.
 - Evidence URLs are recorded as submitted references. The AI does not claim it opened or verified their contents.
 - Invalid model scores or missing rationales fail the AI draft rather than being silently rounded to a nearby score.
 - AI confidence is a model-reported review hint, not a calibrated probability or a guarantee of correctness.
+
+## Reliability and troubleshooting
+
+- All OpenAI calls use one server-side client with bounded timeout and one retry for transient network, rate-limit, and provider errors.
+- Provider authentication, model-name, quota/rate-limit, timeout, truncated-output, and invalid-JSON failures are reported with distinct safe error codes; API keys and applicant text are never included in diagnostic logs.
+- When personalized-question generation or follow-up generation fails, the interview continues with a labelled fallback question. The question reference makes the fallback visible to reviewers.
+- When transcript evaluation fails, the session is marked `FAILED`; its zero value is an unevaluated placeholder, not a candidate score.
 
 ## Stage-two interview
 
