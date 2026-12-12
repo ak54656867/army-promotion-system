@@ -110,6 +110,47 @@ export function ApplicationDetailClient({
     return () => { active = false; };
   }, [app.id, interview, user.role]);
 
+  // Stage 1 AI scoring is processed in the background after submission.
+  // Refresh only this record while the draft is pending, without blocking navigation.
+  useEffect(() => {
+    if (
+      app.stage1AiDraft ||
+      !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status)
+    ) return;
+
+    let active = true;
+    let attempts = 0;
+    let timer: number | undefined;
+
+    const refreshApplication = async () => {
+      attempts += 1;
+      try {
+        const response = await fetch(`/api/applications/${app.id}`, {
+          cache: 'no-store',
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (active && data.application) setApp(data.application);
+          if (data.application?.stage1AiDraft && timer !== undefined) {
+            window.clearInterval(timer);
+          }
+        }
+      } catch {
+        // A later poll can recover from transient network errors.
+      }
+      if (attempts >= 12 && timer !== undefined) {
+        window.clearInterval(timer);
+      }
+    };
+
+    void refreshApplication();
+    timer = window.setInterval(() => { void refreshApplication(); }, 2500);
+    return () => {
+      active = false;
+      if (timer !== undefined) window.clearInterval(timer);
+    };
+  }, [app.id, app.stage1AiDraft, app.status]);
+
   // 최종 인가 state
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
   const [copiedReport, setCopiedReport] = useState(false);
