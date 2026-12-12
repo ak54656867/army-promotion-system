@@ -141,7 +141,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
       1800,
     );
     const rows = Array.isArray(parsed.questions) ? parsed.questions : [];
-    if (rows.length !== 2) return fallback;
+    if (rows.length !== 2) return { questions: fallback, generatedByAI: false };
     const normalized = rows.map((row: unknown, index: number) => {
       const item = row as JsonObject;
       const category = textValue(item.category, 100);
