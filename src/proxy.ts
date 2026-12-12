@@ -3,6 +3,25 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 export function proxy(request: NextRequest) {
+  // Reject cross-site state-changing requests before they reach privileged API handlers.
+  const isApiMutation =
+    request.nextUrl.pathname.startsWith('/api/') &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(request.method);
+
+  if (isApiMutation) {
+    const origin = request.headers.get('origin');
+    const fetchSite = request.headers.get('sec-fetch-site');
+    if (
+      (origin && origin !== request.nextUrl.origin) ||
+      fetchSite === 'cross-site'
+    ) {
+      return NextResponse.json(
+        { error: '외부 사이트에서 시작된 요청은 허용되지 않습니다.' },
+        { status: 403 }
+      );
+    }
+  }
+
   const nonce = Buffer.from(randomUUID()).toString('base64');
   const isProduction = process.env.NODE_ENV === 'production';
 
