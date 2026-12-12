@@ -456,7 +456,7 @@ export function ApplicationDetailClient({
           <p className="text-xs font-medium text-[#5c6a62]">2차 웹 AI 구술 면접</p>
           <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#1c3127]">
             {app.stage2FinalScore !== null
-              ? `${app.stage2FinalScore.toFixed(1)} / 40.0`
+              ? `${app.stage2FinalScore.toFixed(1)} / 50.0`
               : interview?.aiDraftScore !== null && interview?.aiDraftScore !== undefined
                 ? `AI 초안 ${interview.aiDraftScore.toFixed(1)}`
                 : '미응시'}
@@ -937,7 +937,7 @@ export function ApplicationDetailClient({
                         <option value="" disabled>점수 선택</option>
                         {options.map((score) => <option key={score} value={score}>{score}점</option>)}
                       </select>
-                      <textarea rows={2} value={panelReasons[index]} onChange={(e) => setPanelReasons((prev) => prev.map((v, i) => i === index ? e.target.value : v))} placeholder={panelScores[index] < 10 ? '감점 근거를 구체적으로 입력하세요. (필수)' : '평가 근거 (선택)'} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
+                      <textarea rows={2} value={panelReasons[index]} onChange={(e) => setPanelReasons((prev) => prev.map((v, i) => i === index ? e.target.value : v))} placeholder={panelScores[index] < (index < 2 ? 10 : 15) ? '감점 근거를 구체적으로 입력하세요. (필수)' : '평가 근거 (선택)'} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
                     </div>
                   );
                 })}
