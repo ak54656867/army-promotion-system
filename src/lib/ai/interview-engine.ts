@@ -124,9 +124,11 @@ async function generatePersonalQuestions(application: PromotionApplication) {
       if (!category || prompt.length < 60 || rubric.length < 80) throw new Error('맞춤 질문의 구체성이 부족합니다.');
       return { category: `개별 맞춤 질의 ${index + 1} · ${category}`, prompt, rubric };
     });
-    return { questions: normalized, generatedByAI: true };
-  } catch {
-    return { questions: fallback, generatedByAI: false };
+    return { questions: normalized, generatedByAI: true, fallbackReason: null };
+  } catch (error) {
+    const reason = aiFailureReason(error);
+    console.error('[AI] personal interview question generation failed', { model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1', reason });
+    return { questions: fallback, generatedByAI: false, fallbackReason: reason };
   }
 }
 
@@ -159,10 +161,11 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
   }): Promise<string | null> {
     if (params.isFollowUpPhase || params.applicantAnswer.trim().length < 5) return null;
 
+    let fallbackReason = process.env.AI_API_KEY ? '' : 'AI_API_KEY가 설정되지 않았습니다.';
     if (process.env.AI_API_KEY) {
       try {
         const parsed = await callOpenAiJson({
-      systemPrompt: [
+          systemPrompt: [
             '당신은 실시간 진급 구술면접관이다. 응시자의 방금 답변과 해당 문항, 앞선 대화를 읽고 추가 확인 질문이 정말 필요한지 판단한다.',
             '답변 길이나 키워드 유무만으로 판단하지 않는다. 구체성, 논리, 본인 기여, 사실관계, 실행 절차, 결과, 한계 및 질문에 대한 직접 답변 여부를 평가한다.',
             '이미 답한 내용을 반복해서 묻지 않는다. 불명확한 한 가지 핵심만 짚어 1개의 자연스러운 후속 질문을 만든다.',
@@ -170,28 +173,35 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
             '비난하거나 정답을 유도하지 않는다. 자료에 없는 사실을 전제하지 않는다.',
             'JSON만 반환: {"shouldAskFollowUp":true,"followUpQuestion":"...","reason":"..."}',
           ].join('\n'),
-      userPrompt: JSON.stringify({
+          userPrompt: JSON.stringify({
             application: applicationContext(params.application),
             question: { category: params.question.category, prompt: params.question.prompt, rubric: params.question.rubric },
-            previousConversation: (params.conversation ?? []).filter((m) => m.messageType !== 'system').map((m) => ({ speaker: m.sender, type: m.messageType, text: m.content })).slice(-8),
+            previousConversation: (params.conversation ?? [])
+              .filter((message) => message.messageType !== 'system')
+              .map((message) => ({ speaker: message.sender, type: message.messageType, text: message.content }))
+              .slice(-8),
             latestAnswer: params.applicantAnswer,
           }, null, 2),
-      maxTokens: 900,
-      model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1',
-      timeoutMs: 16000,
-    });
+          maxTokens: 900,
+          model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1',
+          timeoutMs: 16000,
+        });
         if (parsed.shouldAskFollowUp !== true) return null;
         const followUp = textValue(parsed.followUpQuestion, 900);
         return followUp.length >= 15 ? `[추가 확인 질문] ${followUp}` : null;
-      } catch {
-        // If the model is temporarily unavailable, do not block the applicant or invent a score.
+      } catch (error) {
+        fallbackReason = aiFailureReason(error);
+        console.error('[AI] interview follow-up generation failed', {
+          model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1',
+          reason: fallbackReason,
+        });
       }
     }
 
     const answer = params.applicantAnswer.trim();
     const vague = /열심히|최선을|성실히|노력하겠|잘하겠|소통하겠|관리하겠|시키는 대로|지시를 따르겠/;
     return answer.length < 45 || vague.test(answer)
-      ? `[추가 확인 질문] ${params.question.followUpPrompt} 본인이 직접 수행한 행동과 확인 가능한 결과를 한 가지씩 들어 설명하십시오.`
+      ? `[${fallbackReason ? 'AI 연결 실패 · 기본 확인 질문' : '추가 확인 질문'}] ${params.question.followUpPrompt} 본인이 직접 수행한 행동과 확인 가능한 결과를 한 가지씩 들어 설명하십시오.`
       : null;
   }
 
@@ -288,7 +298,12 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       const summary = textValue(parsed.summary, 2800) || `AI 문항별 가채점 ${score}/50점. 최종 점수는 심의관 독립 채점으로 확정해야 합니다.`;
       return { score, breakdown, summary };
     } catch (error) {
-      return fallback(error instanceof Error ? error.message : '알 수 없는 AI 평가 오류');
+      const reason = aiFailureReason(error);
+      console.error('[AI] interview transcript evaluation failed', {
+        model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1',
+        reason,
+      });
+      return fallback(reason);
     }
   }
 }
