@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { STATUS_LABELS } from '@/lib/constants';
 import type { PromotionStatus, Stage1AiDraft } from '@/types/domain';
 
@@ -25,6 +26,12 @@ const STATUS_EMBED_COLORS: Record<PromotionStatus, number> = {
   STAGE2_INTERVIEW_IN_PROGRESS: 0xb45309, STAGE2_REVIEW_PENDING: 0x0369a1,
   FINAL_APPROVAL_PENDING: 0x9a7b3e, APPROVED: 0x166534, REJECTED: 0x991b1b
 };
+
+export function scheduleDiscordPromotionWebhook(payload: DiscordNotificationPayload): void {
+  after(async () => {
+    await sendDiscordPromotionWebhook(payload);
+  });
+}
 
 export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPayload): Promise<{ sent: boolean; reason?: string }> {
   const webhookUrl = (payload.useFinalChannel && process.env.DISCORD_FINAL_APPROVAL_WEBHOOK_URL) || process.env.DISCORD_WEBHOOK_URL;
@@ -78,7 +85,7 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
     if (payload.interviewReport) {
       form.append(`files[${fileIndex++}]`, new Blob([payload.interviewReport], { type: 'text/plain;charset=utf-8' }), payload.documentNumber + '_2차면접_전문.txt');
     }
-    const response = await fetch(webhookUrl, { method: 'POST', body: form });
+    const response = await fetch(webhookUrl, { method: 'POST', body: form, signal: AbortSignal.timeout(8000) });
     if (!response.ok) return { sent: false, reason: 'Discord Webhook HTTP ' + response.status };
     return { sent: true };
   } catch (error) {
