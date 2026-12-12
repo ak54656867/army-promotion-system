@@ -77,5 +77,5 @@ export async function POST(
     useFinalChannel: true,
   });
 
-  return NextResponse.json({ application: updated, webhook: webhookResult });
+  return NextResponse.json({ application: updated, notification: { pending: true } });
 }
