@@ -24,7 +24,6 @@ import {
   ROLE_LABELS,
 } from '@/lib/constants';
 import { RoleBadge } from '@/components/RoleBadge';
-import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 
 interface AppShellProps {
   user: UserProfile;
@@ -86,8 +85,7 @@ export function AppShell({
   ].filter((item) => item.visible);
 
   async function handleSignOut() {
-    const supabase = createSupabaseBrowserClient();
-    if (supabase) await supabase.auth.signOut();
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
     router.replace('/login');
     router.refresh();
   }
