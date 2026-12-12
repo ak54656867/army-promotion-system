@@ -73,7 +73,7 @@ export async function POST(
     targetRank: updatedApp.targetRank,
     status: updatedApp.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `AI 채점 초안 ${evaluation.score}/50점 생성 완료. 심의관 검토 및 점수 확정이 필요합니다. 면접 전문과 문항별 AI 가채점은 첨부 파일을 확인하세요.`,
+    summaryNote: `AI 채점 초안 ${evaluation.score}/40점 생성 완료. 심의관 검토 및 점수 확정이 필요합니다. 면접 전문과 문항별 AI 가채점은 첨부 파일을 확인하세요.`,
     mentionReviewers: true,
     interviewReport: [
       '육군인사참모부 2차 구술 면접 기록',
@@ -89,7 +89,7 @@ export async function POST(
       '===== AI 문항별 가채점 =====',
       JSON.stringify(evaluation.breakdown, null, 2),
       '',
-      `AI 가채점 합계: ${evaluation.score}/50점 (최종 확정 점수가 아님)`,
+      `AI 가채점 합계: ${evaluation.score}/40점 (최종 확정 점수가 아님)`,
       evaluation.summary,
     ].join('\\n'),
   });
