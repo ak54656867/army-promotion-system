@@ -5,7 +5,7 @@ import {
   ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
 } from '@/lib/constants';
-import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { stage1ScoreSchema } from '@/lib/validators';
 
@@ -75,7 +75,7 @@ export async function POST(
         ? `1차 평가 합계 ${application.stage1Total}/50점 (기준 ${STAGE1_PASS_CUTOFF}점 미만)으로 1차 탈락 처리되었습니다.`
         : `1차 심의 중간 점수(${application.stage1Total}/50점)가 저장되었습니다.`;
 
-  const webhookResult = await sendDiscordPromotionWebhook({
+  const webhookResult = scheduleDiscordPromotionWebhook({
     eventTitle,
     applicationId: application.id,
     documentNumber: application.documentNumber,
