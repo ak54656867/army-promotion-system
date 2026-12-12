@@ -329,7 +329,7 @@ create policy "profiles_self_or_staff_select"
   on public.profiles for select
   using (
     id = auth.uid()
-    or public.current_user_role() in ('liaison', 'reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
+    or public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
     or (
       public.current_user_role() in ('commander', 'chief_of_staff')
       and unit_name = public.current_user_unit()
@@ -368,7 +368,7 @@ drop policy if exists "applications_role_scoped_select" on public.promotion_appl
 create policy "applications_role_scoped_select"
   on public.promotion_applications for select
   using (
-    public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head', 'liaison')
+    public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head')
     or (
       public.current_user_role() in ('commander', 'chief_of_staff')
       and unit_name = public.current_user_unit()
@@ -432,7 +432,7 @@ drop policy if exists "interview_messages_insert" on public.interview_messages;
 drop policy if exists "audit_logs_read_authorized" on public.audit_logs;
 create policy "audit_logs_read_authorized"
   on public.audit_logs for select
-  using (public.current_user_role() in ('liaison', 'reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head'));
+  using (public.current_user_role() in ('reviewer', 'director', 'personnel_review_officer', 'personnel_review_chief', 'department_head'));
 
 -- Audit writes are server-managed and append-only.
 drop policy if exists "audit_logs_insert_authenticated" on public.audit_logs;
