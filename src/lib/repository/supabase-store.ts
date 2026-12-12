@@ -460,7 +460,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         input.scoreReason +
         input.scoreDutyHistory +
         input.scoreAchievements +
-        (existing.commanderOpinionScore ?? 0)
+        input.scoreCommanderOpinion
       ).toFixed(1)
     );
 
@@ -478,6 +478,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         score_reason: input.scoreReason,
         score_duty_history: input.scoreDutyHistory,
         score_achievements: input.scoreAchievements,
+        commander_opinion_score: input.scoreCommanderOpinion,
         stage1_reviewer_comment: input.stage1ReviewerComment,
         stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
         stage1_evaluated_by_name: user.displayName,
@@ -801,9 +802,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: applicationId,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
+      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/40점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
       beforeData: { status: existing.status, stage2FinalScore: existing.stage2FinalScore },
-      afterData: { status: 'FINAL_APPROVAL_PENDING', stage2FinalScore: score },
+      afterData: { status: score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', stage2FinalScore: score },
     });
 
     return mapApplication(data);
