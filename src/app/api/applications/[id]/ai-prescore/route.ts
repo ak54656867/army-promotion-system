@@ -28,16 +28,20 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  if (application.status === 'WHITELISTED') {
+  if (!['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(application.status)) {
     return NextResponse.json(
-      { error: '1차 서류가 제출된 건에 대해서만 AI 가채점을 실행할 수 있습니다.' },
+      { error: '1차 서류 접수 또는 심의 진행 상태인 건만 AI 가채점을 실행할 수 있습니다.' },
       { status: 409 }
     );
   }
 
-  const evaluator = getStage1Evaluator();
-  const draft = await evaluator.evaluateStage1(application);
-  const updated = await repo.saveStage1AiDraft(user, id, draft);
-
-  return NextResponse.json({ application: updated, draft });
+  try {
+    const evaluator = getStage1Evaluator();
+    const draft = await evaluator.evaluateStage1(application);
+    const updated = await repo.saveStage1AiDraft(user, id, draft);
+    return NextResponse.json({ application: updated, draft });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'AI 서류 평가 중 알 수 없는 오류가 발생했습니다.';
+    return NextResponse.json({ error: message, retryable: true }, { status: 502 });
+  }
 }
