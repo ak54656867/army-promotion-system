@@ -335,6 +335,27 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const nextStatus =
       existing.status === 'STAGE1_SUBMITTED' ? 'STAGE1_REVIEWING' : existing.status;
 
+    const refreshedAiDraft = existing.stage1AiDraft
+      ? {
+          ...existing.stage1AiDraft,
+          suggestedScores: {
+            ...existing.stage1AiDraft.suggestedScores,
+            commanderOpinion: input.commanderOpinionScore,
+          },
+          suggestedTotal:
+            existing.stage1AiDraft.suggestedScores.discipline +
+            existing.stage1AiDraft.suggestedScores.reason +
+            existing.stage1AiDraft.suggestedScores.dutyHistory +
+            existing.stage1AiDraft.suggestedScores.achievements +
+            input.commanderOpinionScore,
+          rationale: {
+            ...existing.stage1AiDraft.rationale,
+            commanderOpinion: `지휘관 ${user.displayName}이 입력한 ${input.commanderOpinionScore}/10점을 반영했습니다. AI가 독립 채점한 점수가 아닙니다.`,
+          },
+          reviewFlags: (existing.stage1AiDraft.reviewFlags ?? []).filter((flag) => !flag.includes('지휘관 종합 의견 점수')),
+        }
+      : null;
+
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
@@ -345,6 +366,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         commander_actor_role: user.role,
         commander_updated_at: new Date().toISOString(),
         status: nextStatus,
+        ...(refreshedAiDraft ? { stage1_ai_draft: refreshedAiDraft } : {}),
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
