@@ -84,5 +84,5 @@ export async function POST(
     summaryNote: `심의관 ${panelScores.length}명 독립 채점 평균 ${updated.stage2FinalScore}/50점 확정 (총합 ${totalScore}/100점). 처장·부장의 최종 인가 결재 대기 상태로 전환되었습니다.`,
   });
 
-  return NextResponse.json({ application: updated, webhook: webhookResult });
+  return NextResponse.json({ application: updated, notification: { pending: true } });
 }
