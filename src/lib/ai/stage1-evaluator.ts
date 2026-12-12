@@ -2,7 +2,7 @@ import 'server-only';
 import type { PromotionApplication, Stage1AiDraft } from '@/types/domain';
 import type { Stage1EvaluatorProvider } from '@/lib/ai/types';
 
-export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v2.0';
+export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v2.1';
 
 const SCORE_SCALES = {
   discipline: [0, 2, 3, 4, 5],

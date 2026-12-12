@@ -735,7 +735,7 @@ export function ApplicationDetailClient({
                 htmlFor="stage1-comment"
                 className="block text-xs font-semibold text-[#314038]"
               >
-                심의관 1차 종합 검토 의견 *
+                심의처 1차 종합 검토 의견 *
               </label>
               <textarea
                 id="stage1-comment"

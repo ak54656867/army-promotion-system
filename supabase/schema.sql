@@ -173,6 +173,18 @@ create index if not exists idx_applications_status on public.promotion_applicati
 create index if not exists idx_applications_unit on public.promotion_applications(unit_name);
 create index if not exists idx_applications_discord_id on public.promotion_applications(discord_id);
 
+create or replace function public.next_promotion_service_number()
+returns text language plpgsql security definer set search_path = public
+as $
+declare next_number bigint;
+begin
+  next_number := nextval('public.promotion_service_number_seq');
+  return lpad(next_number::text, 4, '0');
+end;
+$;
+revoke all on function public.next_promotion_service_number() from public, anon, authenticated;
+grant execute on function public.next_promotion_service_number() to service_role;
+
 -- 5. 2차 웹 AI 구술 면접 세션
 create table if not exists public.interview_sessions (
   id uuid primary key default gen_random_uuid(),

@@ -13,10 +13,6 @@ begin
   end if;
 end $$;
 
-create unique index if not exists uq_promotion_applications_service_number
-  on public.promotion_applications(service_number)
-  where service_number ~ '^[0-9]{4}$';
-
 alter table public.promotion_applications
   add column if not exists discipline_review_notes text not null default '';
 
