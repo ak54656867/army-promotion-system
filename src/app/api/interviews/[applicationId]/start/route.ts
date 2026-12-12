@@ -4,6 +4,8 @@ import { canReviewStage1Or2 } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { getPromotionRepository } from '@/lib/repository';
 
+export const maxDuration = 60;
+
 export async function POST(
   _request: Request,
   context: { params: Promise<{ applicationId: string }> }
@@ -50,10 +52,17 @@ export async function POST(
     return NextResponse.json({ session: existingSession, application });
   }
 
-  const engine = getInterviewEngine();
-  const questionsPlan = await engine.buildQuestionsPlan(application);
-  const session = await repo.startOrResumeInterviewSession(user, applicationId, questionsPlan);
-  const refreshedApp = await repo.getApplicationById(applicationId);
-
-  return NextResponse.json({ session, application: refreshedApp });
+  try {
+    const engine = getInterviewEngine();
+    const questionsPlan = await engine.buildQuestionsPlan(application);
+    if (questionsPlan.length !== 4 || questionsPlan.some((question, index) => question.index !== index || question.prompt.length < 30)) {
+      return NextResponse.json({ error: '면접 질문 생성 결과가 기준에 맞지 않습니다. 잠시 후 다시 시도하세요.' }, { status: 502 });
+    }
+    const session = await repo.startOrResumeInterviewSession(user, applicationId, questionsPlan);
+    const refreshedApp = await repo.getApplicationById(applicationId);
+    return NextResponse.json({ session, application: refreshedApp });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '면접 시작 중 오류가 발생했습니다.';
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
 }
