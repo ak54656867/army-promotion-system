@@ -45,12 +45,21 @@ export async function POST(
     );
   }
 
-  const updated = await repo.saveFinalDecision(
-    user,
-    id,
-    parsed.data.decision,
-    parsed.data.comment
-  );
+  let updated;
+  try {
+    updated = await repo.saveFinalDecision(
+      user,
+      id,
+      parsed.data.decision,
+      parsed.data.comment
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '최종 결재 처리 중 오류가 발생했습니다.';
+    return NextResponse.json(
+      { error: message },
+      { status: message.includes('이미 다른 결재자') ? 409 : 500 }
+    );
+  }
 
   const totalScore = Number(
     ((updated.stage1Total || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
