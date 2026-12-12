@@ -70,12 +70,12 @@ function fallbackPersonalQuestions(application: PromotionApplication) {
     {
       category: '개별 맞춤 질의 1 · 성과 진위 및 본인 기여 검증',
       prompt: `신청서에는 주요 성과로 "${achievement.slice(0, 500)}"라고 기재되어 있습니다. 이 성과에서 본인이 직접 결정하고 실행한 일과 다른 인원이 수행한 일을 구분해 설명하고, 결과를 확인할 수 있는 기록이나 전후 변화는 무엇입니까?`,
-      rubric: '15점: 본인 역할과 공동 기여를 구분하고 실행 과정·검증 가능한 결과·한계를 구체적으로 설명. 12점: 역할과 결과는 설명하나 객관 근거나 전후 비교 일부 부족. 9점: 성과 주장을 반복하나 본인 기여·검증 근거 불명확. 6점: 본인 역할을 설명하지 못하거나 과장·책임 회피.',
+      rubric: '10점: 본인 역할과 공동 기여를 구분하고 실행 과정·검증 가능한 결과·한계를 구체적으로 설명. 8점: 역할과 결과는 설명하나 객관 근거나 전후 비교 일부 부족. 6점: 성과 주장을 반복하나 본인 기여·검증 근거 불명확. 4점: 본인 역할을 설명하지 못하거나 과장·책임 회피.',
     },
     {
       category: '개별 맞춤 질의 2 · 상위 직책 수행 가능성 검증',
       prompt: `신청서에는 "${history.slice(0, 500)}"라는 경력이 기재되어 있습니다. 해당 경험에서 가장 큰 판단 착오 또는 미흡했던 점은 무엇이었고, 진급 후 더 큰 책임을 맡는다면 같은 문제가 발생하지 않도록 어떤 관리 절차를 적용하겠습니까?`,
-      rubric: '15점: 구체적 실패·한계를 인정하고 원인 분석, 개선 절차, 책임자·점검 지표까지 제시. 12점: 개선 방향은 타당하나 실행 또는 측정 기준 일부 부족. 9점: 일반적인 개선 의지만 제시. 6점: 경험을 설명하지 못하거나 책임 회피.',
+      rubric: '10점: 구체적 실패·한계를 인정하고 원인 분석, 개선 절차, 책임자·점검 지표까지 제시. 8점: 개선 방향은 타당하나 실행 또는 측정 기준 일부 부족. 6점: 일반적인 개선 의지만 제시. 4점: 경험을 설명하지 못하거나 책임 회피.',
     },
   ];
 }
@@ -171,7 +171,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       followUpPrompt: '답변의 핵심 사실, 본인 역할, 실행 과정 또는 결과 중 불명확한 부분을 구체적으로 확인하십시오.',
       timeLimitSec: 180,
       questionType: index < 2 ? 'COMMON' : 'PERSONAL',
-      maxScore: index < 2 ? 10 : 15,
+      maxScore: 10,
       rubric: q.rubric,
     }));
   }
@@ -233,7 +233,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       const questionScores = params.questionsPlan.map((question) => ({
         index: question.index,
         score: 0,
-        maxScore: question.maxScore ?? (question.index < 2 ? 10 : 15),
+        maxScore: question.maxScore ?? 10,
         question: question.prompt,
         rationale: 'AI 자동 평가가 완료되지 않았습니다. 이 0점은 응시자 평가 점수가 아니며, 심의관이 원문을 읽고 독립 채점해야 합니다.',
         responseTimeComment: '응답 시간은 원문 기록을 참고하십시오.',
@@ -245,7 +245,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
         integrityAssessment: `무결성 참고 기록: 붙여넣기 차단 ${params.pasteBlockCount}회, 탭/창 이탈 ${params.tabSwitchCount}회. 이 기록만으로 부정행위를 단정하거나 감점하지 마십시오.`,
         evaluationStatus: 'FAILED',
       };
-      return { score: 0, breakdown, summary: 'AI 채점 실패 — 0/50은 평가 점수가 아니라 미평가 표시입니다. 심의관이 면접 원문을 확인하고 독립 채점해야 합니다.' };
+      return { score: 0, breakdown, summary: 'AI 채점 실패 — 0/40은 평가 점수가 아니라 미평가 표시입니다. 심의관이 면접 원문을 확인하고 독립 채점해야 합니다.' };
     };
 
     if (!process.env.AI_API_KEY) return fallback('AI_API_KEY 미설정');
@@ -257,7 +257,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
           '평가 기준은 제공된 문항별 rubric이다. 질문과 무관한 답변, 질문 회피, 모순, 본인 역할 불명확, 근거 없는 성과 주장을 구분한다.',
           '글자 수, 말투, 맞춤법, 문장력, 키워드 개수, 응답 속도만으로 점수를 주거나 깎지 않는다. 답변이 짧더라도 핵심을 정확히 답하면 인정한다.',
           '신청서와 면접 답변의 일관성을 확인하되, 신청서의 주장을 검증된 사실로 간주하지 않는다. 확인 불가능한 성과는 "검증 자료 미확인"으로 표시한다.',
-          '문항 0~1은 각각 10점, 허용 점수 10/8/6/4. 문항 2~3은 각각 15점, 허용 점수 15/12/9/6. 각 점수는 rubric과 일치해야 한다.',
+          '4개 문항은 각각 10점, 허용 점수 10/8/6/4. 각 점수는 문항별 rubric과 일치해야 한다.',
           '각 문항 rationale은 답변에서 관찰한 구체적 근거와 부족한 점을 적는다. 근거가 없는 고득점은 금지한다.',
           '붙여넣기·탭 이탈·시간 만료는 무결성 검토사항으로 별도 기술한다. 이 기록만으로 자동 감점·부정행위 확정하지 않는다.',
           '정확히 4문항을 평가한다. JSON만 반환: {"questionScores":[{"index":0,"score":10,"rationale":"...","responseTimeComment":"..."}],"strengths":[],"concerns":[],"integrityAssessment":"...","summary":"..."}',
@@ -285,7 +285,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       const questionScores = params.questionsPlan.map((question) => {
         const item = byIndex.get(question.index);
         if (!item) throw new Error(`문항 ${question.index + 1} 평가가 누락되었습니다.`);
-        const scale = question.index < 2 ? [10, 8, 6, 4] : [15, 12, 9, 6];
+        const scale = [10, 8, 6, 4];
         const score = Number(item.score);
         const rationale = textValue(item.rationale, 1400);
         if (!scale.includes(score)) throw new Error(`문항 ${question.index + 1}의 AI 점수가 허용 척도에 맞지 않습니다.`);
@@ -293,7 +293,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
         return {
           index: question.index,
           score,
-          maxScore: question.maxScore ?? (question.index < 2 ? 10 : 15),
+          maxScore: question.maxScore ?? 10,
           question: question.prompt,
           rationale,
           responseTimeComment: textValue(item.responseTimeComment, 500) || '응답 시간은 참고자료로만 확인하십시오.',
@@ -307,7 +307,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
         integrityAssessment: textValue(parsed.integrityAssessment, 1200) || '무결성 기록을 심의관이 별도로 확인하십시오.',
         evaluationStatus: 'COMPLETED',
       };
-      const summary = textValue(parsed.summary, 2800) || `AI 문항별 가채점 ${score}/50점. 최종 점수는 심의관 독립 채점으로 확정해야 합니다.`;
+      const summary = textValue(parsed.summary, 2800) || `AI 문항별 가채점 ${score}/40점. 최종 점수는 심의관 독립 채점으로 확정해야 합니다.`;
       return { score, breakdown, summary };
     } catch (error) {
       return fallback(error instanceof Error ? error.message : '알 수 없는 AI 평가 오류');
