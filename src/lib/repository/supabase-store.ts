@@ -300,10 +300,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
         submitted_at: now,
       })
       .eq('id', applicationId)
+      .eq('status', 'WHITELISTED')
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('이미 제출되었거나 신청 상태가 변경되었습니다. 새로고침하세요.');
+      throw new Error(error.message);
+    }
 
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
@@ -380,10 +384,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .from('promotion_applications')
       .update({ stage1_ai_draft: draft })
       .eq('id', applicationId)
+      .in('status', ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'])
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('1차 심의 상태가 변경되어 AI 가채점을 저장하지 못했습니다. 새로고침하세요.');
+      throw new Error(error.message);
+    }
 
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
