@@ -169,7 +169,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       manualRef: index < 2 ? '2차 구술 면접 공통 질의 문항풀' : personalResult.generatedByAI ? 'AI 신청서 분석 기반 맞춤 질의' : 'AI 장애 시 대체된 신청서 참고 질의',
       prompt: q.prompt,
       followUpPrompt: '답변의 핵심 사실, 본인 역할, 실행 과정 또는 결과 중 불명확한 부분을 구체적으로 확인하십시오.',
-      timeLimitSec: 180,
+      timeLimitSec: 150,
       questionType: index < 2 ? 'COMMON' : 'PERSONAL',
       maxScore: 10,
       rubric: q.rubric,
