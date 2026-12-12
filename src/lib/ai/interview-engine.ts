@@ -69,7 +69,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
 
 class DefaultInterviewEngine implements InterviewEngineProvider {
   readonly providerName = process.env.AI_PROVIDER === 'openai' && process.env.AI_API_KEY
-    ? 'openai-personalized'
+    ? 'application-personalized'
     : 'fallback-personalized';
 
   async buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]> {
