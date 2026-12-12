@@ -59,12 +59,21 @@ export async function POST(
     return NextResponse.json({ error: '최소 2명의 심의관이 각자 독립 채점을 제출해야 평균 점수를 확정할 수 있습니다.' }, { status: 409 });
   }
   const averageScore = Number((panelScores.reduce((sum, item) => sum + Number(item.total_score), 0) / panelScores.length).toFixed(1));
-  const updated = await repo.finalizeStage2Score(
-    user,
-    applicationId,
-    averageScore,
-    `심의관 ${panelScores.length}명 독립 채점 평균: ${averageScore}/50점. ${parsed.data.stage2ReviewerComment}`
-  );
+  let updated;
+  try {
+    updated = await repo.finalizeStage2Score(
+      user,
+      applicationId,
+      averageScore,
+      `심의관 ${panelScores.length}명 독립 채점 평균: ${averageScore}/50점. ${parsed.data.stage2ReviewerComment}`
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '2차 점수 확정 중 오류가 발생했습니다.';
+    return NextResponse.json(
+      { error: message },
+      { status: message.includes('이미 다른 심의관') ? 409 : 500 }
+    );
+  }
 
   const totalScore = Number(
     ((updated.stage1Total || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
