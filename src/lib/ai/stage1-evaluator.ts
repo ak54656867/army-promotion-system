@@ -1,7 +1,7 @@
 import 'server-only';
 import type { PromotionApplication, Stage1AiDraft } from '@/types/domain';
 import type { Stage1EvaluatorProvider } from '@/lib/ai/types';
-import { callOpenAiJson } from '@/lib/ai/openai-client';
+import { AiProviderError, callOpenAiJson } from '@/lib/ai/openai-client';
 
 export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v3.1';
 
@@ -143,5 +143,5 @@ export function getStage1Evaluator(): Stage1EvaluatorProvider {
   const apiKey = process.env.AI_API_KEY;
   const model = process.env.AI_STAGE1_MODEL || 'gpt-4.1';
   if (apiKey) return new OpenAiStage1Evaluator(apiKey, model);
-  throw new Error('AI_API_KEY 설정이 필요합니다.');
+  throw new AiProviderError('AI_API_KEY가 Cloudflare Worker Secret에 설정되지 않았습니다.', 'AI_API_KEY_MISSING');
 }
