@@ -112,7 +112,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
       userPrompt: JSON.stringify(applicationContext(application), null, 2),
       maxTokens: 3200,
       model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1',
-      timeoutMs: 16000,
+      timeoutMs: 20000,
     });
     const rows = Array.isArray(parsed.questions) ? parsed.questions : [];
     if (rows.length !== 2) throw new AiProviderError('AI 맞춤 질문이 정확히 2개 생성되지 않았습니다.', 'AI_INVALID_QUESTION_SCHEMA', { retryable: true });
