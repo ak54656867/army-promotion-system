@@ -68,5 +68,5 @@ export async function POST(
     summaryNote: '소속 부대 지휘관 종합 의견이 입력되었습니다. 심의관 1차 평가가 가능합니다.',
   });
 
-  return NextResponse.json({ application: updated, webhook: webhookResult });
+  return NextResponse.json({ application: updated, notification: { pending: true } });
 }
