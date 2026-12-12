@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { canMakeFinalDecision, ROLE_LABELS } from '@/lib/constants';
-import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { finalDecisionSchema } from '@/lib/validators';
 
@@ -56,7 +56,7 @@ export async function POST(
     ((updated.stage1Total || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
   );
 
-  const webhookResult = await sendDiscordPromotionWebhook({
+  const webhookResult = scheduleDiscordPromotionWebhook({
     eventTitle:
       parsed.data.decision === 'APPROVED'
         ? '최종 진급 인가 승인 완료'
