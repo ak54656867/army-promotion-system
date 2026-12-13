@@ -16,8 +16,9 @@ export const createWhitelistSchema = z.object({
 
 export const submitApplicationSchema = z.object({
   applicationId: z.string().min(1),
-  serviceNumber: z.string().trim().min(3, '군번 또는 식별번호를 입력하세요.').max(40),
-  enlistmentDate: z.string().trim().min(4, '임관/입대일을 입력하세요.').max(30),
+  serviceNumber: z.string().trim().max(40).optional().default(''),
+  enlistmentDate: z.string().trim().min(4, '입대일을 입력하세요.').max(30),
+  disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
   currentPosition: z.string().trim().min(2, '현재 보직을 입력하세요.').max(80),
   timeInGrade: z.string().trim().min(1, '현 계급 복무 기간을 입력하세요.').max(50),
   serviceHistorySummary: z.string().trim().min(10, '복무 이력 요약을 10자 이상 입력하세요.').max(2000),
