@@ -52,7 +52,7 @@ export async function revokeAccountAfterPromotionFailure(
   await admin.from('audit_logs').insert({
     actor_id: null,
     actor_name: '시스템 자동 처리',
-    actor_role: 'department_head',
+    actor_role: profile.role,
     target_type: 'application',
     target_id: applicationId,
     action: 'PROMOTION_FAILURE_ACCOUNT_ACCESS_REVOKED',
