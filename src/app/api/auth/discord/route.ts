@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
-import { consumeRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET(request: Request) {
   const clientIp = request.headers.get('cf-connecting-ip') ?? 'unknown';
