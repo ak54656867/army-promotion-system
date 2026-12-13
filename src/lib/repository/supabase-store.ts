@@ -44,6 +44,22 @@ function mapWhitelist(row: any): PromotionWhitelist {
 }
 
 function mapApplication(row: any): PromotionApplication {
+  const rawStage1Draft = row.stage1_ai_draft ?? null;
+  const disciplineMissing = !(row.discipline_record_notes ?? '').trim();
+  const previousDiscipline = Number(rawStage1Draft?.suggestedScores?.discipline ?? 0);
+  const stage1AiDraft = rawStage1Draft && disciplineMissing && previousDiscipline < 5
+    ? {
+        ...rawStage1Draft,
+        suggestedScores: { ...rawStage1Draft.suggestedScores, discipline: 5 },
+        suggestedTotal: Number((Number(rawStage1Draft.suggestedTotal ?? 0) + 5 - previousDiscipline).toFixed(1)),
+        disciplineReviewHold: false,
+        rationale: {
+          ...rawStage1Draft.rationale,
+          discipline: '징계 사항이 기재되지 않아 별도 감점 없이 5점 만점을 부여했습니다. 미기재 자체를 징계 사실로 보지 않습니다.',
+        },
+        reviewFlags: (rawStage1Draft.reviewFlags ?? []).filter((flag: string) => !flag.includes('징계 기록 미입력')),
+      }
+    : rawStage1Draft;
   return {
     id: row.id,
     documentNumber: row.document_number,
@@ -80,13 +96,13 @@ function mapApplication(row: any): PromotionApplication {
     commanderActorRole: row.commander_actor_role,
     commanderUpdatedAt: row.commander_updated_at,
     disciplineRecordNotes: row.discipline_record_notes ?? '',
-    scoreDiscipline: row.score_discipline !== null ? Number(row.score_discipline) : null,
+    scoreDiscipline: disciplineMissing && stage1AiDraft ? 5 : row.score_discipline !== null ? Number(row.score_discipline) : null,
     scoreReason: row.score_reason !== null ? Number(row.score_reason) : null,
     scoreDutyHistory: row.score_duty_history !== null ? Number(row.score_duty_history) : null,
     scoreAchievements: row.score_achievements !== null ? Number(row.score_achievements) : null,
-    stage1Total: Number(row.stage1_total || row.stage1_ai_draft?.suggestedTotal || 0),
+    stage1Total: Number(row.stage1_total || stage1AiDraft?.suggestedTotal || 0),
     stage1ReviewerComment: row.stage1_reviewer_comment ?? '',
-    stage1AiDraft: row.stage1_ai_draft ?? null,
+    stage1AiDraft,
     stage1EvaluatedByName: row.stage1_evaluated_by_name,
     stage1EvaluatedAt: row.stage1_evaluated_at,
     stage2FinalScore: row.stage2_final_score !== null ? Number(row.stage2_final_score) : null,
