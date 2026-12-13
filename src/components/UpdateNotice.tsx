@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-interview-finalization-retry-fix';
+const CURRENT_UPDATE = '2026-12-13-interview-finalization-retry-fix-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
@@ -19,6 +19,7 @@ const updates = [
       'AI 최종 채점이 실패하면 0점 탈락이나 권한 회수로 처리하지 않고, 답변을 보존한 채 평가 재시도를 허용합니다.',
       '서버 오류 후 재시도해도 이미 저장된 답변을 다시 기록하지 않도록 중복 제출 방지 처리를 적용했습니다.',
       '연속 클릭으로 답변 제출 요청이 동시에 발생하는 것도 화면에서 차단합니다.',
+      '기존 면접 기록에 남은 동일 질문의 중복 답변은 원문 로그에 보존하되 AI 채점 입력에서는 최초 유효 답변만 반영합니다.',
       '답변이 이미 저장된 동안에는 입력창과 타이머를 잠그고, 저장된 답변으로 AI 처리를 재시도할 수 있습니다.',
       '이미 종료된 면접의 재요청은 기존 종료 기록을 반환해 추가 답변이 쌓이지 않도록 했습니다.',
     ],
