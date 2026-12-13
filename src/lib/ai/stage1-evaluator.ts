@@ -65,7 +65,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
 }
 
 class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
-  readonly providerName = 'openai';
+  readonly providerName = 'pleumrouter';
   readonly modelName: string;
   private readonly apiKey: string;
 
@@ -76,7 +76,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
   async evaluateStage1(application: PromotionApplication): Promise<Stage1AiDraft> {
     const prompts = buildStage1EvaluationPrompt(application);
-    const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+    const baseUrl = (process.env.AI_BASE_URL || 'https://apirouter.pleum.ai/v1').replace(/\/+$/, '');
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
@@ -95,7 +95,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      throw new Error(`AI 서류평가 API 오류 (${response.status}): ${detail.slice(0, 500)}`);
+      throw new Error(`PleumRouter 서류평가 API 오류 (${response.status}): ${detail.slice(0, 500)}`);
     }
 
     const data = await response.json();
