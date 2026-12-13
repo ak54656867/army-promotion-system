@@ -666,11 +666,11 @@ export function ApplicationDetailClient({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[#1c3127]">
                   {interview.aiDraftBreakdown.evaluationStatus === 'FAILED'
-                    ? 'AI 채점 실패 · 점수 미평가 (심의관 직접 채점 필요)'
-                    : `AI 2차 면접 채점 초안: ${interview.aiDraftScore?.toFixed(1)} / 50.0점`}
+                    ? 'AI 채점 실패 · 점수 미평가 (AI 재평가 필요)'
+                    : `AI 2차 정식 평가: ${interview.aiDraftScore?.toFixed(1)} / 50.0점`}
                 </p>
                 <span className="text-xs font-semibold text-[#5c4b27]">
-                  무결성 판정: {interview.aiDraftBreakdown.integrityAssessment}
+                  무결성 참고: {interview.aiDraftBreakdown.integrityAssessment}
                 </span>
               </div>
               <p className="mt-1.5 text-xs text-[#314038]">{interview.aiDraftSummary}</p>
@@ -761,7 +761,10 @@ export function ApplicationDetailClient({
               <p className="text-xs font-semibold text-[#1c3127]">AI 판정: {(app.stage2FinalScore ?? interview.aiDraftScore ?? 0) >= 40 ? '2차 통과 권고' : '2차 미통과 권고'}</p>
             </div>
           )}
-          {/* 최종 인가 결재 (처장 / 부장) 및 육본 인사보고 출력 */}
+        </section>
+      )}
+
+      {/* 최종 인가 결재 (처장 / 부장) 및 육본 인사보고 출력 */}
       {(isFinalDecider || app.finalDecision) && (
         <section className="rounded-lg border border-[#dce1da] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebeee9] pb-3">
