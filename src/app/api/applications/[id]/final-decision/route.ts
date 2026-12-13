@@ -30,9 +30,9 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  if (existing.status !== 'FINAL_APPROVAL_PENDING') {
+  if (!['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(existing.status)) {
     return NextResponse.json(
-      { error: '2차 면접 심의관 점수 확정까지 완료되어 최종 인가 대기 상태인 건만 결재할 수 있습니다.' },
+      { error: '2차 AI 평가가 완료되어 최종 인가 대기 또는 기존 AI 미통과 상태인 건만 결재할 수 있습니다.' },
       { status: 409 }
     );
   }
