@@ -4,10 +4,23 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-final-cutoff-and-report-completeness-v2';
+const CURRENT_UPDATE = '2026-12-13-discord-webhook-canonical-url-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '디스코드 웹훅 이동 링크 수정',
+    title: '디스코드 알림의 심의 시스템 링크를 운영 주소로 통일',
+    category: '링크 오류 수정',
+    description: '웹훅 알림에 포함되는 상세 심의철 이동 링크가 예전 배포 주소로 연결되지 않도록 Cloudflare Workers 운영 주소를 사용하도록 수정했습니다.',
+    details: [
+      '디스코드 임베드 제목 링크와 본문 상세 열람 링크에 동일한 운영 주소를 사용합니다.',
+      'NEXT_PUBLIC_APP_URL에 과거 Netlify 또는 미리보기 주소가 남아 있어도 웹훅 링크 생성에는 영향을 주지 않습니다.',
+      '이후 발송되는 새 웹훅부터 수정된 주소가 적용됩니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '최종 진급 점수 기준 및 인사보고서 보완',
