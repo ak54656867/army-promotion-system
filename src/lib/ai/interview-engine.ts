@@ -133,7 +133,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
 }
 
 class DefaultInterviewEngine implements InterviewEngineProvider {
-  readonly providerName = process.env.AI_API_KEY ? 'openai-adaptive-interview' : 'fallback-interview';
+  readonly providerName = process.env.AI_API_KEY ? 'pleumrouter-adaptive-interview' : 'fallback-interview';
   readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1';
 
   async buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]> {
