@@ -807,7 +807,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         stage2_finalized_by: null,
         stage2_finalized_by_name: 'AI 자동 심사관',
         stage2_finalized_at: now,
-        status: params.aiDraftScore >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
+        status: 'FINAL_APPROVAL_PENDING',
       })
       .eq('id', params.applicationId)
       .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
@@ -833,9 +833,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: params.applicationId,
       action: 'STAGE2_AI_EVALUATION_COMPLETED',
-      summary: `2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점 → ${params.aiDraftScore >= 40 ? '최종 인가 대기' : '2차 미통과'})`,
+      summary: `2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점 → 처장·부장 최종 인가 대기)`,
       beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
-      afterData: { status: params.aiDraftScore >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', aiFinalScore: params.aiDraftScore },
+      afterData: { status: 'FINAL_APPROVAL_PENDING', aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= 40 ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
     });
 
     return { session, application: mapApplication(appRow) };
