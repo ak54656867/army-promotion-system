@@ -28,11 +28,11 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
     const app = selected.application;
     const draft = app.stage1AiDraft;
     setScores([
-      String(app.scoreDiscipline ?? draft?.suggestedScores.discipline ?? ''),
-      String(app.scoreReason ?? draft?.suggestedScores.reason ?? ''),
-      String(app.scoreDutyHistory ?? draft?.suggestedScores.dutyHistory ?? ''),
-      String(app.scoreAchievements ?? draft?.suggestedScores.achievements ?? ''),
-      String(app.commanderOpinionScore ?? draft?.suggestedScores.commanderOpinion ?? ''),
+      String(draft?.suggestedScores.discipline ?? app.scoreDiscipline ?? ''),
+      String(draft?.suggestedScores.reason ?? app.scoreReason ?? ''),
+      String(draft?.suggestedScores.dutyHistory ?? app.scoreDutyHistory ?? ''),
+      String(draft?.suggestedScores.achievements ?? app.scoreAchievements ?? ''),
+      String(draft?.suggestedScores.commanderOpinion ?? app.commanderOpinionScore ?? ''),
     ]);
     setReasons(draft ? [draft.rationale.discipline, draft.rationale.reason, draft.rationale.dutyHistory, draft.rationale.achievements, draft.rationale.commanderOpinion] : ['', '', '', '', '']);
     setDecisionComment('');
