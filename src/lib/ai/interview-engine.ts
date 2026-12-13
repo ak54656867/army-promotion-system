@@ -227,11 +227,11 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       const breakdown: InterviewAiDraftBreakdown = {
         questionScores,
         strengths: [],
-        concerns: [`AI 채점 실패: ${reason.slice(0, 300)}`, '자동 가채점 점수는 무효입니다. 심의관 독립 채점만 유효한 평가 자료로 사용하십시오.'],
+        concerns: [`AI 채점 실패: ${reason.slice(0, 300)}`, 'AI 평가 실패로 정식 심사 결과가 생성되지 않았습니다. 평가 재시도 전까지 인가 절차를 진행하지 마십시오.'],
         integrityAssessment: `무결성 참고 기록: 붙여넣기 차단 ${params.pasteBlockCount}회, 탭/창 이탈 ${params.tabSwitchCount}회. 이 기록만으로 부정행위를 단정하거나 감점하지 마십시오.`,
         evaluationStatus: 'FAILED',
       };
-      return { score: 0, breakdown, summary: 'AI 채점 실패 — 0/50은 평가 점수가 아니라 미평가 표시입니다. 심의관이 면접 원문을 확인하고 독립 채점해야 합니다.' };
+      return { score: 0, breakdown, summary: 'AI 채점 실패 — 0/50은 평가 점수가 아니라 미평가 표시입니다. 자동 평가가 복구될 때까지 최종 인가 절차를 진행할 수 없습니다.' };
     };
 
     if (!process.env.AI_API_KEY) return fallback('AI_API_KEY 미설정');
@@ -295,7 +295,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
         integrityAssessment: textValue(parsed.integrityAssessment, 1200) || '무결성 기록을 심의관이 별도로 확인하십시오.',
         evaluationStatus: 'COMPLETED',
       };
-      const summary = textValue(parsed.summary, 2800) || `AI 문항별 가채점 ${score}/50점. 최종 점수는 심의관 독립 채점으로 확정해야 합니다.`;
+      const summary = textValue(parsed.summary, 2800) || `AI 문항별 정식 평가 ${score}/50점. AI 평가 기준에 따라 통과 여부를 판정했습니다.`;
       return { score, breakdown, summary };
     } catch (error) {
       const reason = aiFailureReason(error);
