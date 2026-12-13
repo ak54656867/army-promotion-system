@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-reports-center-stage2-approval-v5';
+const CURRENT_UPDATE = '2026-12-13-stage1-fail-approval-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '1차 AI 불합격 권고 결재 절차 수정',
+    title: '1차 AI 불합격 권고도 처장·부장 최종 인가 필수',
+    category: '중요 절차 수정 · 결재 통제',
+    description: '1차 AI 평가 점수가 기준 미달이어도 자동 탈락시키지 않고, 최종 인가 센터에서 처장·부장이 불합격 권고를 인가하거나 AI 판정을 반려하도록 수정했습니다.',
+    details: [
+      '1차 AI 평가 점수 35점 미만도 최종 인가 센터의 결재 대상에 표시됩니다.',
+      'AI 불합격 권고는 처장·부장이 인가해야 1차 미통과로 확정됩니다.',
+      'AI 판정을 반려하면 신청서를 1차 심의 진행 상태로 유지해 재평가할 수 있습니다.',
+      '불합격 권고가 인가되기 전에는 신청자 계정 권한을 회수하지 않습니다.',
+      '이미 1차 미통과로 확정된 기존 신청 건도 최종 인가 센터 목록에서 확인할 수 있습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 AI 평가 인가 절차 화면 수정',
