@@ -52,7 +52,7 @@ export function InterviewRoomClient({
       type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR' | 'TIME_EXPIRED',
       detail: string
     ) => {
-      if (!session || session.status !== 'IN_PROGRESS') return;
+      if (!canStartInterview || !session || session.status !== 'IN_PROGRESS') return;
       try {
         const res = await fetch(`/api/interviews/${application.id}/integrity`, {
           method: 'POST',
@@ -80,12 +80,12 @@ export function InterviewRoomClient({
         // non-blocking telemetry
       }
     },
-    [application.id, session]
+    [application.id, canStartInterview, session]
   );
 
   // 탭 전환(visibilitychange) 및 창 포커스 이탈(blur) 실시간 감지
   useEffect(() => {
-    if (!session || session.status !== 'IN_PROGRESS') return;
+    if (!canStartInterview || !session || session.status !== 'IN_PROGRESS') return;
 
     const handleVisibility = () => {
       if (document.hidden) {
@@ -107,11 +107,11 @@ export function InterviewRoomClient({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [session, logIntegrity]);
+  }, [canStartInterview, session, logIntegrity]);
 
   const submitAnswer = useCallback(
     async (timedOut = false) => {
-      if (!session || session.status !== 'IN_PROGRESS' || sending) return;
+      if (!canStartInterview || !session || session.status !== 'IN_PROGRESS' || sending) return;
       const elapsedSeconds = Math.max(
         1,
         Math.round((Date.now() - questionStartRef.current) / 1000)
@@ -162,12 +162,12 @@ export function InterviewRoomClient({
         setSending(false);
       }
     },
-    [answer, application.id, sending, session]
+    [answer, application.id, canStartInterview, sending, session]
   );
 
   // 문항별 제한 시간 카운트다운 타이머
   useEffect(() => {
-    if (!session || session.status !== 'IN_PROGRESS') return;
+    if (!canStartInterview || !session || session.status !== 'IN_PROGRESS') return;
 
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
@@ -183,7 +183,7 @@ export function InterviewRoomClient({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [session, submitAnswer]);
+  }, [canStartInterview, session, submitAnswer]);
 
   async function handleStartInterview() {
     setStarting(true);
@@ -380,6 +380,32 @@ export function InterviewRoomClient({
             </Link>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // 심의 권한은 진행 중인 세션을 열람만 할 수 있으며 응시·보안 이벤트 전송은 불가
+  if (!canStartInterview) {
+    return (
+      <div className="mx-auto max-w-4xl space-y-5">
+        <div className="rounded-lg border border-[#dce1da] bg-white p-5">
+          <p className="font-mono text-xs font-semibold text-[#606e66]">{application.documentNumber} · 2차 웹 AI 구술 면접</p>
+          <h1 className="mt-1 text-xl font-bold text-[#17201c]">면접 진행 기록 열람</h1>
+          <p className="mt-2 text-sm text-[#54625a]">심의 열람 권한으로 접속했습니다. 이 계정은 응시자가 아니므로 답변 입력, 제출, 면접 타이머 및 응시 무결성 이벤트가 비활성화됩니다.</p>
+          <p className="mt-2 text-xs font-semibold text-[#65736a]">문항 {session.currentQuestionIndex + 1} / {session.totalQuestions} · 붙여넣기 차단 {session.pasteBlockCount}회 · 화면 이탈 {session.tabSwitchCount}회</p>
+        </div>
+        <section className="space-y-3 rounded-lg border border-[#dce1da] bg-white p-5">
+          <h2 className="text-sm font-bold text-[#1c3127]">현재까지의 면접 대화 기록</h2>
+          <div className="max-h-[620px] space-y-3 overflow-y-auto pr-1">
+            {session.messages.map((msg) => (
+              <div key={msg.id} className={`rounded-md border p-4 text-sm leading-relaxed ${msg.sender === 'ai' ? 'border-[#cdd9d1] bg-[#f4f7f5] text-[#17201c]' : msg.sender === 'applicant' ? 'ml-8 border-[#dfd4bc] bg-[#faf7f0] text-[#2c2516]' : 'border-[#e5e9e3] bg-[#f8f9f7] text-xs text-[#54625a]'}`}>
+                <p className="mb-1 font-mono text-[11px] font-semibold text-[#5c6a62]">{msg.sender === 'ai' ? `AI 면접관 · 문항 ${msg.questionIndex + 1}` : msg.sender === 'applicant' ? '지원자 답변' : '보안 안내'}</p>
+                <p className="whitespace-pre-wrap">{msg.content}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+        <div className="flex justify-end"><Link href={`/applications/${application.id}`} className="rounded-md bg-[#1c3127] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14241c]">심의 상세로 돌아가기</Link></div>
       </div>
     );
   }
