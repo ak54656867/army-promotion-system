@@ -38,7 +38,9 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
   const webhookUrl = (payload.useFinalChannel && process.env.DISCORD_FINAL_APPROVAL_WEBHOOK_URL) || process.env.DISCORD_WEBHOOK_URL;
   if (!webhookUrl || webhookUrl.includes('your-webhook-id')) return { sent: false, reason: 'DISCORD_WEBHOOK_URL 미설정' };
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  // Discord 알림의 이동 링크는 운영 중인 Cloudflare Workers 서비스 주소로 고정합니다.
+  // NEXT_PUBLIC_APP_URL 환경변수에 예전 netlify/preview 주소가 남아 있어도 잘못된 링크가 발송되지 않습니다.
+  const baseUrl = 'https://roka-personnel-command.kimroka.workers.dev';
   const detailUrl = baseUrl + '/applications/' + payload.applicationId;
   const fields = [
     { name: '문서번호', value: payload.documentNumber, inline: true },
