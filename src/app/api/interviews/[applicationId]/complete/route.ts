@@ -79,10 +79,20 @@ export async function POST(
     if (latestSession?.status === 'COMPLETED' && latestApplication) {
       return NextResponse.json({ session: latestSession, application: latestApplication, completed: true });
     }
+    const failureDetail = error instanceof Error
+      ? error.message.slice(0, 700)
+      : '오류 객체에서 상세 메시지를 확인할 수 없습니다.';
     return NextResponse.json({
-      error: '저장된 답변은 보존되어 있습니다. AI 평가 또는 종료 저장 중 오류가 발생했습니다. 잠시 후 같은 복구 작업을 재시도하세요.',
+      error: '저장된 답변은 보존되어 있습니다. AI 평가 결과의 종료 저장 단계에서 오류가 발생했습니다.',
+      evaluationError: failureDetail,
+      failurePhase: 'INTERVIEW_FINALIZATION',
       evaluationPending: true,
       session: latestSession ?? session,
+      application: latestApplication ?? application,
+      persistenceState: {
+        sessionStatus: latestSession?.status ?? 'UNKNOWN',
+        applicationStatus: latestApplication?.status ?? 'UNKNOWN',
+      },
     }, { status: 503 });
   }
 
