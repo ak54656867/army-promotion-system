@@ -36,7 +36,9 @@ export default async function InterviewPage({
         }
 
         const isOwner =
-          user.role === 'applicant' && application.discordId === user.discordId;
+          user.role === 'applicant' &&
+          user.promotionAccessEnabled !== false &&
+          application.discordId === user.discordId;
         const isBoard = canReviewStage1Or2(user.role);
 
         if (!isOwner && !isBoard) {
@@ -63,6 +65,7 @@ export default async function InterviewPage({
           <InterviewRoomClient
             application={application}
             initialSession={session}
+            canStartInterview={isOwner}
           />
         );
       }}
