@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AuthenticatedShell } from '@/components/AuthenticatedShell';
 import { ReportsCenterClient } from '@/components/ReportsCenterClient';
-import { canReviewStage1Or2 } from '@/lib/constants';
+import { canMakeFinalDecision } from '@/lib/constants';
 import { getPromotionRepository } from '@/lib/repository';
 
 export const dynamic = 'force-dynamic';
@@ -10,12 +10,12 @@ export default async function ReportsPage() {
   return (
     <AuthenticatedShell>
       {async ({ user }) => {
-        if (!canReviewStage1Or2(user.role)) {
+        if (!canMakeFinalDecision(user.role)) {
           return (
             <div className="rounded-lg border border-rose-200 bg-white p-8 text-center">
               <h1 className="text-lg font-bold text-[#17201c]">접근 권한이 없습니다</h1>
               <p className="mt-2 text-sm text-[#54625a]">
-                최종 인가 및 육본 인사보고 출력 센터는 심의관·처장·부장만 열람할 수 있습니다.
+                최종 인가 및 육본 인사보고 센터는 인사심의처장·인사참모부장만 열람할 수 있습니다.
               </p>
               <Link
                 href="/"
@@ -31,6 +31,7 @@ export default async function ReportsPage() {
         const allApps = await repo.listApplications(user);
         const reportable = allApps.filter((a) =>
           [
+            'STAGE1_REVIEWING',
             'STAGE2_REVIEW_PENDING',
             'FINAL_APPROVAL_PENDING',
             'APPROVED',
