@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-reviewer-interview-ai-diagnostic-v2';
+const CURRENT_UPDATE = '2026-12-13-reviewer-interview-finalization-diagnostics-v3';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 면접 종료 저장 오류 상세 표시',
+    title: '면접 복구 실패 원인 및 저장 상태 진단',
+    category: '오류 수정 · 데이터 보존',
+    description: 'AI 평가 결과가 생성된 뒤 면접 종료 저장 단계에서 실패하는 경우 일반 안내문 대신 실제 저장 오류와 각 데이터 상태를 확인할 수 있도록 개선했습니다.',
+    details: [
+      '종료 저장 실패 시 서버가 반환한 실제 오류 메시지를 심의 화면에 표시합니다.',
+      '면접 세션과 신청서의 현재 상태를 함께 표시해 어느 단계까지 저장됐는지 확인할 수 있습니다.',
+      '기존 면접 답변은 수정하거나 삭제하지 않으며, AI 평가 실패를 불합격으로 처리하지 않습니다.',
+      '오류 원인을 확인한 뒤 동일한 원본 답변으로 복구 절차를 이어갈 수 있습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 AI 평가 실패 원인 표시',
