@@ -435,8 +435,8 @@ export function ApplicationDetailClient({
           </p>
           <p className="mt-0.5 text-[11px] text-[#6c7a72]">
             {app.stage1EvaluatedByName
-              ? `심의관: ${app.stage1EvaluatedByName}`
-              : '심의관 1차 평가 대기'}
+              ? `평가: ${app.stage1EvaluatedByName}`
+              : 'AI 1차 평가 대기'}
           </p>
         </div>
 
@@ -446,12 +446,12 @@ export function ApplicationDetailClient({
             {app.stage2FinalScore !== null
               ? `${app.stage2FinalScore.toFixed(1)} / 50.0`
               : interview?.aiDraftScore !== null && interview?.aiDraftScore !== undefined
-                ? `AI 초안 ${interview.aiDraftScore.toFixed(1)}`
+                ? `AI 평가 ${interview.aiDraftScore.toFixed(1)}`
                 : '미응시'}
           </p>
           <p className="mt-0.5 text-[11px] text-[#6c7a72]">
             {app.stage2FinalizedByName
-              ? `확정: ${app.stage2FinalizedByName}`
+              ? `평가: ${app.stage2FinalizedByName}`
               : interview?.status === 'COMPLETED'
                 ? '심의관 최종 확정 대기'
                 : '1차 통과 시 면접 개방'}
@@ -597,218 +597,62 @@ export function ApplicationDetailClient({
         </div>
       </section>
 
-      {/* 1차 심의관 채점 및 AI 가채점 초안 패널 */}
+      {/* 1차 AI 정식 평가 및 사람 최종 인가 */}
       {isBoardReviewer && app.status !== 'WHITELISTED' && (
         <section className="rounded-lg border border-[#dce1da] bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebeee9] pb-3">
-            <div>
-              <h2 className="text-sm font-bold text-[#17201c]">
-                1차 서류 심의 채점표 (50점 만점 · {STAGE1_PASS_CUTOFF}점 이상 2차 진출)
-              </h2>
-              <p className="mt-0.5 text-xs text-[#54625a]">
-                신청서 제출 시 자동 생성된 AI 평가 결과와 항목별 근거를 확인하고 심의관이 최종 검토합니다.
-              </p>
-            </div>
-
-         </div>
-
-          {/* 자동 평가 처리 상태 */}
-          {!app.stage1AiDraft && ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status) && (
-            <div className="mt-4 flex items-start gap-3 rounded-md border border-[#d8e2da] bg-[#f6f9f6] p-4">
-              <Bot className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-[#1c3127]" />
-              <div>
-                <p className="text-xs font-bold text-[#1c3127]">AI가 1차 서류를 자동 평가하고 있습니다.</p>
-                <p className="mt-1 text-xs leading-relaxed text-[#54625a]">평가가 완료되면 5개 항목의 점수와 각 점수의 산정 근거가 이 화면과 심의관 채점란에 자동으로 표시됩니다. 별도 가채점 실행은 필요하지 않습니다.</p>
-              </div>
-            </div>
-          )}
-
-          {/* AI 가채점 초안 카드 */}
-          {app.stage1AiDraft && (
-            <div className="mt-4 rounded-md border border-[#cbd9d1] bg-[#f3f8f5] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-[#1c3127]" />
-                  <span className="text-xs font-bold text-[#1c3127]">
-                    AI 가채점 초안: {app.stage1AiDraft.suggestedTotal} / 50.0점
-                  </span>
-                  <span className="font-mono text-[11px] text-[#54625a]">
-                    ({app.stage1AiDraft.provider} / {app.stage1AiDraft.model})
-                  </span>
-                </div>
-             </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#26382f]">
-                {app.stage1AiDraft.overallSummary}
-              </p>
-              {app.stage1AiDraft.confidence !== undefined && (
-                <p className="mt-2 text-[11px] font-semibold text-[#526258]">
-                  AI 분석 신뢰도 참고치: {app.stage1AiDraft.confidence}/100 · 징계 확인 보류: {app.stage1AiDraft.disciplineReviewHold ? '필요' : '아님'}
-                </p>
-              )}
-              {!!app.stage1AiDraft.reviewFlags?.length && (
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-[11px] text-[#8a4b24]">
-                  {app.stage1AiDraft.reviewFlags.map((flag, index) => <li key={index}>{flag}</li>)}
-                </ul>
-              )}
-              <div className="mt-3 grid gap-2 text-[11px] text-[#3a4d43] sm:grid-cols-2">
-                <p>• 징계 ({app.stage1AiDraft.suggestedScores.discipline}/5): {app.stage1AiDraft.rationale.discipline}</p>
-                <p>• 사유 ({app.stage1AiDraft.suggestedScores.reason}/10): {app.stage1AiDraft.rationale.reason}</p>
-                <p>• 이력 ({app.stage1AiDraft.suggestedScores.dutyHistory}/10): {app.stage1AiDraft.rationale.dutyHistory}</p>
-                <p>• 성과 ({app.stage1AiDraft.suggestedScores.achievements}/15): {app.stage1AiDraft.rationale.achievements}</p>
-                <p className="sm:col-span-2">• 부대장 종합의견 ({app.stage1AiDraft.suggestedScores.commanderOpinion}/10): {app.stage1AiDraft.rationale.commanderOpinion} · 심의관이 확인·수정한 점수만 최종 합계에 반영됩니다.</p>
-              </div>
-            </div>
-          )}
-
-          {/* 기준표 및 점수 입력 */}
-          <div className="mt-4 space-y-4">
-            <div>
-              <label
-                htmlFor="discipline-notes"
-                className="block text-xs font-semibold text-[#314038]"
-              >
-                심의관 징계 기록 조회 메모
-              </label>
-              <input
-                id="discipline-notes"
-                type="text"
-                value={disciplineNotes}
-                onChange={(e) => setDisciplineNotes(e.target.value)}
-                placeholder="예: 인사기록 조회 결과 무징계 (만점 5점 부여)"
-                className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-              />
-            </div>
-
-            <div className="overflow-x-auto rounded-md border border-[#e3e7e0]">
-              <table className="w-full min-w-[600px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="border-b border-[#e3e7e0] bg-[#f8f9f7] text-[#54625a]">
-                    <th className="px-4 py-2.5">평가 항목</th>
-                    <th className="px-4 py-2.5">담당</th>
-                    <th className="px-4 py-2.5">채점 기준</th>
-                    <th className="px-4 py-2.5 text-right">배점</th>
-                    <th className="px-4 py-2.5 text-right">입력 점수</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#eef1ec]">
-                  {STAGE1_RUBRIC.map((row) => (
-                    <tr key={row.key}>
-                      <td className="px-4 py-2.5 font-semibold text-[#17201c]">{row.label}</td>
-                      <td className="px-4 py-2.5 text-[#54625a]">{row.owner}</td>
-                      <td className="px-4 py-2.5 text-[#54625a]">{row.criteria}</td>
-                      <td className="px-4 py-2.5 text-right font-mono">{row.max}점</td>
-                      <td className="px-4 py-2.5 text-right">
-                        <select
-                          aria-label={`${row.label} 점수`}
-                          value={
-                            row.key === 'discipline'
-                              ? scoreDiscipline
-                              : row.key === 'reason'
-                                ? scoreReason
-                                : row.key === 'dutyHistory'
-                                  ? scoreDuty
-                                  : row.key === 'achievements'
-                                    ? scoreAchievements
-                                    : scoreCommanderOpinion
-                          }
-                          onChange={(e) => {
-                            if (row.key === 'discipline') setScoreDiscipline(e.target.value);
-                            else if (row.key === 'reason') setScoreReason(e.target.value);
-                            else if (row.key === 'dutyHistory') setScoreDuty(e.target.value);
-                            else if (row.key === 'achievements') setScoreAchievements(e.target.value);
-                            else setScoreCommanderOpinion(e.target.value);
-                          }}
-                          className="w-20 rounded border border-[#cfd7ce] bg-white px-2 py-1 text-right font-mono text-xs outline-none focus:border-[#1c3127]"
-                        >
-                          <option value="">선택</option>
-                          {(row.key === 'discipline'
-                            ? [0, 2, 3, 4, 5]
-                            : row.key === 'reason' || row.key === 'dutyHistory'
-                              ? [2, 4, 6, 8, 10]
-                              : row.key === 'achievements'
-                                ? [3, 6, 9, 12, 15]
-                                : [2, 4, 6, 8, 10]
-                          ).map((score) => (
-                            <option key={score} value={score}>{score}점</option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
-                    <tr className="bg-[#fbfcfa]">
-                      <td colSpan={5} className="px-4 pb-3 pt-1 text-[11px] leading-relaxed text-[#526258]">
-                        <span className="font-bold text-[#314038]">AI 평가 근거 · </span>
-                        {row.key === 'discipline'
-                          ? app.stage1AiDraft?.rationale.discipline
-                          : row.key === 'reason'
-                            ? app.stage1AiDraft?.rationale.reason
-                            : row.key === 'dutyHistory'
-                              ? app.stage1AiDraft?.rationale.dutyHistory
-                              : row.key === 'achievements'
-                                ? app.stage1AiDraft?.rationale.achievements
-                                : app.stage1AiDraft?.rationale.commanderOpinion}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            <div>
-              <label
-                htmlFor="stage1-comment"
-                className="block text-xs font-semibold text-[#314038]"
-              >
-                심의관 1차 종합 검토 의견 *
-              </label>
-              <textarea
-                id="stage1-comment"
-                rows={2}
-                value={stage1Comment}
-                onChange={(e) => setStage1Comment(e.target.value)}
-                placeholder="1차 채점 근거 및 2차 진출/탈락 소견을 입력하세요."
-                className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#e3e7e0] bg-[#f8f9f7] px-4 py-3">
-              <div className="text-sm">
-                <span className="text-[#54625a]">예상 1차 합계: </span>
-                <strong className="font-mono text-base text-[#17201c]">
-                  {liveStage1Sum.toFixed(1)} / 50.0점
-                </strong>
-                <span
-                  className={`ml-2 rounded px-2 py-0.5 text-xs font-semibold ${
-                    liveStage1Sum >= STAGE1_PASS_CUTOFF
-                      ? 'bg-emerald-100 text-emerald-900'
-                      : 'bg-rose-100 text-rose-800'
-                  }`}
-                >
-                  {liveStage1Sum >= STAGE1_PASS_CUTOFF
-                    ? '2차 구술 면접 진출 기준 충족'
-                    : '35점 미만 (1차 탈락 기준)'}
-                </span>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy === 'stage1'}
-                  onClick={() => handleStage1Save(false)}
-                  className="rounded-md border border-[#cfd7ce] bg-white px-3.5 py-2 text-xs font-semibold text-[#1c3127] hover:bg-[#eef2ed]"
-                >
-                  중간 임시 저장
-                </button>
-                <button
-                  type="button"
-                  disabled={busy === 'stage1'}
-                  onClick={() => handleStage1Save(true)}
-                  className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c]"
-                >
-                  1차 평가 확정 및 상태 전환
-                </button>
-              </div>
-            </div>
+          <div className="border-b border-[#ebeee9] pb-3">
+            <h2 className="text-sm font-bold text-[#17201c]">1차 AI 서류 정식 평가 · 최종 인가</h2>
+            <p className="mt-1 text-xs text-[#54625a]">평가·채점·근거 작성·통과 판정은 AI가 수행합니다. 사람은 AI 평가 결과를 확인한 뒤 인가 또는 반려만 할 수 있습니다.</p>
           </div>
+          {!app.stage1AiDraft && ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status) && (
+            <div className="mt-4 rounded-md border border-[#d8e2da] bg-[#f6f9f6] p-4">
+              <p className="text-sm font-bold text-[#1c3127]"><Bot className="mr-2 inline h-4 w-4 animate-pulse" />AI가 1차 서류를 정식 평가하고 있습니다.</p>
+              <p className="mt-1 text-xs text-[#54625a]">평가가 완료되면 점수와 항목별 근거가 자동 저장됩니다. 수동 채점은 진행하지 않습니다.</p>
+            </div>
+          )}
+          {app.stage1AiDraft && (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-md border border-[#cbd9d1] bg-[#f3f8f5] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-[#1c3127]">AI 정식 평가 결과</h3>
+                  <span className="font-mono text-sm font-bold">{app.stage1AiDraft.suggestedTotal}/50점</span>
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-[#26382f]">{app.stage1AiDraft.overallSummary}</p>
+                <p className="mt-2 text-[11px] text-[#526258]">모델: {app.stage1AiDraft.model} · 평가 신뢰도 참고치: {app.stage1AiDraft.confidence ?? '미산출'}/100</p>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  ['징계 사항', app.stage1AiDraft.suggestedScores.discipline, 5, app.stage1AiDraft.rationale.discipline],
+                  ['진급 신청 사유', app.stage1AiDraft.suggestedScores.reason, 10, app.stage1AiDraft.rationale.reason],
+                  ['직무 수행 이력', app.stage1AiDraft.suggestedScores.dutyHistory, 10, app.stage1AiDraft.rationale.dutyHistory],
+                  ['전입 후 업무 성과', app.stage1AiDraft.suggestedScores.achievements, 15, app.stage1AiDraft.rationale.achievements],
+                  ['부대장 종합의견', app.stage1AiDraft.suggestedScores.commanderOpinion, 10, app.stage1AiDraft.rationale.commanderOpinion],
+                ].map(([label, score, max, rationale]) => (
+                  <div key={String(label)} className="rounded-md border border-[#e3e7e0] p-3">
+                    <div className="flex justify-between gap-2 text-xs font-bold text-[#26372e]"><span>{label}</span><span className="font-mono">{score}/{max}</span></div>
+                    <p className="mt-2 text-xs leading-relaxed text-[#59675f]">{rationale}</p>
+                  </div>
+                ))}
+              </div>
+              {!!app.stage1AiDraft.reviewFlags?.length && (
+                <div className="rounded-md border border-[#ead9c5] bg-[#fcf8f1] p-3">
+                  <p className="text-xs font-bold text-[#75561f]">AI 확인 필요 사항</p>
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-[#75561f]">{app.stage1AiDraft.reviewFlags.map((flag, index) => <li key={index}>{flag}</li>)}</ul>
+                </div>
+              )}
+              <p className="text-xs font-semibold text-[#1c3127]">AI 판정: {app.stage1Total >= STAGE1_PASS_CUTOFF ? '1차 통과 권고' : '1차 미통과 권고'} · 현재 상태: {app.status}</p>
+              {isFinalDecider && app.status === 'STAGE1_REVIEWING' && (
+                <div className="space-y-3 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4">
+                  <label className="block text-xs font-semibold text-[#314038]">최종 인가·반려 의견 *</label>
+                  <textarea rows={2} value={stage1Comment} onChange={(e) => setStage1Comment(e.target.value)} placeholder="AI 평가 결과에 대한 최종 인가 또는 반려 사유를 입력하세요." className="w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" disabled={busy === 'stage1' || stage1Comment.trim().length < 5} onClick={() => handleStage1Authorization(false)} className="rounded-md border border-rose-700 bg-white px-4 py-2 text-xs font-semibold text-rose-800 disabled:opacity-50">1차 평가 반려</button>
+                    <button type="button" disabled={busy === 'stage1' || stage1Comment.trim().length < 5} onClick={() => handleStage1Authorization(true)} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">AI 1차 평가 최종 인가</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
 
@@ -926,106 +770,26 @@ export function ApplicationDetailClient({
             ))}
           </div>
 
-          {/* 심의관별 독립 채점 */}
-          {isBoardReviewer && interview.status === 'COMPLETED' && (
-            <form onSubmit={handlePanelScoreSave} className="mt-5 space-y-4 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4">
-              <div>
-                <h3 className="text-sm font-bold text-[#17201c]">2차 면접 심의관별 독립 채점</h3>
-                <p className="mt-1 text-xs text-[#59675f]">AI 점수는 참고 자료입니다. 각 심의관은 답변 전문을 확인하고 본인 판단으로 문항별 점수와 감점 근거를 제출합니다. 만점 미만은 감점 근거가 필수입니다.</p>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {[0, 1, 2, 3].map((index) => {
-                  const options = index < 2 ? [10, 8, 6, 4] : [15, 12, 9, 6];
-                  return (
-                    <div key={index} className="rounded border border-[#dce1da] bg-white p-3">
-                      <label className="block text-xs font-bold text-[#26372e]">문항 {index + 1} · {index < 2 ? '공통 10점' : '개별 15점'}</label>
-                      <select value={panelScores[index] || ''} onChange={(e) => setPanelScores((prev) => prev.map((v, i) => i === index ? Number(e.target.value) : v))} className="mt-2 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm">
-                        <option value="" disabled>점수 선택</option>
-                        {options.map((score) => <option key={score} value={score}>{score}점</option>)}
-                      </select>
-                      <textarea rows={2} value={panelReasons[index]} onChange={(e) => setPanelReasons((prev) => prev.map((v, i) => i === index ? e.target.value : v))} placeholder={panelScores[index] < (index < 2 ? 10 : 15) ? '감점 근거를 구체적으로 입력하세요. (필수)' : '평가 근거 (선택)'} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
-                    </div>
-                  );
-                })}
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#314038]">종합 심의 의견 *</label>
-                <textarea rows={2} required minLength={5} value={panelComment} onChange={(e) => setPanelComment(e.target.value)} placeholder="답변의 강점, 우려 사항 및 상위 계급 수행 가능성을 종합 평가하세요." className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
-              </div>
-              {panelFeedback && <p className="text-xs font-semibold text-[#1c3127]">{panelFeedback}</p>}
+          {/* 2차 AI 정식 평가 결과 · 사람 최종 인가 */}
+          {interview.status === 'COMPLETED' && (
+            <div className="mt-5 space-y-3 rounded-md border border-[#cbd9d1] bg-[#f3f8f5] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#314038]">본인 합계: {panelScores.reduce((sum, score) => sum + score, 0)}/50점 · 제출 심의관: {panelReviews.length}명</span>
-                <button type="submit" disabled={busy === 'panel-score' || panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy === 'panel-score' ? '저장 중...' : '본인 독립 채점 제출 / 수정'}</button>
+                <h3 className="text-sm font-bold text-[#1c3127]">2차 AI 정식 평가 결과</h3>
+                <span className="font-mono text-sm font-bold">{app.stage2FinalScore !== null ? app.stage2FinalScore : interview.aiDraftScore ?? '평가 대기'}/50점</span>
               </div>
-              {panelReviews.length > 0 && (
-                <div className="overflow-x-auto">
-                  <p className="mb-2 text-xs font-bold text-[#314038]">제출된 심의관 점수</p>
-                  <table className="w-full text-left text-xs">
-                    <thead><tr className="border-b border-[#dce1da] text-[#59675f]"><th className="py-2">심의관</th><th className="py-2">점수</th><th className="py-2">문항별</th></tr></thead>
-                    <tbody>{panelReviews.map((review) => <tr key={review.reviewer_id} className="border-b border-[#edf0eb]"><td className="py-2">{review.reviewer_name}</td><td className="py-2 font-mono">{review.total_score}/50</td><td className="py-2">{review.question_scores.map((q) => q.score).join(' / ')}</td></tr>)}</tbody>
-                  </table>
-                  <p className="mt-2 text-xs font-bold text-[#1c3127]">현재 독립 채점 평균: {(panelReviews.reduce((sum, review) => sum + Number(review.total_score), 0) / panelReviews.length).toFixed(1)}/50점</p>
+              <p className="whitespace-pre-wrap text-xs leading-relaxed text-[#26382f]">{interview.aiDraftSummary || app.stage2ReviewerComment || 'AI 종합 평가 의견이 없습니다.'}</p>
+              {interview.aiDraftBreakdown?.questionScores?.map((item) => (
+                <div key={item.index} className="rounded border border-[#dce1da] bg-white p-3">
+                  <div className="flex justify-between gap-2 text-xs font-bold"><span>문항 {item.index + 1} · {item.question}</span><span className="font-mono">{item.score}/{item.maxScore}</span></div>
+                  <p className="mt-2 text-xs text-[#59675f]">{item.rationale}</p>
+                  <p className="mt-1 text-[11px] text-[#77837b]">{item.responseTimeComment}</p>
                 </div>
-              )}
-            </form>
+              ))}
+              {!!interview.aiDraftBreakdown?.concerns?.length && <ul className="list-disc pl-5 text-xs text-[#75561f]">{interview.aiDraftBreakdown.concerns.map((item, index) => <li key={index}>{item}</li>)}</ul>}
+              <p className="text-xs font-semibold text-[#1c3127]">AI 판정: {(app.stage2FinalScore ?? interview.aiDraftScore ?? 0) >= 40 ? '2차 통과 권고' : '2차 미통과 권고'}</p>
+            </div>
           )}
-
-          {/* 심의관 2차 최종 점수 확정 폼 */}
-          {isBoardReviewer && interview.status === 'COMPLETED' && (
-            <form
-              onSubmit={handleFinalizeStage2}
-              className="mt-5 space-y-3 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4"
-            >
-              <h3 className="text-xs font-bold text-[#17201c]">
-                심의관 2명 이상 독립 채점 평균 확정 (50점 만점)
-              </h3>
-              <div className="grid gap-3 sm:grid-cols-4">
-                <div>
-                  <label htmlFor="s2-score" className="block text-xs font-semibold text-[#314038]">
-                    독립 채점 평균 (자동 계산)
-                  </label>
-                  <input
-                    id="s2-score"
-                    type="number"
-                    step="0.1"
-                    min={0}
-                    max={50}
-                    readOnly
-                    value={stage2Score}
-                    onChange={(e) => setStage2Score(e.target.value)}
-                    className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm outline-none focus:border-[#1c3127]"
-                  />
-                </div>
-                <div className="sm:col-span-3">
-                  <label htmlFor="s2-comment" className="block text-xs font-semibold text-[#314038]">
-                    2차 면접 심의 확정 의견 *
-                  </label>
-                  <input
-                    id="s2-comment"
-                    type="text"
-                    required
-                    value={stage2Comment}
-                    onChange={(e) => setStage2Comment(e.target.value)}
-                    placeholder="대화 로그 및 무결성 지표 검토 후 최종 점수 확정 사유를 입력하세요."
-                    className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-                  />
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={busy === 'stage2' || panelReviews.length < 2}
-                  className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c]"
-                >
-                  {busy === 'stage2' ? '확정 처리 중...' : panelReviews.length < 2 ? '심의관 2명 독립 채점 후 확정 가능' : '독립 채점 평균 확정 및 처장·부장 상신'}
-                </button>
-              </div>
-            </form>
-          )}
-        </section>
-      )}
-
-      {/* 최종 인가 결재 (처장 / 부장) 및 육본 인사보고 출력 */}
+          {/* 최종 인가 결재 (처장 / 부장) 및 육본 인사보고 출력 */}
       {(isFinalDecider || app.finalDecision) && (
         <section className="rounded-lg border border-[#dce1da] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ebeee9] pb-3">
