@@ -84,7 +84,7 @@ async function callOpenAiJson(systemPrompt: string, userPrompt: string, maxToken
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) throw new Error('AI_API_KEY가 설정되지 않았습니다.');
   const model = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini';
-  const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
+  const baseUrl = (process.env.AI_BASE_URL || 'https://apirouter.pleum.ai/v1').replace(/\/+$/, '');
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
@@ -102,7 +102,7 @@ async function callOpenAiJson(systemPrompt: string, userPrompt: string, maxToken
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => '');
-    throw new Error(`OpenAI 면접 AI 오류 (${response.status}): ${detail.slice(0, 500)}`);
+    throw new Error(`PleumRouter 면접 AI 오류 (${response.status}): ${detail.slice(0, 500)}`);
   }
   const data = await response.json();
   return parseObject(data.choices?.[0]?.message?.content);
@@ -158,7 +158,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
 }
 
 class DefaultInterviewEngine implements InterviewEngineProvider {
-  readonly providerName = process.env.AI_API_KEY ? 'openai-adaptive-interview' : 'fallback-interview';
+  readonly providerName = process.env.AI_API_KEY ? 'pleumrouter-adaptive-interview' : 'fallback-interview';
   readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini';
 
   async buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]> {
