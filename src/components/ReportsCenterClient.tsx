@@ -41,23 +41,6 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
     setStage1Feedback('');
   }, [selectedId, rows]);
 
-  async function saveStage1Edits() {
-    if (!selected) return;
-    setBusyStage1(true);
-    setStage1Feedback('');
-    try {
-      const response = await fetch('/api/applications/' + selected.application.id + '/stage1-edit', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scores: scores.map(Number), rationales: reasons }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'AI 평가 수정에 실패했습니다.');
-      window.location.reload();
-    } catch (error) {
-      setStage1Feedback(error instanceof Error ? error.message : '저장 중 오류가 발생했습니다.');
-    } finally { setBusyStage1(false); }
-  }
-
   async function decideStage1(authorize: boolean) {
     if (!selected) return;
     if (decisionComment.trim().length < 5) {
@@ -207,14 +190,14 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                 {([['징계 사항',5],['진급 신청 사유',10],['직무 수행 이력',10],['전입 후 업무 성과',15],['부대장 종합의견',10]] as [string,number][]).map(([label,max],index) => (
                   <div key={label} className="rounded border border-[#e3e7e0] p-3">
                     <div className="flex justify-between text-sm font-semibold"><label>{label}</label><span className="text-xs text-[#66736b]">최대 {max}점</span></div>
-                    <input type="number" min="0" max={max} step="0.5" value={scores[index]} onChange={e => setScores(old => old.map((v,i) => i===index ? e.target.value : v))} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
-                    <textarea rows={3} value={reasons[index]} onChange={e => setReasons(old => old.map((v,i) => i===index ? e.target.value : v))} placeholder="평가 근거" className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
+                    <input disabled type="number" min="0" max={max} step="0.5" value={scores[index]} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
+                    <textarea disabled rows={3} value={reasons[index]} placeholder="AI 평가 근거" className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm font-bold text-[#1c3127]">수정 총점: {scores.reduce((sum,v) => sum + (Number(v)||0),0).toFixed(1)} / 50점</p>
-                <button type="button" disabled={busyStage1} onClick={saveStage1Edits} className="rounded border border-[#1c3127] px-4 py-2 text-xs font-semibold text-[#1c3127] disabled:opacity-50">{busyStage1 ? '저장 중…' : '점수·근거 수정 저장'}</button>
+              <div className="rounded-md border border-[#dce4dc] bg-[#f8faf7] p-3">
+                <p className="text-sm font-bold text-[#1c3127]">AI 평가 합계: {selected.application.stage1AiDraft.suggestedTotal} / 50점</p>
+                <p className="mt-1 text-xs text-[#58665d]">평가 점수와 항목별 근거는 AI가 생성한 원본으로 보존됩니다. 심의관은 점수를 변경하지 않고 인가 또는 반려만 수행합니다.</p>
               </div>
               <div className="border-t border-[#ebeee9] pt-3">
                 <label className="text-xs font-semibold">최종 인가·반려 의견</label>
