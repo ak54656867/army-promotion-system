@@ -158,13 +158,24 @@ export async function POST(
     return NextResponse.json({ error: '면접 기록을 다시 불러오지 못했습니다. 재시도하면 저장된 답변부터 이어서 처리합니다.' }, { status: 503 });
   }
 
-  const evaluation = await engine.evaluateInterviewTranscript({
-    application,
-    messages: latestSession.messages,
-    questionsPlan: latestSession.questionsPlan,
-    pasteBlockCount: latestSession.pasteBlockCount,
-    tabSwitchCount: latestSession.tabSwitchCount,
-  });
+  let evaluation;
+  try {
+    evaluation = await engine.evaluateInterviewTranscript({
+      application,
+      messages: latestSession.messages,
+      questionsPlan: latestSession.questionsPlan,
+      pasteBlockCount: latestSession.pasteBlockCount,
+      tabSwitchCount: latestSession.tabSwitchCount,
+    });
+  } catch (error) {
+    console.error('[INTERVIEW] final AI evaluation threw unexpectedly', error);
+    const recoverableSession = await repo.getInterviewSessionByApplicationId(applicationId).catch(() => null);
+    return NextResponse.json({
+      error: '마지막 답변은 저장되었습니다. AI 최종 평가 처리 중 오류가 발생했습니다. 저장된 답변으로 재시도할 수 있습니다.',
+      evaluationPending: true,
+      session: recoverableSession ?? latestSession,
+    }, { status: 503 });
+  }
 
   // AI 채점 실패는 탈락이나 0점으로 처리하지 않는다. 세션은 진행 상태로 두고 재평가할 수 있게 한다.
   if (evaluation.breakdown.evaluationStatus === 'FAILED') {
@@ -175,24 +186,55 @@ export async function POST(
     }, { status: 503 });
   }
 
-  const { session: completedSession, application: updatedApp } =
-    await repo.completeInterviewSession({
+  let completion: Awaited<ReturnType<typeof repo.completeInterviewSession>>;
+  try {
+    completion = await repo.completeInterviewSession({
       user,
       applicationId,
       aiDraftScore: evaluation.score,
       aiDraftBreakdown: evaluation.breakdown,
       aiDraftSummary: evaluation.summary,
     });
+  } catch (error) {
+    console.error('[INTERVIEW] finalization failed after AI evaluation', error);
+    const [recoverableSession, recoverableApplication] = await Promise.all([
+      repo.getInterviewSessionByApplicationId(applicationId).catch(() => null),
+      repo.getApplicationById(applicationId).catch(() => null),
+    ]);
 
-  if (updatedApp.status === 'STAGE2_FAILED') {
-    await revokeAccountAfterPromotionFailure(
-      updatedApp.discordId,
-      `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
-      updatedApp.id,
-    );
+    // The database may have committed the completion before a later audit/log step failed.
+    if (recoverableSession?.status === 'COMPLETED' && recoverableApplication) {
+      return NextResponse.json({
+        session: recoverableSession,
+        application: recoverableApplication,
+        completed: true,
+      });
+    }
+
+    return NextResponse.json({
+      error: '모든 답변과 AI 평가 결과는 보존되었습니다. 면접 종료 저장 단계에서 오류가 발생했습니다. 입력을 다시 하지 말고 저장된 답변으로 재시도하세요.',
+      evaluationPending: true,
+      session: recoverableSession ?? latestSession,
+    }, { status: 503 });
   }
 
-  scheduleDiscordPromotionWebhook({
+  const { session: completedSession, application: updatedApp } = completion;
+
+  if (updatedApp.status === 'STAGE2_FAILED') {
+    try {
+      await revokeAccountAfterPromotionFailure(
+        updatedApp.discordId,
+        `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
+        updatedApp.id,
+      );
+    } catch (error) {
+      // A post-completion access-revocation failure must not turn a completed interview into HTTP 500.
+      console.error('[INTERVIEW] post-completion account access revocation failed', error);
+    }
+  }
+
+  try {
+    scheduleDiscordPromotionWebhook({
     eventTitle: '2차 웹 AI 구술 면접 응시 완료',
     applicationId: updatedApp.id,
     documentNumber: updatedApp.documentNumber,
@@ -221,7 +263,11 @@ export async function POST(
       `AI 가채점 합계: ${evaluation.score}/50점 (최종 확정 점수가 아님)`,
       evaluation.summary,
     ].join('\\n'),
-  });
+    });
+  } catch (error) {
+    // Discord notification is a side effect; it must never undo or hide a completed interview.
+    console.error('[INTERVIEW] post-completion Discord notification scheduling failed', error);
+  }
 
   return NextResponse.json({
     session: completedSession,
