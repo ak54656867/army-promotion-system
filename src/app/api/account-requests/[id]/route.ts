@@ -2,12 +2,21 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { ARMY_RANKS } from '@/lib/constants';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 
 export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
   const actor = await getCurrentUser();
   if (!actor) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   if (!['liaison', 'personnel_review_chief', 'department_head', 'director'].includes(actor.role)) {
     return NextResponse.json({ error: '가입 신청 승인 권한이 없습니다.' }, { status: 403 });
+  }
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', `account-admin:${actor.id}`);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 관리자에게 문의하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
   }
 
   const { id } = await context.params;
