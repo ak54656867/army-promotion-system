@@ -3,7 +3,7 @@ import type { PromotionApplication, Stage1AiDraft } from '@/types/domain';
 import type { Stage1EvaluatorProvider } from '@/lib/ai/types';
 import { AiProviderError, callOpenAiJson } from '@/lib/ai/openai-client';
 
-export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v3.2';
+export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v3.3';
 
 const SCORE_SCALES = {
   discipline: [0, 2, 3, 4, 5],
@@ -25,12 +25,12 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
     '신청자·지휘관의 주장은 검증된 사실이 아니라 미확인 주장으로 표시한다. 링크는 URL 제출 여부만 확인 가능하며 링크 내용을 열람·검증했다고 주장하지 않는다.',
     '자료 부족은 해당 항목의 근거 부족으로 반영하되, 동일한 증빙 부재를 여러 항목에서 반복 감점하지 않는다. 각 항목은 그 항목 고유의 역량과 실적을 평가하고, 공통 자료 누락은 reviewFlags/evidenceGaps에 한 번만 정리한다.',
     '자료 미제출을 위반 사실이나 허위 사실로 단정하지 않는다. 의심 정황은 반드시 "확인 필요"로 표현한다. 신청서 내부의 계급·날짜·직책·소속·보직 간 모순은 별도 대조해 reviewFlags에 기록한다.',
-    '징계 자료가 없거나 미입력이면 discipline=0, disciplineReviewHold=true로 한다. 이는 무징계도 징계 확정도 아니며 자료 확인 전 점수 보류라는 뜻이다.',
+    '징계 사항이 미기재·미입력인 경우에는 별도 감점 없이 discipline=5점 만점을 부여하고 disciplineReviewHold=false로 한다. 미기재를 징계 사실로 추정하지 않으며, 5점은 신청서에 징계 기록이 없다는 기준의 점수다. 징계 사항이 구체적으로 기재된 경우에만 그 내용과 처분 정도를 평가한다.',
     '지휘관 종합 의견은 제출된 commanderOpinionText만으로 독립 채점한다. 내용이 없으면 2점으로 제안하고 확인 필요를 남긴다. 기존 commanderOpinionScore는 사용하지 않는다.',
     '진급 계급의 격차와 상위 직책의 책임 수준을 고려하되 계급이 높다는 이유만으로 감점하지 않는다. 현재 계급에서 목표 계급까지의 지휘·참모·행정 역량이 자료로 입증되는지를 평가한다. 큰 진급 폭이면 목표 계급에 필요한 통솔 범위, 인원 관리, 작전·훈련 기획, 행정 책임의 구체적 근거를 확인한다.',
     '경력 목록에 고위 직책이 다수 포함되어도 직책명만으로 실경력이나 성과를 인정하지 않는다. 임명 시기, 복무 기간, 당시 계급, 실제 수행 기간·역할을 교차 확인한다. 입대일 이후의 시간과 맞지 않는 경력, 서로 겹치거나 현실적으로 설명이 필요한 직책은 허위로 단정하지 말고 연혁 확인 플래그를 남긴다.',
     '평가 기준:',
-    '1) 징계 기록 5점: 5 공식 기록으로 무징계 확인 / 4 과거 경미 처분 후 장기간 개선 확인 / 3 경미한 주의·경고 또는 개선 과정 확인 / 2 반복 주의·경고나 재발 확인 / 0 중대한 반복 위반으로 정상 직무 수행 곤란이 공식 자료로 확인됨. 자료 미제공은 반드시 0점+심의 보류이며 위반 확정이 아니다.',
+    '1) 징계 기록 5점: 징계 사항 미기재·미입력은 5점(감점 없음). 징계 사항이 기재된 경우 4 과거 경미 처분 후 장기간 개선 확인 / 3 경미한 주의·경고 또는 개선 과정 확인 / 2 반복 주의·경고나 재발 확인 / 0 중대한 반복 위반으로 정상 직무 수행 곤란이 공식 자료로 확인됨. 미기재만으로 징계 사실을 추정하지 않는다.',
     '2) 진급 신청 사유 10점: 10 목표 보직의 구체적 책임·실행계획과 본인의 입증된 역량이 연결됨 / 8 구체적 직무 사례와 기여가 연결됨 / 6 방향성은 있으나 실행 사례·상위 계급 역량 근거 부족 / 4 포부·활동 나열 위주 / 2 추상적이거나 직무 관련성이 거의 없음.',
     '3) 직무 수행 이력 10점: 10 관련 보직의 기간·책임·직접 수행이 구체적으로 확인됨 / 8 관련 실무·지휘 경험과 역할이 구체적 / 6 활동은 있으나 기간·역할·임명 근거 일부 부족 / 4 직책명·활동 단순 나열 / 2 관련 역할을 확인할 근거 거의 없음. 미검증 직책은 확인된 경력처럼 서술하지 않는다.',
     '4) 전입 후 업무 성과 15점: 15 본인 주도 실행과 전후 변화가 수치·사례·자료로 확인됨 / 12 구체적 성과와 본인 기여가 분명하나 일부 객관 자료 부족 / 9 성과 주장은 구체적이나 기여도·수치·검증 자료 부족 / 6 활동 또는 결과를 포괄적으로 나열 / 3 구체적 결과·변화 근거 거의 없음.',
@@ -113,8 +113,12 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
     const evidenceGaps = Array.isArray(parsed.evidenceGaps)
       ? parsed.evidenceGaps.filter((x): x is string => typeof x === 'string').slice(0, 12).map((x) => x.slice(0, 300))
       : [];
-    const disciplineReviewHold = parsed.disciplineReviewHold === true || !application.disciplineRecordNotes.trim();
-    if (!application.disciplineRecordNotes.trim()) reviewFlags.unshift('징계 기록 미입력: 무징계로 간주하지 말고 공식 기록을 확인해야 합니다.');
+    const disciplineMissing = !application.disciplineRecordNotes.trim();
+    if (disciplineMissing) {
+      scores.discipline = 5;
+      rationale.discipline = '신청서에 징계 사항이 기재되지 않아 별도 감점 없이 5점 만점을 부여했습니다. 미기재 자체를 징계 사실로 보지 않습니다.';
+    }
+    const disciplineReviewHold = disciplineMissing ? false : parsed.disciplineReviewHold === true;
     if (!application.commanderOpinionText.trim()) reviewFlags.push('지휘관 종합 의견 내용이 미입력 상태입니다. AI 제안 점수 2점은 임시값이며 담당자 확인이 필요합니다.');
     if (!application.evidenceLinks.length) evidenceGaps.push('제출된 증빙 링크가 없습니다. 성과 주장을 별도 확인해야 합니다.');
 
