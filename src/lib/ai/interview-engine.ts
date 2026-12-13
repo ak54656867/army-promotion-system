@@ -84,7 +84,7 @@ async function callOpenAiJson(systemPrompt: string, userPrompt: string, maxToken
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) throw new Error('AI_API_KEY가 설정되지 않았습니다.');
   const model = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini';
-  const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\\/+$/, '');
+  const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
