@@ -59,6 +59,8 @@ create table if not exists public.profiles (
   roblox_nickname text,
   discord_username text,
   discord_id text unique,
+  account_access_enabled boolean not null default true,
+  promotion_access_enabled boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
