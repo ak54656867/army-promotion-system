@@ -15,7 +15,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   const router = useRouter();
   const openApp = applications.find((a) => a.status === 'WHITELISTED');
 
-  const [serviceNumber, setServiceNumber] = useState('');
+  const [disciplineRecordNotes, setDisciplineRecordNotes] = useState('');
   const [enlistmentDate, setEnlistmentDate] = useState('');
   const [currentPosition, setCurrentPosition] = useState('');
   const [timeInGrade, setTimeInGrade] = useState('');
@@ -147,8 +147,9 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           applicationId: openApp.id,
-          serviceNumber,
+          serviceNumber: '',
           enlistmentDate,
+          disciplineRecordNotes,
           currentPosition,
           timeInGrade,
           serviceHistorySummary,
@@ -241,22 +242,8 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="app-service-num" className="block text-xs font-semibold text-[#314038]">
-                군번 / 식별번호 *
-              </label>
-              <input
-                id="app-service-num"
-                type="text"
-                required
-                placeholder="예: 23-10524"
-                value={serviceNumber}
-                onChange={(e) => setServiceNumber(e.target.value)}
-                className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-              />
-            </div>
-            <div>
               <label htmlFor="app-enlist-date" className="block text-xs font-semibold text-[#314038]">
-                임관 / 입대일 *
+                입대일 *
               </label>
               <input
                 id="app-enlist-date"
@@ -295,6 +282,21 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
                 className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
               />
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="app-discipline-record" className="block text-xs font-semibold text-[#314038]">
+              공식 징계·주의·경고 기록 (필수 확인)
+            </label>
+            <textarea
+              id="app-discipline-record"
+              rows={3}
+              value={disciplineRecordNotes}
+              onChange={(e) => setDisciplineRecordNotes(e.target.value)}
+              placeholder="공식 기록을 확인한 결과를 기재하세요. 예: 공식 징계·주의·경고 기록 없음(조회 기준일: YYYY-MM-DD) / 처분명·일자·조치 내용. 확인하지 못했다면 미확인으로 기재하세요."
+              className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
+            />
+            <p className="mt-1 text-[11px] text-[#68766e]">미입력은 무징계로 처리되지 않으며, AI가 징계 심의 확인 보류로 표시합니다.</p>
           </div>
 
           <div>
