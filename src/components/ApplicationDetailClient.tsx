@@ -14,7 +14,6 @@ import {
   Mic,
   Printer,
   ShieldAlert,
-  Sparkles,
   UserCheck,
 } from 'lucide-react';
 import type {
@@ -172,47 +171,6 @@ export function ApplicationDetailClient({
   );
 
   const reportText = generatePersonnelReportText(app, interview);
-
-  async function handleAiPrescore() {
-    setBusy('ai-prescore');
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/applications/${app.id}/ai-prescore`, {
-        method: 'POST',
-      });
-      const data = await res.json().catch(() => null);
-      if (!data) {
-        setFeedback({ type: 'err', text: `AI 서버가 올바른 응답을 반환하지 않았습니다. (HTTP ${res.status}) 잠시 후 다시 시도하세요.` });
-        return;
-      }
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || `AI 가채점 생성 실패 (${data.code || res.status})` });
-        return;
-      }
-      setApp(data.application);
-      setFeedback({
-        type: 'ok',
-        text: `1차 AI 가채점 초안(${data.draft.suggestedTotal}/50점)이 생성되었습니다. 심의관 검토 후 반영하세요.`,
-      });
-    } catch {
-      setFeedback({ type: 'err', text: 'AI 가채점 요청 중 네트워크 오류가 발생했습니다. 잠시 후 다시 시도하세요.' });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  function applyAiDraftToInputs() {
-    if (!app.stage1AiDraft) return;
-    const s = app.stage1AiDraft.suggestedScores;
-    setScoreDiscipline(String(s.discipline));
-    setScoreReason(String(s.reason));
-    setScoreDuty(String(s.dutyHistory));
-    setScoreAchievements(String(s.achievements));
-    setScoreCommanderOpinion(String(s.commanderOpinion));
-    if (!stage1Comment) {
-      setStage1Comment(`[AI 초안 검토 후 컨펌] ${app.stage1AiDraft.overallSummary}`);
-    }
-  }
 
   async function handleStage1Save(finalizeStage1: boolean) {
     const scoreInputs = [scoreDiscipline, scoreReason, scoreDuty, scoreAchievements, scoreCommanderOpinion];
@@ -634,20 +592,11 @@ export function ApplicationDetailClient({
                 1차 서류 심의 채점표 (50점 만점 · {STAGE1_PASS_CUTOFF}점 이상 2차 진출)
               </h2>
               <p className="mt-0.5 text-xs text-[#54625a]">
-                심의관 기준표 수동 채점 및 모듈화 AI 가채점(초안 생성 후 심의관 컨펌) 지원
+                신청서 제출 시 자동 생성된 AI 평가 결과와 항목별 근거를 확인하고 심의관이 최종 검토합니다.
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleAiPrescore}
-              disabled={busy === 'ai-prescore'}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#1c3127] bg-[#f4f7f5] px-3.5 py-2 text-xs font-semibold text-[#1c3127] hover:bg-[#e5ede8] disabled:opacity-50"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {busy === 'ai-prescore' ? 'AI 가채점 분석 중...' : 'AI 가채점 초안 생성'}
-            </button>
-          </div>
+         </div>
 
           {/* AI 가채점 초안 카드 */}
           {app.stage1AiDraft && (
@@ -662,14 +611,7 @@ export function ApplicationDetailClient({
                     ({app.stage1AiDraft.provider} / {app.stage1AiDraft.model})
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={applyAiDraftToInputs}
-                  className="rounded bg-[#1c3127] px-3 py-1 text-xs font-semibold text-white hover:bg-[#14241c]"
-                >
-                  초안 점수 입력란에 반영
-                </button>
-              </div>
+             </div>
               <p className="mt-2 text-xs leading-relaxed text-[#26382f]">
                 {app.stage1AiDraft.overallSummary}
               </p>
