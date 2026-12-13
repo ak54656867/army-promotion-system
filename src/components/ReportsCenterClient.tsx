@@ -109,7 +109,7 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
           최종 심의 인가 · 육본 인사보고 출력 센터
         </h1>
         <p className="mt-1 text-sm text-[#4a5750]">
-          2차 심의 완료 및 최종 인가 건의 육군본부 보고 문서를 생성·복사·다운로드할 수 있습니다.
+          1차 AI 평가 인가 대기, 2차 심의 완료 및 최종 인가 건의 육군본부 보고 문서를 생성·복사·다운로드할 수 있습니다.
         </p>
       </div>
 
@@ -127,7 +127,7 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
             <div className="space-y-2 pt-1">
               {rows.map(({ application: app }) => {
                 const total = Number(
-                  ((app.stage1Total || 0) + (app.stage2FinalScore || 0)).toFixed(1)
+                  (((app.stage1Total || app.stage1AiDraft?.suggestedTotal || 0)) + (app.stage2FinalScore || 0)).toFixed(1)
                 );
                 const isSelected = selected?.application.id === app.id;
                 return (
@@ -162,12 +162,12 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
             </div>
           </section>
 
-          {selected?.application.status === 'STAGE1_REVIEWING' && selected.application.stage1AiDraft && (
+          {selected?.application.stage1AiDraft && ['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(selected.application.status) && (
             <section className="space-y-4 rounded-lg border border-[#c8d5ca] bg-white p-5 xl:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebeee9] pb-3">
                 <div><h2 className="text-base font-bold text-[#17201c]">1차 AI 평가 최종 인가</h2>
                 <p className="mt-1 text-xs text-[#54625a]">처장·부장은 AI 점수와 항목별 평가 근거를 수정한 뒤 최종 인가 또는 반려할 수 있습니다.</p></div>
-                <span className="rounded bg-[#eef2ed] px-2 py-1 text-xs font-semibold">AI 최초 점수 {selected.application.stage1AiDraft.suggestedTotal}/50</span>
+                <span className="rounded bg-[#eef2ed] px-2 py-1 text-xs font-semibold">AI 평가 점수 {selected.application.stage1AiDraft.suggestedTotal}/50</span>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {([['징계 사항',5],['진급 신청 사유',10],['직무 수행 이력',10],['전입 후 업무 성과',15],['부대장 종합의견',10]] as [string,number][]).map(([label,max],index) => (
