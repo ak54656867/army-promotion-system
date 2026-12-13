@@ -71,6 +71,7 @@ export function ApplicationDetailClient({
     app.scoreAchievements !== null ? String(app.scoreAchievements) : ''
   );
   const [stage1Comment, setStage1Comment] = useState(app.stage1ReviewerComment);
+  const [stage1AuthorizationComment, setStage1AuthorizationComment] = useState('');
 
   // AI 평가가 비동기로 도착하면 심의관 점수 입력란에 자동 반영한다.
   // 이미 저장된 심의관 점수는 덮어쓰지 않는다.
@@ -186,55 +187,26 @@ export function ApplicationDetailClient({
 
   const reportText = generatePersonnelReportText(app, interview);
 
-  async function handleStage1Save(finalizeStage1: boolean) {
-    const scoreInputs = [scoreDiscipline, scoreReason, scoreDuty, scoreAchievements, scoreCommanderOpinion];
-    if (scoreInputs.some((value) => value.trim() === '') || stage1Comment.trim().length < 5) {
-      setFeedback({ type: 'err', text: '5개 항목의 점수와 심의관 종합 검토 의견을 모두 입력하세요.' });
-      return;
-    }
+  async function handleStage1Authorization(authorize: boolean) {
     setBusy('stage1');
     setFeedback(null);
     try {
       const res = await fetch(`/api/applications/${app.id}/stage1-score`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          disciplineRecordNotes: disciplineNotes,
-          scoreDiscipline: Number(scoreDiscipline),
-          scoreReason: Number(scoreReason),
-          scoreDutyHistory: Number(scoreDuty),
-          scoreAchievements: Number(scoreAchievements),
-          scoreCommanderOpinion: Number(scoreCommanderOpinion),
-          stage1ReviewerComment: stage1Comment,
-          finalizeStage1,
-        }),
+        body: JSON.stringify({ authorize, comment: stage1AuthorizationComment }),
       });
-      const data = await res.json().catch(() => null);
-      if (!data) {
-        setFeedback({ type: 'err', text: `서버가 올바른 응답을 반환하지 않았습니다. (HTTP ${res.status}) 새로고침 후 상태를 확인하세요.` });
-        if (res.status >= 500) {
-          const refreshed = await fetch(`/api/applications/${app.id}`, { cache: 'no-store' }).catch(() => null);
-          if (refreshed?.ok) {
-            const latest = await refreshed.json().catch(() => null);
-            if (latest?.application) setApp(latest.application);
-          }
-        }
-        return;
-      }
+      const data = await res.json();
       if (!res.ok) {
-        if (data.application) setApp(data.application);
-        setFeedback({ type: 'err', text: data.error || '1차 채점 저장 실패' });
+        setFeedback({ type: 'err', text: data.error || '1차 AI 평가 인가 처리 실패' });
         return;
       }
       setApp(data.application);
-      setFeedback({
-        type: 'ok',
-        text: finalizeStage1
-          ? `1차 심의 확정 완료 (${data.application.stage1Total}/50점). 상태가 갱신되었습니다.`
-          : '1차 채점 임시 저장이 완료되었습니다.',
-      });
+      setFeedback({ type: 'ok', text: authorize
+        ? (data.application.status === 'STAGE2_INTERVIEW_PENDING' ? '1차 AI 평가 인가 완료. 2차 면접이 개방되었습니다.' : 'AI 평가 기준 미달로 1차 미통과 처리되었습니다.')
+        : '1차 AI 평가 반려가 완료되었습니다.' });
     } catch {
-      setFeedback({ type: 'err', text: '1차 채점 저장 중 네트워크 오류가 발생했습니다.' });
+      setFeedback({ type: 'err', text: '1차 AI 평가 인가 중 네트워크 오류가 발생했습니다.' });
     } finally {
       setBusy(null);
     }
@@ -591,7 +563,7 @@ export function ApplicationDetailClient({
           )}
           {app.commanderOpinionScore !== null && (
             <p className="mt-3 border-t border-[#e3e7e0] pt-3 font-mono text-xs font-bold text-[#75561f]">
-              심의관 확정 점수: {app.commanderOpinionScore.toFixed(1)} / 10점
+              AI 평가 점수: {app.commanderOpinionScore.toFixed(1)} / 10점
             </p>
           )}
         </div>
@@ -644,9 +616,9 @@ export function ApplicationDetailClient({
               {isFinalDecider && app.status === 'STAGE1_REVIEWING' && (
                 <div className="space-y-3 rounded-md border border-[#d6ded8] bg-[#f8f9f7] p-4">
                   <label className="block text-xs font-semibold text-[#314038]">최종 인가·반려 의견 *</label>
-                  <textarea rows={2} value={stage1Comment} onChange={(e) => setStage1Comment(e.target.value)} placeholder="AI 평가 결과에 대한 최종 인가 또는 반려 사유를 입력하세요." className="w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
+                  <textarea rows={2} value={stage1AuthorizationComment} onChange={(e) => setStage1AuthorizationComment(e.target.value)} placeholder="AI 평가 결과에 대한 최종 인가 또는 반려 사유를 입력하세요." className="w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" disabled={busy === 'stage1' || stage1Comment.trim().length < 5} onClick={() => handleStage1Authorization(false)} className="rounded-md border border-rose-700 bg-white px-4 py-2 text-xs font-semibold text-rose-800 disabled:opacity-50">1차 평가 반려</button>
+                    <button type="button" disabled={busy === 'stage1' || stage1AuthorizationComment.trim().length < 5} onClick={() => handleStage1Authorization(false)} className="rounded-md border border-rose-700 bg-white px-4 py-2 text-xs font-semibold text-rose-800 disabled:opacity-50">1차 평가 반려</button>
                     <button type="button" disabled={busy === 'stage1' || stage1Comment.trim().length < 5} onClick={() => handleStage1Authorization(true)} className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">AI 1차 평가 최종 인가</button>
                   </div>
                 </div>
@@ -688,7 +660,7 @@ export function ApplicationDetailClient({
             </div>
           </div>
 
-          {/* AI 2차 채점 초안 */}
+          {/* AI 2차 정식 평가 */}
           {interview.aiDraftBreakdown && (
             <div className="mt-4 rounded-md border border-[#d6e0da] bg-[#f5f8f6] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
