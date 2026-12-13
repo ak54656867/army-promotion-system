@@ -5,6 +5,9 @@
   "compatibility_date": "2026-12-12",
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
+    "AI_BASE_URL": "https://apirouter.pleum.ai/v1",
+    "AI_INTERVIEW_MODEL": "gpt-4.1-mini",
+    "AI_STAGE1_MODEL": "gpt-4.1-mini",
     "NEXT_PUBLIC_APP_URL": "https://roka-personnel-command.kimroka.workers.dev",
     "NEXT_PUBLIC_DEMO_MODE": "false",
     "NEXT_PUBLIC_SUPABASE_URL": "https://ujbhszoiptjxsidvklvb.supabase.co"
