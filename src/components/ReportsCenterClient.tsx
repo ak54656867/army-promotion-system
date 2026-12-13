@@ -228,6 +228,37 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
             </section>
           )}
 
+          {selected && (
+            selected.application.status === 'APPROVED' &&
+            selected.application.finalDecision === 'APPROVED' &&
+            (
+              Number(selected.application.stage1Total || selected.application.stage1AiDraft?.suggestedTotal || 0) +
+              Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0)
+            ) < 70
+          ) && (
+            <section className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-5 xl:col-span-12">
+              <div>
+                <h2 className="text-base font-bold text-rose-900">기존 인가 오류 · 점수 기준 미달</h2>
+                <p className="mt-1 text-sm leading-6 text-rose-800">
+                  이 기록은 이미 승인 처리되어 있으나 진급 기준(1차 35점, 2차 40점, 총점 70점)을 충족하지 못했습니다.
+                  잘못 발급된 인가를 정정하려면 아래 사유를 입력하고 반려 처리하세요.
+                </p>
+              </div>
+              <p className="font-mono text-sm font-bold text-rose-900">
+                합산 {Number(selected.application.stage1Total || selected.application.stage1AiDraft?.suggestedTotal || 0) +
+                  Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0)} / 100점
+              </p>
+              <textarea rows={2} value={decisionComment} onChange={e => setDecisionComment(e.target.value)}
+                placeholder="기준 미달 승인 정정 사유를 5자 이상 입력하세요."
+                className="w-full rounded border border-rose-300 bg-white px-3 py-2 text-sm" />
+              {stage2Feedback && <p className="text-xs text-rose-800">{stage2Feedback}</p>}
+              <button type="button" disabled={busyStage2} onClick={() => decideStage2('REJECTED')}
+                className="rounded bg-rose-800 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                기존 잘못된 인가 취소 및 최종 반려
+              </button>
+            </section>
+          )}
+
           {selected && ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(selected.application.status) && (
             <section className="space-y-4 rounded-lg border border-[#c8d5ca] bg-white p-5 xl:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebeee9] pb-3">
