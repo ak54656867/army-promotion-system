@@ -43,7 +43,7 @@ export function ApplicationDetailClient({
   initialInterview,
 }: ApplicationDetailClientProps) {
   const [app, setApp] = useState<PromotionApplication>(initialApplication);
-  const [interview] = useState<InterviewSession | null>(initialInterview);
+  const [interview, setInterview] = useState<InterviewSession | null>(initialInterview);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -169,6 +169,18 @@ export function ApplicationDetailClient({
 
   const isBoardReviewer = canReviewStage1Or2(user.role);
   const isFinalDecider = canMakeFinalDecision(user.role);
+  const canRecoverInterview = Boolean(
+    isBoardReviewer &&
+    interview?.status === 'IN_PROGRESS' &&
+    interview.questionsPlan.length === 4 &&
+    [0, 1, 2, 3].every((index) =>
+      interview.messages.some((message) =>
+        message.questionIndex === index &&
+        message.sender === 'applicant' &&
+        message.messageType === 'answer'
+      )
+    )
+  );
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
 
   const liveStage1Sum = Number(
@@ -243,6 +255,30 @@ export function ApplicationDetailClient({
       setStage2Score(String(data.averageScore));
     } catch {
       setPanelFeedback('독립 채점 저장 중 네트워크 오류가 발생했습니다.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleRecoverInterview() {
+    if (!canRecoverInterview) return;
+    setBusy('interview-recovery');
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/interviews/${app.id}/complete`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (data.session) setInterview(data.session);
+      if (data.application) setApp(data.application);
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: data.error || '저장된 면접 기록의 AI 평가·종료 복구에 실패했습니다.' });
+        return;
+      }
+      setFeedback({
+        type: 'ok',
+        text: `저장된 면접 기록으로 AI 평가를 완료했습니다. AI 평가 ${data.session?.aiDraftScore ?? data.application?.stage2FinalScore ?? '확인 필요'}/50점 · 심의 상세를 새로고침해 결과를 확인하세요.`,
+      });
+    } catch {
+      setFeedback({ type: 'err', text: '면접 복구 요청 중 네트워크 오류가 발생했습니다. 기존 답변은 그대로 보존되며 재시도할 수 있습니다.' });
     } finally {
       setBusy(null);
     }
@@ -638,6 +674,16 @@ export function ApplicationDetailClient({
                 2차 웹 AI 구술 면접 기록 및 무결성 보고
               </h2>
             </div>
+            {canRecoverInterview && (
+              <button
+                type="button"
+                disabled={busy === 'interview-recovery'}
+                onClick={handleRecoverInterview}
+                className="rounded-md bg-[#8f6f32] px-3 py-2 text-xs font-semibold text-white hover:bg-[#775b26] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {busy === 'interview-recovery' ? '저장된 답변 AI 평가 중...' : '저장된 답변으로 면접 복구 및 AI 평가'}
+              </button>
+            )}
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
               <span
                 className={`rounded border px-2 py-0.5 ${
