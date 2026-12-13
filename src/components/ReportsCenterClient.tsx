@@ -191,9 +191,17 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
           {selected?.application.stage1AiDraft && ['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(selected.application.status) && (
             <section className="space-y-4 rounded-lg border border-[#c8d5ca] bg-white p-5 xl:col-span-12">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebeee9] pb-3">
-                <div><h2 className="text-base font-bold text-[#17201c]">1차 AI 평가 최종 인가</h2>
-                <p className="mt-1 text-xs text-[#54625a]">처장·부장은 AI 점수와 항목별 평가 근거를 수정한 뒤 최종 인가 또는 반려할 수 있습니다.</p></div>
+                <div><h2 className="text-base font-bold text-[#17201c]">1차 AI 평가 최종 인가 · 반려</h2>
+                <p className="mt-1 text-xs text-[#54625a]">AI 합격·불합격 권고 모두 처장·부장의 최종 인가 또는 판정 반려를 거쳐야 합니다. AI 점수만으로 자동 탈락시키지 않습니다.</p></div>
                 <span className="rounded bg-[#eef2ed] px-2 py-1 text-xs font-semibold">AI 평가 점수 {selected.application.stage1AiDraft.suggestedTotal}/50</span>
+              </div>
+              <div className={`rounded-md border p-3 text-sm ${selected.application.stage1AiDraft.suggestedTotal >= 35 ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900'}`}>
+                <strong>AI 판정 권고: {selected.application.stage1AiDraft.suggestedTotal >= 35 ? '합격 권고' : '불합격 권고'}</strong>
+                <p className="mt-1 text-xs leading-5">
+                  {selected.application.stage1AiDraft.suggestedTotal >= 35
+                    ? '기준 점수 35점 이상입니다. 인가하면 2차 구술 면접이 개방됩니다.'
+                    : '기준 점수 35점 미만입니다. 이 점수만으로 자동 탈락하지 않으며, 처장·부장이 불합격 권고를 인가해야 1차 미통과가 확정됩니다.'}
+                </p>
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {([['징계 사항',5],['진급 신청 사유',10],['직무 수행 이력',10],['전입 후 업무 성과',15],['부대장 종합의견',10]] as [string,number][]).map(([label,max],index) => (
@@ -213,8 +221,8 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                 <textarea rows={2} value={decisionComment} onChange={e => setDecisionComment(e.target.value)} placeholder="사유를 5자 이상 입력하세요." className="mt-1 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
                 {stage1Feedback && <p className="mt-2 text-xs text-rose-700">{stage1Feedback}</p>}
                 <div className="mt-3 flex gap-2">
-                  <button type="button" disabled={busyStage1} onClick={() => decideStage1(true)} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">1차 AI 평가 인가</button>
-                  <button type="button" disabled={busyStage1} onClick={() => decideStage1(false)} className="rounded border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">1차 AI 평가 반려</button>
+                  <button type="button" disabled={busyStage1} onClick={() => decideStage1(true)} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{selected.application.stage1AiDraft.suggestedTotal >= 35 ? 'AI 합격 권고 인가 · 2차 면접 개방' : 'AI 불합격 권고 인가 · 1차 미통과 확정'}</button>
+                  <button type="button" disabled={busyStage1} onClick={() => decideStage1(false)} className="rounded border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">AI 평가 판정 반려 · 재심사</button>
                 </div>
               </div>
             </section>
