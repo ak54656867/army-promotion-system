@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { AuthenticatedShell } from '@/components/AuthenticatedShell';
 import { ApplicationDetailClient } from '@/components/ApplicationDetailClient';
+import { LiaisonScoreView } from '@/components/LiaisonScoreView';
 import { canReviewStage1Or2 } from '@/lib/constants';
 import { getPromotionRepository } from '@/lib/repository';
 
@@ -41,8 +42,12 @@ export default async function ApplicationDetailPage({
           application.unitName === user.unitName;
         const isOwner =
           user.role === 'applicant' && application.discordId === user.discordId;
+        const liaisonWhitelists = user.role === 'liaison' ? await repo.listWhitelists(user) : [];
+        const isLiaisonOwner = user.role === 'liaison' && liaisonWhitelists.some(
+          (whitelist) => whitelist.id === application.whitelistId && whitelist.registeredBy === user.id
+        );
 
-        if (!isBoard && !isUnitCommander && !isOwner) {
+        if (!isBoard && !isUnitCommander && !isOwner && !isLiaisonOwner) {
           return (
             <div className="rounded-lg border border-rose-200 bg-white p-8 text-center">
               <h1 className="text-lg font-bold text-[#17201c]">열람 권한이 없습니다</h1>
@@ -57,6 +62,10 @@ export default async function ApplicationDetailPage({
               </Link>
             </div>
           );
+        }
+
+        if (isLiaisonOwner) {
+          return <LiaisonScoreView application={application} />;
         }
 
         const interview =
