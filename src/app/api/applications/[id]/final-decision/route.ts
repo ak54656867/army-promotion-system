@@ -30,13 +30,6 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  if (!['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(existing.status)) {
-    return NextResponse.json(
-      { error: '2차 AI 평가가 완료되어 최종 인가 대기 또는 기존 AI 미통과 상태인 건만 결재할 수 있습니다.' },
-      { status: 409 }
-    );
-  }
-
   const stage1Score = Number(existing.stage1Total || existing.stage1AiDraft?.suggestedTotal || 0);
   const interview = await repo.getInterviewSessionByApplicationId(id);
   const stage2Score = Number(existing.stage2FinalScore ?? interview?.aiDraftScore ?? 0);
@@ -52,6 +45,21 @@ export async function POST(
     return NextResponse.json(
       { error: parsed.error.issues[0]?.message ?? '최종 판정 입력값을 확인하세요.' },
       { status: 400 }
+    );
+  }
+
+  const correctingInvalidApproval =
+    existing.status === 'APPROVED' &&
+    existing.finalDecision === 'APPROVED' &&
+    !meetsPromotionCutoff &&
+    parsed.data.decision === 'REJECTED';
+  if (
+    !['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(existing.status) &&
+    !correctingInvalidApproval
+  ) {
+    return NextResponse.json(
+      { error: '2차 최종 인가 대기 건 또는 점수 기준 미달로 잘못 승인된 기존 기록만 결재할 수 있습니다.' },
+      { status: 409 }
     );
   }
 
