@@ -60,7 +60,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
 }
 
 class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
-  readonly providerName = 'openai';
+  readonly providerName = 'pleumrouter';
   readonly modelName: string;
   private readonly apiKey: string;
 
