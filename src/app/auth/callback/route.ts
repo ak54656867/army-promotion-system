@@ -24,6 +24,7 @@ function getDiscordIdentity(user: {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const origin = 'https://roka-personnel-command.kimroka.workers.dev';
+  const origin = 'https://roka-personnel-command.kimroka.workers.dev';
   const code = url.searchParams.get('code');
   if (!code) return NextResponse.redirect(new URL('/login?error=oauth_code_missing', origin));
 
