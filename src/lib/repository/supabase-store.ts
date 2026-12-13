@@ -292,8 +292,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
-        service_number: input.serviceNumber,
+        service_number: '',
         enlistment_date: input.enlistmentDate,
+        discipline_record_notes: input.disciplineRecordNotes,
         current_position: input.currentPosition,
         time_in_grade: input.timeInGrade,
         service_history_summary: input.serviceHistorySummary,
