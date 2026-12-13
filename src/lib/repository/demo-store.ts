@@ -1093,6 +1093,16 @@ export class DemoPromotionRepository implements PromotionRepository {
     const app = state.applications.find((a) => a.id === applicationId);
     if (!app) throw new Error('신청서를 찾을 수 없습니다.');
 
+    const interview = await this.getInterviewSessionByApplicationId(applicationId);
+    const stage1Score = Number(app.stage1Total || app.stage1AiDraft?.suggestedTotal || 0);
+    const stage2Score = Number(app.stage2FinalScore ?? interview?.aiDraftScore ?? 0);
+    const totalScore = Number((stage1Score + stage2Score).toFixed(1));
+    if (decision === 'APPROVED' && (
+      stage1Score < 35 || stage2Score < 40 || totalScore < 70
+    )) {
+      throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 35점, 2차 40점, 총점 70점입니다.`);
+    }
+
     const before = { status: app.status, finalDecision: app.finalDecision };
     const now = new Date().toISOString();
     app.finalDecision = decision;
