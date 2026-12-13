@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { canReviewStage1Or2 } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { getPromotionRepository } from '@/lib/repository';
 
@@ -24,9 +23,8 @@ export async function POST(
   }
 
   const isOwner = user.role === 'applicant' && user.promotionAccessEnabled !== false && application.discordId === user.discordId;
-  const isBoard = canReviewStage1Or2(user.role);
 
-  if (!isOwner && !isBoard) {
+  if (!isOwner) {
     return NextResponse.json(
       { error: '본인에게 배정된 2차 웹 AI 구술 면접만 응시할 수 있습니다.' },
       { status: 403 }
