@@ -31,6 +31,9 @@ export async function POST(
   if (!isOwner) {
     return NextResponse.json({ error: '면접 답변은 배정된 신청자 본인만 제출할 수 있습니다.' }, { status: 403 });
   }
+  if (session.status === 'COMPLETED') {
+    return NextResponse.json({ session, application, completed: true });
+  }
   if (application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
     return NextResponse.json({ error: '2차 면접 진행 상태가 아닙니다.' }, { status: 409 });
   }
@@ -77,7 +80,7 @@ export async function POST(
   const hasFollowUpAlready = lastFollowUpIndex >= 0;
   const answerAlreadySaved = existingAnswerIndex >= 0;
   let effectiveAnswer = answerAlreadySaved
-    ? session.messages[existingAnswerIndex].content.replace(/ \\[시간 만료 자동 제출\\]$/, '')
+    ? session.messages[existingAnswerIndex].content.replace(' [시간 만료 자동 제출]', '')
     : parsed.data.content;
 
   // 1. 해당 질문에 대한 답변이 아직 저장되지 않은 경우에만 한 번 기록한다.
