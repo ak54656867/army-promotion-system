@@ -4,10 +4,26 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-stage2-failed-enum-fix-v4';
+const CURRENT_UPDATE = '2026-12-13-liaison-score-balanced-ai-grading-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '신청자 점수 열람 및 AI 채점 균형 조정',
+    title: '육군연락망 본인 등록 건 점수 열람 · AI 평가 기준 완화',
+    category: '기능 추가 · 평가 기준 개선',
+    description: '육군연락망은 본인이 직접 등록한 진급 신청 건의 1차·2차 단계별 총점을 확인할 수 있으며, AI 채점은 면접 난도와 평가 역량을 유지하면서 과도한 감점을 줄이도록 조정했습니다.',
+    details: [
+      '육군연락망은 본인이 등록한 화이트리스트 대상자 신청 건에 한해 1차 서류 총점과 2차 구술 총점만 열람할 수 있습니다.',
+      '문항별 점수, 평가 근거, AI 분석 내용, 면접 답변 및 심의 의견은 공개하지 않습니다.',
+      '2차 AI 평가가 정상 완료되면 최종 심의관 확정 전에도 단계별 총점만 표시합니다.',
+      '1차 서류 평가는 외부 증빙 링크나 사소한 설명 누락만으로 과도하게 감점하지 않고, 실제 역할·기여·직무 연관성을 균형 있게 평가합니다.',
+      '2차 구술 면접의 질문 수준은 유지하며 핵심 판단이 타당한 답변은 세부 표현이나 일부 누락만으로 과도하게 감점하지 않도록 조정했습니다.',
+      '기존 신청서·면접 기록·평가 결과는 삭제하거나 초기화하지 않습니다.',
+    ],
+    icon: Sparkles,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 미통과 상태값 누락 수정',
