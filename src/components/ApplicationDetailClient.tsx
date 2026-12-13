@@ -72,6 +72,20 @@ export function ApplicationDetailClient({
   );
   const [stage1Comment, setStage1Comment] = useState(app.stage1ReviewerComment);
 
+  // AI 평가가 비동기로 도착하면 심의관 점수 입력란에 자동 반영한다.
+  // 이미 저장된 심의관 점수는 덮어쓰지 않는다.
+  useEffect(() => {
+    const draft = app.stage1AiDraft;
+    if (!draft) return;
+
+    if (app.scoreDiscipline === null) setScoreDiscipline(String(draft.suggestedScores.discipline));
+    if (app.scoreReason === null) setScoreReason(String(draft.suggestedScores.reason));
+    if (app.scoreDutyHistory === null) setScoreDuty(String(draft.suggestedScores.dutyHistory));
+    if (app.scoreAchievements === null) setScoreAchievements(String(draft.suggestedScores.achievements));
+    if (app.commanderOpinionScore === null) setScoreCommanderOpinion(String(draft.suggestedScores.commanderOpinion));
+    if (!app.stage1ReviewerComment?.trim()) setStage1Comment(draft.overallSummary.slice(0, 1800));
+  }, [app.stage1AiDraft?.generatedAt]);
+
   // 2차 최종 점수 확정 state
   const [stage2Score, setStage2Score] = useState<string>(
     app.stage2FinalScore !== null
@@ -135,7 +149,7 @@ export function ApplicationDetailClient({
       } catch {
         // A later poll can recover from transient network errors.
       }
-      if (attempts >= 12) {
+      if (attempts >= 60) {
         window.clearInterval(timer);
       }
     };
@@ -598,6 +612,17 @@ export function ApplicationDetailClient({
 
          </div>
 
+          {/* 자동 평가 처리 상태 */}
+          {!app.stage1AiDraft && ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status) && (
+            <div className="mt-4 flex items-start gap-3 rounded-md border border-[#d8e2da] bg-[#f6f9f6] p-4">
+              <Bot className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-[#1c3127]" />
+              <div>
+                <p className="text-xs font-bold text-[#1c3127]">AI가 1차 서류를 자동 평가하고 있습니다.</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#54625a]">평가가 완료되면 5개 항목의 점수와 각 점수의 산정 근거가 이 화면과 심의관 채점란에 자동으로 표시됩니다. 별도 가채점 실행은 필요하지 않습니다.</p>
+              </div>
+            </div>
+          )}
+
           {/* AI 가채점 초안 카드 */}
           {app.stage1AiDraft && (
             <div className="mt-4 rounded-md border border-[#cbd9d1] bg-[#f3f8f5] p-4">
@@ -707,6 +732,20 @@ export function ApplicationDetailClient({
                             <option key={score} value={score}>{score}점</option>
                           ))}
                         </select>
+                      </td>
+                    </tr>
+                    <tr className="bg-[#fbfcfa]">
+                      <td colSpan={5} className="px-4 pb-3 pt-1 text-[11px] leading-relaxed text-[#526258]">
+                        <span className="font-bold text-[#314038]">AI 평가 근거 · </span>
+                        {row.key === 'discipline'
+                          ? app.stage1AiDraft?.rationale.discipline
+                          : row.key === 'reason'
+                            ? app.stage1AiDraft?.rationale.reason
+                            : row.key === 'dutyHistory'
+                              ? app.stage1AiDraft?.rationale.dutyHistory
+                              : row.key === 'achievements'
+                                ? app.stage1AiDraft?.rationale.achievements
+                                : app.stage1AiDraft?.rationale.commanderOpinion}
                       </td>
                     </tr>
                   ))}
