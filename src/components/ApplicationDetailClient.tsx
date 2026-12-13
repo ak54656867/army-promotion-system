@@ -270,7 +270,7 @@ export function ApplicationDetailClient({
       if (data.session) setInterview(data.session);
       if (data.application) setApp(data.application);
       if (!res.ok) {
-        const diagnostic = [data.evaluationError, data.evaluationCode ? `오류 코드: ${data.evaluationCode}` : null, data.model ? `모델: ${data.model}` : null].filter(Boolean).join(' · ');
+        const diagnostic = [data.evaluationError ? `상세 원인: ${data.evaluationError}` : null, data.model ? `모델: ${data.model}` : null].filter(Boolean).join(' · ');
         setFeedback({ type: 'err', text: [data.error || '저장된 면접 기록의 AI 평가·종료 복구에 실패했습니다.', diagnostic].filter(Boolean).join(' | ') });
         return;
       }
