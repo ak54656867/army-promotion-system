@@ -94,7 +94,7 @@ export async function POST(request: Request) {
     ].filter(Boolean).join('\n');
 
     await sendDiscordPromotionWebhook({
-      eventTitle: '1차 진급 신청서 신규 접수 및 AI 평가',
+      eventTitle: '1차 진급 신청서 신규 접수 및 AI 정식 평가',
       applicationId: latest.id,
       documentNumber: latest.documentNumber,
       applicantRoblox: latest.robloxNickname,
@@ -105,7 +105,7 @@ export async function POST(request: Request) {
       status: latest.status,
       actorSummary: user.displayName + ' (' + ROLE_LABELS[user.role] + ')',
       summaryNote: aiDraft
-        ? '1차 서류 접수 및 AI 가채점이 완료되었습니다. AI 점수는 참고용이며 심의관이 검토·수정·확정해야 합니다.'
+        ? '1차 서류 접수 및 AI 정식 평가가 완료되었습니다. 인사심의처장 또는 인사참모부장의 최종 인가를 기다립니다.'
         : '1차 서류는 접수되었습니다. AI 자동평가에 실패하여 관리자 확인이 필요합니다.',
       applicationDetails,
       aiDraft,
