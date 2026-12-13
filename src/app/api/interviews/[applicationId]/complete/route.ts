@@ -52,6 +52,12 @@ export async function POST(
     pasteBlockCount: session.pasteBlockCount,
     tabSwitchCount: session.tabSwitchCount,
   });
+  if (evaluation.breakdown.evaluationStatus === 'FAILED') {
+    return NextResponse.json({
+      error: 'AI 2차 평가가 완료되지 않아 심사 결과를 확정하지 않았습니다. AI 연결 상태를 확인한 뒤 재시도하세요.',
+      evaluationError: evaluation.summary,
+    }, { status: 503 });
+  }
 
   const { session: completedSession, application: updatedApp } =
     await repo.completeInterviewSession({
@@ -63,7 +69,7 @@ export async function POST(
     });
 
   scheduleDiscordPromotionWebhook({
-    eventTitle: '2차 웹 AI 구술 면접 완료 및 채점 초안 생성',
+    eventTitle: updatedApp.status === 'FINAL_APPROVAL_PENDING' ? '2차 AI 평가 완료 · 최종 인가 대기' : '2차 AI 평가 완료 · 미통과',
     applicationId: updatedApp.id,
     documentNumber: updatedApp.documentNumber,
     applicantRoblox: updatedApp.robloxNickname,
@@ -73,7 +79,7 @@ export async function POST(
     targetRank: updatedApp.targetRank,
     status: updatedApp.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `AI 채점 초안 ${evaluation.score}/50점 생성 완료. 심의관 검토 및 점수 확정이 필요합니다. 면접 전문과 문항별 AI 가채점은 첨부 파일을 확인하세요.`,
+    summaryNote: `AI 2차 정식 평가 ${evaluation.score}/50점 완료. ${updatedApp.status === 'FINAL_APPROVAL_PENDING' ? '최종 인가 대기 상태입니다.' : 'AI 평가 기준 미달로 2차 미통과 처리되었습니다.'} 면접 전문과 문항별 평가 근거를 확인하세요.`,
     mentionReviewers: true,
     interviewReport: [
       '육군인사참모부 2차 구술 면접 기록',
@@ -86,10 +92,10 @@ export async function POST(
       '===== 질문 및 답변 전문 =====',
       ...completedSession.messages.map((m) => [`[문항 ${m.questionIndex + 1}] [${m.sender === 'ai' ? '면접관' : m.sender === 'applicant' ? '응시자' : '시스템'}] [${m.messageType}]`, m.content, m.elapsedSeconds === null ? '' : `응답 소요: ${m.elapsedSeconds}초`].filter(Boolean).join('\\n')),
       '',
-      '===== AI 문항별 가채점 =====',
+      '===== AI 문항별 정식 평가 =====',
       JSON.stringify(evaluation.breakdown, null, 2),
       '',
-      `AI 가채점 합계: ${evaluation.score}/50점 (최종 확정 점수가 아님)`,
+      `AI 최종 평가 합계: ${evaluation.score}/50점`,
       evaluation.summary,
     ].join('\\n'),
   });
