@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Copy, Download, FileSpreadsheet, Printer } from 'lucide-react';
 import type { InterviewSession, PromotionApplication } from '@/types/domain';
@@ -17,6 +17,66 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
   const [copied, setCopied] = useState(false);
 
   const selected = rows.find((r) => r.application.id === selectedId) ?? rows[0] ?? null;
+  const [scores, setScores] = useState<string[]>(['', '', '', '', '']);
+  const [reasons, setReasons] = useState<string[]>(['', '', '', '', '']);
+  const [decisionComment, setDecisionComment] = useState('');
+  const [busyStage1, setBusyStage1] = useState(false);
+  const [stage1Feedback, setStage1Feedback] = useState('');
+
+  useEffect(() => {
+    if (!selected) return;
+    const app = selected.application;
+    const draft = app.stage1AiDraft;
+    setScores([
+      String(app.scoreDiscipline ?? draft?.suggestedScores.discipline ?? ''),
+      String(app.scoreReason ?? draft?.suggestedScores.reason ?? ''),
+      String(app.scoreDutyHistory ?? draft?.suggestedScores.dutyHistory ?? ''),
+      String(app.scoreAchievements ?? draft?.suggestedScores.achievements ?? ''),
+      String(app.commanderOpinionScore ?? draft?.suggestedScores.commanderOpinion ?? ''),
+    ]);
+    setReasons(draft ? [draft.rationale.discipline, draft.rationale.reason, draft.rationale.dutyHistory, draft.rationale.achievements, draft.rationale.commanderOpinion] : ['', '', '', '', '']);
+    setDecisionComment('');
+    setStage1Feedback('');
+  }, [selectedId, rows]);
+
+  async function saveStage1Edits() {
+    if (!selected) return;
+    setBusyStage1(true);
+    setStage1Feedback('');
+    try {
+      const response = await fetch('/api/applications/' + selected.application.id + '/stage1-edit', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scores: scores.map(Number), rationales: reasons }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'AI 평가 수정에 실패했습니다.');
+      window.location.reload();
+    } catch (error) {
+      setStage1Feedback(error instanceof Error ? error.message : '저장 중 오류가 발생했습니다.');
+    } finally { setBusyStage1(false); }
+  }
+
+  async function decideStage1(authorize: boolean) {
+    if (!selected) return;
+    if (decisionComment.trim().length < 5) {
+      setStage1Feedback('인가·반려 사유를 5자 이상 입력하세요.');
+      return;
+    }
+    setBusyStage1(true);
+    setStage1Feedback('');
+    try {
+      const response = await fetch('/api/applications/' + selected.application.id + '/stage1-score', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorize, comment: decisionComment }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '1차 인가 처리에 실패했습니다.');
+      window.location.reload();
+    } catch (error) {
+      setStage1Feedback(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
+    } finally { setBusyStage1(false); }
+  }
+
   const reportText = selected
     ? generatePersonnelReportText(selected.application, selected.interview)
     : '';
@@ -101,6 +161,38 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
               })}
             </div>
           </section>
+
+          {selected?.application.status === 'STAGE1_REVIEWING' && selected.application.stage1AiDraft && (
+            <section className="space-y-4 rounded-lg border border-[#c8d5ca] bg-white p-5 xl:col-span-12">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebeee9] pb-3">
+                <div><h2 className="text-base font-bold text-[#17201c]">1차 AI 평가 최종 인가</h2>
+                <p className="mt-1 text-xs text-[#54625a]">처장·부장은 AI 점수와 항목별 평가 근거를 수정한 뒤 최종 인가 또는 반려할 수 있습니다.</p></div>
+                <span className="rounded bg-[#eef2ed] px-2 py-1 text-xs font-semibold">AI 최초 점수 {selected.application.stage1AiDraft.suggestedTotal}/50</span>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {([['징계 사항',5],['진급 신청 사유',10],['직무 수행 이력',10],['전입 후 업무 성과',15],['부대장 종합의견',10]] as [string,number][]).map(([label,max],index) => (
+                  <div key={label} className="rounded border border-[#e3e7e0] p-3">
+                    <div className="flex justify-between text-sm font-semibold"><label>{label}</label><span className="text-xs text-[#66736b]">최대 {max}점</span></div>
+                    <input type="number" min="0" max={max} step="0.5" value={scores[index]} onChange={e => setScores(old => old.map((v,i) => i===index ? e.target.value : v))} className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
+                    <textarea rows={3} value={reasons[index]} onChange={e => setReasons(old => old.map((v,i) => i===index ? e.target.value : v))} placeholder="평가 근거" className="mt-2 w-full rounded border border-[#cfd7ce] px-3 py-2 text-xs" />
+                  </div>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm font-bold text-[#1c3127]">수정 총점: {scores.reduce((sum,v) => sum + (Number(v)||0),0).toFixed(1)} / 50점</p>
+                <button type="button" disabled={busyStage1} onClick={saveStage1Edits} className="rounded border border-[#1c3127] px-4 py-2 text-xs font-semibold text-[#1c3127] disabled:opacity-50">{busyStage1 ? '저장 중…' : '점수·근거 수정 저장'}</button>
+              </div>
+              <div className="border-t border-[#ebeee9] pt-3">
+                <label className="text-xs font-semibold">최종 인가·반려 의견</label>
+                <textarea rows={2} value={decisionComment} onChange={e => setDecisionComment(e.target.value)} placeholder="사유를 5자 이상 입력하세요." className="mt-1 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
+                {stage1Feedback && <p className="mt-2 text-xs text-rose-700">{stage1Feedback}</p>}
+                <div className="mt-3 flex gap-2">
+                  <button type="button" disabled={busyStage1} onClick={() => decideStage1(true)} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">1차 AI 평가 인가</button>
+                  <button type="button" disabled={busyStage1} onClick={() => decideStage1(false)} className="rounded border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">1차 AI 평가 반려</button>
+                </div>
+              </div>
+            </section>
+          )}
 
           <section className="rounded-lg border border-[#dce1da] bg-white p-5 xl:col-span-7">
             {selected && (
