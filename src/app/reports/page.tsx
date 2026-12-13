@@ -32,6 +32,7 @@ export default async function ReportsPage() {
         const reportable = allApps.filter((a) =>
           [
             'STAGE1_REVIEWING',
+            'STAGE1_SUBMITTED',
             'STAGE2_REVIEW_PENDING',
             'FINAL_APPROVAL_PENDING',
             'APPROVED',
