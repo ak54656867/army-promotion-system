@@ -23,7 +23,7 @@ export async function POST(
   const repo = getPromotionRepository();
   const existing = await repo.getApplicationById(id);
   if (!existing) return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
-  if (existing.status !== 'STAGE1_REVIEWING' || !existing.stage1AiDraft) {
+  if (!['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(existing.status) || !existing.stage1AiDraft) {
     return NextResponse.json({ error: 'AI 1차 평가가 완료되어 최종 인가 대기 중인 건만 처리할 수 있습니다.' }, { status: 409 });
   }
 
