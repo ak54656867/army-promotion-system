@@ -270,7 +270,8 @@ export function ApplicationDetailClient({
       if (data.session) setInterview(data.session);
       if (data.application) setApp(data.application);
       if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || '저장된 면접 기록의 AI 평가·종료 복구에 실패했습니다.' });
+        const diagnostic = [data.evaluationError, data.evaluationCode ? `오류 코드: ${data.evaluationCode}` : null, data.model ? `모델: ${data.model}` : null].filter(Boolean).join(' · ');
+        setFeedback({ type: 'err', text: [data.error || '저장된 면접 기록의 AI 평가·종료 복구에 실패했습니다.', diagnostic].filter(Boolean).join(' | ') });
         return;
       }
       setFeedback({
@@ -738,6 +739,14 @@ export function ApplicationDetailClient({
               {interview.aiDraftBreakdown.concerns.length > 0 && (
                 <p className="mt-1 text-xs text-[#8a4b24]">검토 사항: {interview.aiDraftBreakdown.concerns.join(' · ')}</p>
               )}
+            </div>
+          )}
+
+          {interview.aiDraftBreakdown?.evaluationStatus === 'FAILED' && (
+            <div className="mt-4 rounded-md border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-900">
+              <p className="font-bold">AI 평가 실패 상세</p>
+              <p className="mt-1 whitespace-pre-wrap">{interview.aiDraftBreakdown.concerns?.[0] || '실패 원인이 저장되지 않았습니다. 서버 로그에서 [AI] interview transcript evaluation failed 항목을 확인해야 합니다.'}</p>
+              <p className="mt-1 text-rose-800">이 상태는 0점 또는 불합격이 아닙니다. 원본 면접 기록은 유지됩니다.</p>
             </div>
           )}
 
