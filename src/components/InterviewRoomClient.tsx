@@ -54,6 +54,7 @@ export function InterviewRoomClient({
   const [secondsLeft, setSecondsLeft] = useState<number>(currentLimit);
   const questionStartRef = useRef<number>(0);
   const autoSubmittedRef = useRef<boolean>(false);
+  const submitInFlightRef = useRef<boolean>(false);
 
   useEffect(() => {
     if (session?.status === 'IN_PROGRESS') {
@@ -126,7 +127,7 @@ export function InterviewRoomClient({
 
   const submitAnswer = useCallback(
     async (timedOut = false) => {
-      if (!canStartInterview || !session || session.status !== 'IN_PROGRESS' || sending) return;
+      if (!canStartInterview || !session || session.status !== 'IN_PROGRESS' || sending || submitInFlightRef.current) return;
       const elapsedSeconds = Math.max(
         1,
         Math.round((Date.now() - questionStartRef.current) / 1000)
@@ -144,6 +145,7 @@ export function InterviewRoomClient({
         return;
       }
 
+      submitInFlightRef.current = true;
       setSending(true);
       setError(null);
       try {
@@ -180,6 +182,7 @@ export function InterviewRoomClient({
       } catch {
         setError('네트워크 오류가 발생했습니다.');
       } finally {
+        submitInFlightRef.current = false;
         setSending(false);
       }
     },
