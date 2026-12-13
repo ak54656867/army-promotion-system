@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-stage1-generated-total-fix';
+const CURRENT_UPDATE = '2026-12-13-interview-owner-start-only';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 면접 권한 수정',
+    title: '구술 면접 시작 권한 분리',
+    category: '권한 보안 · 오류 수정',
+    description: '심의관 열람 권한과 응시자 면접 시작 권한을 분리해, 심의 담당자가 신청자 대신 면접을 개시할 수 있던 문제를 수정했습니다.',
+    details: [
+      '2차 웹 AI 구술 면접 시작은 해당 진급 신청서에 연결된 신청자 본인 계정에서만 가능합니다.',
+      '심의관·처장·인사참모부장은 면접 심의 자료를 열람할 수 있지만 응시자 대신 면접을 시작할 수 없습니다.',
+      '화면의 시작 버튼 표시뿐 아니라 서버 API에서도 신청자 본인 여부와 진급 응시 권한을 확인합니다.',
+      '진급 응시 권한이 중지된 계정은 면접을 시작할 수 없습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '1차 AI 인가 오류 수정',
