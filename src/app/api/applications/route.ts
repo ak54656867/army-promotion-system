@@ -7,6 +7,7 @@ import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { submitApplicationSchema } from '@/lib/validators';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 
 export const maxDuration = 60;
 
@@ -35,6 +36,14 @@ export async function POST(request: Request) {
     );
   }
 
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `app-submit:${user.id}`, 3);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 잠시 후 다시 시도하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
   const body = await request.json().catch(() => null);
   const parsed = submitApplicationSchema.safeParse(body);
   if (!parsed.success) {
