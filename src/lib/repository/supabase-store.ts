@@ -942,7 +942,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
         status: decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
       })
       .eq('id', applicationId)
-      .in('status', ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'])
+      .in('status', decision === 'REJECTED'
+        ? ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED', 'APPROVED']
+        : ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'])
       .select('*')
       .single();
 
