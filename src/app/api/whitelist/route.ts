@@ -4,6 +4,7 @@ import { ARMY_RANKS, ARMY_UNITS, ROLE_LABELS } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { createWhitelistSchema } from '@/lib/validators';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -25,6 +26,14 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: '대상자 화이트리스트 등록 권한이 없습니다. (육군연락망 전용)' },
       { status: 403 }
+    );
+  }
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', `whitelist:${user.id}`);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 관리자에게 문의하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
     );
   }
 
