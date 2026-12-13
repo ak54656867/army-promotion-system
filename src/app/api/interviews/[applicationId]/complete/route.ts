@@ -60,24 +60,47 @@ export async function POST(
     }, { status: 503 });
   }
 
-  const { session: completedSession, application: updatedApp } =
-    await repo.completeInterviewSession({
+  let completion: Awaited<ReturnType<typeof repo.completeInterviewSession>>;
+  try {
+    completion = await repo.completeInterviewSession({
       user,
       applicationId,
       aiDraftScore: evaluation.score,
       aiDraftBreakdown: evaluation.breakdown,
       aiDraftSummary: evaluation.summary,
     });
-
-  if (updatedApp.status === 'STAGE2_FAILED') {
-    await revokeAccountAfterPromotionFailure(
-      updatedApp.discordId,
-      `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
-      updatedApp.id,
-    );
+  } catch (error) {
+    console.error('[INTERVIEW] reviewer recovery finalization failed', error);
+    const [latestSession, latestApplication] = await Promise.all([
+      repo.getInterviewSessionByApplicationId(applicationId).catch(() => null),
+      repo.getApplicationById(applicationId).catch(() => null),
+    ]);
+    if (latestSession?.status === 'COMPLETED' && latestApplication) {
+      return NextResponse.json({ session: latestSession, application: latestApplication, completed: true });
+    }
+    return NextResponse.json({
+      error: '저장된 답변은 보존되어 있습니다. AI 평가 또는 종료 저장 중 오류가 발생했습니다. 잠시 후 같은 복구 작업을 재시도하세요.',
+      evaluationPending: true,
+      session: latestSession ?? session,
+    }, { status: 503 });
   }
 
-  scheduleDiscordPromotionWebhook({
+  const { session: completedSession, application: updatedApp } = completion;
+
+  if (updatedApp.status === 'STAGE2_FAILED') {
+    try {
+      await revokeAccountAfterPromotionFailure(
+        updatedApp.discordId,
+        `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
+        updatedApp.id,
+      );
+    } catch (error) {
+      console.error('[INTERVIEW] reviewer recovery access revocation failed', error);
+    }
+  }
+
+  try {
+    scheduleDiscordPromotionWebhook({
     eventTitle: updatedApp.status === 'FINAL_APPROVAL_PENDING' ? '2차 AI 평가 완료 · 최종 인가 대기' : '2차 AI 평가 완료 · 미통과',
     applicationId: updatedApp.id,
     documentNumber: updatedApp.documentNumber,
@@ -107,7 +130,10 @@ export async function POST(
       `AI 최종 평가 합계: ${evaluation.score}/50점`,
       evaluation.summary,
     ].join('\\n'),
-  });
+    });
+  } catch (error) {
+    console.error('[INTERVIEW] reviewer recovery Discord notification scheduling failed', error);
+  }
 
-  return NextResponse.json({ session: completedSession, application: updatedApp });
+  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true });
 }
