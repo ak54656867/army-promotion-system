@@ -78,6 +78,10 @@ export async function POST(
     );
   }
 
+  const decidedTotalScore = Number(
+    ((updated.stage1Total || updated.stage1AiDraft?.suggestedTotal || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
+  );
+
   if (parsed.data.decision === 'REJECTED') {
     await revokeAccountAfterPromotionFailure(
       updated.discordId,
@@ -102,8 +106,8 @@ export async function POST(
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
     summaryNote:
       parsed.data.decision === 'APPROVED'
-        ? `최종 합산 ${totalScore}/100점 · 인가번호 ${updated.approvalSerial} 발급 완료. 육본 인사보고서 출력이 가능합니다.`
-        : `최종 합산 ${totalScore}/100점 · 최종 심의 반려 처리되었습니다.`,
+        ? `최종 합산 ${decidedTotalScore}/100점 · 인가번호 ${updated.approvalSerial} 발급 완료. 육본 인사보고서 출력이 가능합니다.`
+        : `최종 합산 ${decidedTotalScore}/100점 · 최종 심의 반려 처리되었습니다.`,
     useFinalChannel: true,
   });
 
