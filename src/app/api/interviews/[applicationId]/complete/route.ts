@@ -56,7 +56,9 @@ export async function POST(
   if (evaluation.breakdown.evaluationStatus === 'FAILED') {
     return NextResponse.json({
       error: 'AI 2차 평가가 완료되지 않아 심사 결과를 확정하지 않았습니다. AI 연결 상태를 확인한 뒤 재시도하세요.',
-      evaluationError: evaluation.summary,
+      evaluationError: evaluation.breakdown.concerns?.[0] ?? evaluation.summary,
+      evaluationCode: evaluation.breakdown.concerns?.[0]?.match(/AI 채점 실패: (.*)/)?.[1] ?? 'AI_EVALUATION_FAILED',
+      model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
     }, { status: 503 });
   }
 
