@@ -69,7 +69,22 @@ export default async function ApplicationDetailPage({
           const stage2AiScore = liaisonInterview?.aiDraftBreakdown?.evaluationStatus === 'COMPLETED'
             ? liaisonInterview.aiDraftScore
             : null;
-          return <LiaisonScoreView application={application} stage2AiScore={stage2AiScore} />;
+          return (
+            <LiaisonScoreView
+              summary={{
+                documentNumber: application.documentNumber,
+                robloxNickname: application.robloxNickname,
+                unitName: application.unitName,
+                currentRank: application.currentRank,
+                targetRank: application.targetRank,
+                status: application.status,
+                stage1Score: application.stage1AiDraft || application.stage1EvaluatedAt || application.stage1Total > 0
+                  ? application.stage1Total
+                  : null,
+                stage2Score: application.stage2FinalScore ?? stage2AiScore,
+              }}
+            />
+          );
         }
 
         const interview =
