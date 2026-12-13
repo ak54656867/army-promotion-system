@@ -45,7 +45,7 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
 
   if (status === 401 || status === 403) {
     return new AiProviderError(
-      'OpenAI API 인증에 실패했습니다. Cloudflare의 AI_API_KEY Secret이 올바른지, 해당 프로젝트에서 API 사용 권한이 있는지 확인하세요.',
+      'PleumRouter API 인증에 실패했습니다. Cloudflare의 AI_API_KEY Secret이 올바른지, 해당 프로젝트에서 API 사용 권한이 있는지 확인하세요.',
       'AI_AUTH_FAILED',
       { status },
     );
@@ -59,20 +59,20 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
   }
   if (status === 429) {
     return new AiProviderError(
-      'OpenAI 요청 한도 또는 사용량 한도에 도달했습니다. OpenAI 프로젝트의 결제·사용량 한도와 요청 제한을 확인한 뒤 다시 시도하세요.',
+      'PleumRouter 요청 한도 또는 사용량 한도에 도달했습니다. OpenAI 프로젝트의 결제·사용량 한도와 요청 제한을 확인한 뒤 다시 시도하세요.',
       'AI_RATE_LIMITED',
       { status, retryable: true },
     );
   }
   if (status >= 500 || status === 408 || status === 409) {
     return new AiProviderError(
-      'OpenAI 서비스가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도하세요.',
+      'PleumRouter 서비스가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도하세요.',
       'AI_PROVIDER_UNAVAILABLE',
       { status, retryable: true },
     );
   }
   return new AiProviderError(
-    'OpenAI 요청이 거부되었습니다. AI 모델 설정과 요청 형식을 확인하세요.',
+    'PleumRouter 요청이 거부되었습니다. AI 모델 설정과 요청 형식을 확인하세요.',
     providerCode || 'AI_REQUEST_REJECTED',
     { status },
   );
@@ -103,7 +103,8 @@ export async function callOpenAiJson(options: {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      const baseUrl = (process.env.AI_BASE_URL || 'https://apirouter.pleum.ai/v1').replace(/\\/+$/, '');
+      const response = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -136,7 +137,7 @@ export async function callOpenAiJson(options: {
 
       const payload: unknown = await response.json().catch(() => null);
       if (!payload || typeof payload !== 'object') {
-        throw new AiProviderError('OpenAI 응답을 읽을 수 없습니다. 잠시 후 다시 시도하세요.', 'AI_INVALID_PROVIDER_RESPONSE', { retryable: true });
+        throw new AiProviderError('PleumRouter 응답을 읽을 수 없습니다. 잠시 후 다시 시도하세요.', 'AI_INVALID_PROVIDER_RESPONSE', { retryable: true });
       }
 
       const data = payload as {
@@ -147,7 +148,7 @@ export async function callOpenAiJson(options: {
       };
       const choice = data.choices?.[0];
       if (!choice) {
-        throw new AiProviderError('OpenAI가 평가 결과를 반환하지 않았습니다.', 'AI_MISSING_CHOICE', { retryable: true });
+        throw new AiProviderError('PleumRouter가 평가 결과를 반환하지 않았습니다.', 'AI_MISSING_CHOICE', { retryable: true });
       }
       if (choice.finish_reason === 'length') {
         throw new AiProviderError('AI 응답이 길이 제한으로 중간에 잘렸습니다. 다시 시도하거나 평가 자료를 줄여주세요.', 'AI_OUTPUT_TRUNCATED', { retryable: true });
