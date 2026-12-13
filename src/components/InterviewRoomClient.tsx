@@ -29,6 +29,7 @@ export function InterviewRoomClient({
   const [answer, setAnswer] = useState('');
   const [starting, setStarting] = useState(false);
   const [sending, setSending] = useState(false);
+  const [answerProcessingPending, setAnswerProcessingPending] = useState(false);
   const [agreedRules, setAgreedRules] = useState(false);
   const [warningBanner, setWarningBanner] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -147,6 +148,7 @@ export function InterviewRoomClient({
 
       submitInFlightRef.current = true;
       setSending(true);
+      setAnswerProcessingPending(true);
       setError(null);
       try {
         const res = await fetch(`/api/interviews/${application.id}/message`, {
@@ -160,7 +162,7 @@ export function InterviewRoomClient({
         });
         const data = await res.json().catch(() => null);
         if (!data) {
-          setError(`서버 응답 오류 (HTTP ${res.status}). 새로고침 후 면접 진행 상태를 확인하세요.`);
+          setError(`서버 응답 오류 (HTTP ${res.status}). 답변 저장 여부를 확인한 뒤 같은 답변으로 재시도하세요.`);
           return;
         }
         if (!res.ok) {
@@ -174,13 +176,15 @@ export function InterviewRoomClient({
         }
         setSession(data.session);
         setAnswer('');
+        setAnswerProcessingPending(false);
         questionStartRef.current = Date.now();
         autoSubmittedRef.current = false;
         const nextQ =
           data.session.questionsPlan?.[data.session.currentQuestionIndex];
         setSecondsLeft(nextQ?.timeLimitSec ?? 150);
       } catch {
-        setError('네트워크 오류가 발생했습니다.');
+        setAnswerProcessingPending(true);
+        setError('네트워크 오류가 발생했습니다. 답변 저장 여부를 확인한 뒤 같은 답변으로 재시도하세요.');
       } finally {
         submitInFlightRef.current = false;
         setSending(false);
@@ -525,7 +529,7 @@ export function InterviewRoomClient({
             id="interview-answer"
             rows={4}
             value={answer}
-            disabled={sending || isCurrentAnswerAlreadySaved}
+            disabled={sending || isCurrentAnswerAlreadySaved || answerProcessingPending}
             onChange={(e) => setAnswer(e.target.value)}
             onPaste={handlePasteBlock}
             onKeyDown={handleKeyDown}
@@ -545,7 +549,7 @@ export function InterviewRoomClient({
               className="inline-flex items-center gap-2 rounded-md bg-[#1c3127] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14241c] disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              {sending ? 'AI 면접관 분석 중...' : isCurrentAnswerAlreadySaved ? '저장된 답변으로 AI 처리 재시도' : '답변 제출'}
+              {sending ? 'AI 면접관 분석 중...' : isCurrentAnswerAlreadySaved || answerProcessingPending ? '같은 답변으로 AI 처리 재시도' : '답변 제출'}
             </button>
           </div>
         </div>
