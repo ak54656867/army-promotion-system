@@ -22,6 +22,8 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
   const [decisionComment, setDecisionComment] = useState('');
   const [busyStage1, setBusyStage1] = useState(false);
   const [stage1Feedback, setStage1Feedback] = useState('');
+  const [busyStage2, setBusyStage2] = useState(false);
+  const [stage2Feedback, setStage2Feedback] = useState('');
 
   useEffect(() => {
     if (!selected) return;
@@ -75,6 +77,30 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
     } catch (error) {
       setStage1Feedback(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
     } finally { setBusyStage1(false); }
+  }
+
+  async function decideStage2(decision: 'APPROVED' | 'REJECTED') {
+    if (!selected) return;
+    if (decisionComment.trim().length < 5) {
+      setStage2Feedback('최종 인가·반려 사유를 5자 이상 입력하세요.');
+      return;
+    }
+    setBusyStage2(true);
+    setStage2Feedback('');
+    try {
+      const response = await fetch('/api/applications/' + selected.application.id + '/final-decision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, comment: decisionComment.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '2차 최종 인가 처리에 실패했습니다.');
+      window.location.reload();
+    } catch (error) {
+      setStage2Feedback(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
+    } finally {
+      setBusyStage2(false);
+    }
   }
 
   const reportText = selected
@@ -190,6 +216,38 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                   <button type="button" disabled={busyStage1} onClick={() => decideStage1(true)} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">1차 AI 평가 인가</button>
                   <button type="button" disabled={busyStage1} onClick={() => decideStage1(false)} className="rounded border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">1차 AI 평가 반려</button>
                 </div>
+              </div>
+            </section>
+          )}
+
+          {selected && ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(selected.application.status) && (
+            <section className="space-y-4 rounded-lg border border-[#c8d5ca] bg-white p-5 xl:col-span-12">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#ebeee9] pb-3">
+                <div>
+                  <h2 className="text-base font-bold text-[#17201c]">2차 AI 평가 최종 인가 · 반려</h2>
+                  <p className="mt-1 text-xs text-[#54625a]">AI는 점수와 통과 권고만 제시합니다. 최종 진급 여부는 처장·부장이 직접 인가 또는 반려해야 합니다.</p>
+                </div>
+                <span className="rounded bg-[#eef2ed] px-2 py-1 text-xs font-semibold">
+                  2차 AI 점수 {selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? '평가 기록 없음'} / 50점
+                </span>
+              </div>
+              {selected.interview?.aiDraftSummary && (
+                <div className="rounded border border-[#e3e7e0] bg-[#fbfcfa] p-3 text-sm leading-6 text-[#46534b]">
+                  {selected.interview.aiDraftSummary}
+                </div>
+              )}
+              <div>
+                <label className="text-xs font-semibold">처장 / 부장 최종 인가·반려 의견 *</label>
+                <textarea rows={3} value={decisionComment} onChange={e => setDecisionComment(e.target.value)} placeholder="최종 인가 또는 반려 사유를 5자 이상 입력하세요." className="mt-1 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
+              </div>
+              {stage2Feedback && <p className="text-xs text-rose-700">{stage2Feedback}</p>}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={busyStage2} onClick={() => decideStage2('APPROVED')} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                  {busyStage2 ? '처리 중…' : '2차 최종 인가 및 발령번호 발급'}
+                </button>
+                <button type="button" disabled={busyStage2} onClick={() => decideStage2('REJECTED')} className="rounded border border-rose-300 px-4 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">
+                  2차 최종 반려
+                </button>
               </div>
             </section>
           )}
