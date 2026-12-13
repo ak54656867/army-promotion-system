@@ -32,6 +32,7 @@ begin
       'STAGE2_INTERVIEW_PENDING',     -- 1차 통과 / 2차 AI 구술 면접 대기
       'STAGE2_INTERVIEW_IN_PROGRESS', -- 2차 AI 구술 면접 진행 중
       'STAGE2_REVIEW_PENDING',        -- 2차 면접 종료 / 심의관 최종 채점 대기
+      'STAGE2_FAILED',                -- 2차 AI 평가 미통과
       'FINAL_APPROVAL_PENDING',       -- 최종 심의 점수 확정 / 처장·부장 인가 대기
       'APPROVED',                     -- 최종 인가 승인
       'REJECTED'                      -- 최종 반려
