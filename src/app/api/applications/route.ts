@@ -59,8 +59,8 @@ export async function POST(request: Request) {
     }
 
     const applicationDetails = [
-      '군번/식별번호: ' + latest.serviceNumber,
-      '임관/입대일: ' + latest.enlistmentDate,
+      '입대일: ' + latest.enlistmentDate,
+      '공식 징계·주의·경고 기록: ' + (latest.disciplineRecordNotes || '미입력 — 공식 기록 확인 필요'),
       '현재 보직: ' + latest.currentPosition,
       '현 계급 복무 기간: ' + latest.timeInGrade,
       '누적 복무 및 보직 이력: ' + latest.serviceHistorySummary,
