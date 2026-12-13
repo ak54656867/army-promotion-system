@@ -49,7 +49,6 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
     records: {
       disciplineRecordNotes: application.disciplineRecordNotes || null,
       commanderOpinionText: application.commanderOpinionText || null,
-      commanderOpinionScore: application.commanderOpinionScore,
     },
     application: {
       promotionReason: application.promotionReason,
