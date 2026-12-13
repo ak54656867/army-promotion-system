@@ -37,7 +37,7 @@ export default async function ReportsPage() {
             'FINAL_APPROVAL_PENDING',
             'APPROVED',
             'REJECTED',
-          ].includes(a.status)
+          ].includes(a.status) && (a.status !== 'STAGE1_SUBMITTED' || Boolean(a.stage1AiDraft))
         );
 
         const rows = await Promise.all(
