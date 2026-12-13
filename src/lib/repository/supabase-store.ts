@@ -100,7 +100,7 @@ function mapApplication(row: any): PromotionApplication {
     scoreReason: row.score_reason !== null ? Number(row.score_reason) : null,
     scoreDutyHistory: row.score_duty_history !== null ? Number(row.score_duty_history) : null,
     scoreAchievements: row.score_achievements !== null ? Number(row.score_achievements) : null,
-    stage1Total: Number(row.stage1_total || stage1AiDraft?.suggestedTotal || 0),
+    stage1Total: Number(disciplineMissing && stage1AiDraft ? stage1AiDraft.suggestedTotal : (row.stage1_total || stage1AiDraft?.suggestedTotal || 0)),
     stage1ReviewerComment: row.stage1_reviewer_comment ?? '',
     stage1AiDraft,
     stage1EvaluatedByName: row.stage1_evaluated_by_name,
