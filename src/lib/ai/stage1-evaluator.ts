@@ -76,7 +76,8 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
   async evaluateStage1(application: PromotionApplication): Promise<Stage1AiDraft> {
     const prompts = buildStage1EvaluationPrompt(application);
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\\/+$/, '');
+    const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify({
@@ -164,7 +165,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
 export function getStage1Evaluator(): Stage1EvaluatorProvider {
   const apiKey = process.env.AI_API_KEY;
-  const model = process.env.AI_STAGE1_MODEL || 'gpt-4.1';
+  const model = process.env.AI_STAGE1_MODEL || 'gpt-4.1-mini';
   if (apiKey) return new OpenAiStage1Evaluator(apiKey, model);
   throw new Error('AI_API_KEY 설정이 필요합니다.');
 }
