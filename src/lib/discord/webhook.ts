@@ -37,6 +37,23 @@ export function scheduleDiscordPromotionWebhook(payload: DiscordNotificationPayl
 export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPayload): Promise<{ sent: boolean; reason?: string }> {
   const webhookUrl = (payload.useFinalChannel && process.env.DISCORD_FINAL_APPROVAL_WEBHOOK_URL) || process.env.DISCORD_WEBHOOK_URL;
   if (!webhookUrl || webhookUrl.includes('your-webhook-id')) return { sent: false, reason: 'DISCORD_WEBHOOK_URL 미설정' };
+  let parsedWebhookUrl: URL;
+  try {
+    parsedWebhookUrl = new URL(webhookUrl);
+  } catch {
+    return { sent: false, reason: 'Discord Webhook URL 형식이 올바르지 않습니다.' };
+  }
+  if (
+    parsedWebhookUrl.protocol !== 'https:' ||
+    parsedWebhookUrl.hostname.toLowerCase() !== 'discord.com' ||
+    parsedWebhookUrl.username ||
+    parsedWebhookUrl.password ||
+    parsedWebhookUrl.search ||
+    parsedWebhookUrl.hash ||
+    !/^\/api\/webhooks\/\d{15,22}\/[A-Za-z0-9._-]+$/.test(parsedWebhookUrl.pathname)
+  ) {
+    return { sent: false, reason: 'Discord 공식 Webhook 주소만 사용할 수 있습니다.' };
+  }
 
   // Discord 알림의 이동 링크는 운영 중인 Cloudflare Workers 서비스 주소로 고정합니다.
   // NEXT_PUBLIC_APP_URL 환경변수에 예전 netlify/preview 주소가 남아 있어도 잘못된 링크가 발송되지 않습니다.
