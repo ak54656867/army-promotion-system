@@ -739,20 +739,60 @@ export class DemoPromotionRepository implements PromotionRepository {
     if (!app) throw new Error('진급 신청 문서를 찾을 수 없습니다.');
 
     app.stage1AiDraft = draft;
+    app.scoreDiscipline = draft.suggestedScores.discipline;
+    app.scoreReason = draft.suggestedScores.reason;
+    app.scoreDutyHistory = draft.suggestedScores.dutyHistory;
+    app.scoreAchievements = draft.suggestedScores.achievements;
+    app.commanderOpinionScore = draft.suggestedScores.commanderOpinion;
+    app.stage1Total = draft.suggestedTotal;
+    app.stage1ReviewerComment = draft.overallSummary;
+    app.stage1EvaluatedByName = 'AI 자동 심사관';
+    app.stage1EvaluatedAt = draft.generatedAt;
+    app.status = 'STAGE1_REVIEWING';
     app.updatedAt = new Date().toISOString();
 
+    await this.appendAuditLog({
+      actorId: null,
+      actorName: 'AI 자동 심사관',
+      actorRole: 'personnel_review_officer',
+      targetType: 'application',
+      targetId: app.id,
+      action: 'STAGE1_AI_EVALUATION_COMPLETED',
+      summary: `${app.documentNumber} AI 1차 정식 평가 완료 (${draft.suggestedTotal}/50점, 인가 대기)`,
+      beforeData: null,
+      afterData: { suggestedTotal: draft.suggestedTotal, provider: draft.provider, promptVersion: draft.promptVersion, confidence: draft.confidence },
+    });
+
+    return { ...app };
+  }
+
+  async approveStage1AiEvaluation(
+    user: UserProfile,
+    applicationId: string,
+    authorize: boolean,
+    comment: string
+  ): Promise<PromotionApplication> {
+    const state = getState();
+    const app = state.applications.find((item) => item.id === applicationId);
+    if (!app || app.status !== 'STAGE1_REVIEWING' || !app.stage1AiDraft) {
+      throw new Error('AI 1차 평가가 완료되어 인가 대기 중인 신청서만 처리할 수 있습니다.');
+    }
+    const beforeStatus = app.status;
+    app.status = authorize
+      ? (app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
+      : 'STAGE1_FAILED';
+    app.updatedAt = new Date().toISOString();
     await this.appendAuditLog({
       actorId: user.id,
       actorName: user.displayName,
       actorRole: user.role,
       targetType: 'application',
       targetId: app.id,
-      action: 'STAGE1_AI_PRESCORE_GENERATED',
-      summary: `${app.documentNumber} 1차 AI 가채점 초안 생성 (${draft.suggestedTotal}/50점, ${draft.provider})`,
-      beforeData: null,
-      afterData: { suggestedTotal: draft.suggestedTotal, provider: draft.provider },
+      action: authorize ? 'STAGE1_AI_RESULT_AUTHORIZED' : 'STAGE1_AI_RESULT_REJECTED',
+      summary: `${app.documentNumber} AI 1차 평가 ${authorize ? '인가' : '반려'} (${app.stage1Total}/50점): ${comment}`,
+      beforeData: { status: beforeStatus },
+      afterData: { status: app.status, aiScore: app.stage1Total, authorizationComment: comment },
     });
-
     return { ...app };
   }
 
