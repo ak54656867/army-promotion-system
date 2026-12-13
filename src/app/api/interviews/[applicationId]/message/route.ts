@@ -158,7 +158,7 @@ export async function POST(
     return NextResponse.json({ error: '면접 기록을 다시 불러오지 못했습니다. 재시도하면 저장된 답변부터 이어서 처리합니다.' }, { status: 503 });
   }
 
-  let evaluation;
+  let evaluation: Awaited<ReturnType<ReturnType<typeof getInterviewEngine>['evaluateInterviewTranscript']>>;
   try {
     evaluation = await engine.evaluateInterviewTranscript({
       application,
