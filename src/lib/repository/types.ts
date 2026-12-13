@@ -89,6 +89,12 @@ export interface PromotionRepository {
     applicationId: string,
     draft: Stage1AiDraft
   ): Promise<PromotionApplication>;
+  approveStage1AiEvaluation(
+    user: UserProfile,
+    applicationId: string,
+    authorize: boolean,
+    comment: string
+  ): Promise<PromotionApplication>;
 
   saveStage1Score(
     user: UserProfile,
