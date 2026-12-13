@@ -985,6 +985,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     const session = state.interviews.find((s) => s.applicationId === applicationId);
     if (!session) throw new Error('면접 세션을 찾을 수 없습니다.');
 
+    if (session.integrityEvents.length >= 500) throw new Error('면접 무결성 이벤트 최대 보관 한도에 도달했습니다.');
     session.integrityEvents.push(event);
     if (event.type === 'PASTE_BLOCKED') {
       session.pasteBlockCount += 1;
