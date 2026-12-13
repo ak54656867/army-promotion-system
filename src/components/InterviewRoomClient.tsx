@@ -35,6 +35,21 @@ export function InterviewRoomClient({
 
   const currentQuestion = session?.questionsPlan[session.currentQuestionIndex] ?? null;
   const currentLimit = currentQuestion?.timeLimitSec ?? session?.questionTimeLimitSec ?? 150;
+  const isCurrentAnswerAlreadySaved = (() => {
+    if (!session || session.status !== 'IN_PROGRESS') return false;
+    let lastPromptIndex = -1;
+    for (let index = 0; index < session.messages.length; index += 1) {
+      const message = session.messages[index];
+      if (message.questionIndex === session.currentQuestionIndex && message.sender === 'ai' &&
+        (message.messageType === 'question' || message.messageType === 'followup')) {
+        lastPromptIndex = index;
+      }
+    }
+    return lastPromptIndex >= 0 && session.messages.slice(lastPromptIndex + 1).some(
+      (message) => message.questionIndex === session.currentQuestionIndex &&
+        message.sender === 'applicant' && message.messageType === 'answer'
+    );
+  })();
 
   const [secondsLeft, setSecondsLeft] = useState<number>(currentLimit);
   const questionStartRef = useRef<number>(0);
@@ -52,7 +67,7 @@ export function InterviewRoomClient({
       type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR' | 'TIME_EXPIRED',
       detail: string
     ) => {
-      if (!canStartInterview || !session || session.status !== 'IN_PROGRESS') return;
+      if (!canStartInterview || !session || session.status !== 'IN_PROGRESS' || isCurrentAnswerAlreadySaved) return;
       try {
         const res = await fetch(`/api/interviews/${application.id}/integrity`, {
           method: 'POST',
@@ -80,12 +95,12 @@ export function InterviewRoomClient({
         // non-blocking telemetry
       }
     },
-    [application.id, canStartInterview, session]
+    [application.id, canStartInterview, isCurrentAnswerAlreadySaved, session]
   );
 
   // 탭 전환(visibilitychange) 및 창 포커스 이탈(blur) 실시간 감지
   useEffect(() => {
-    if (!canStartInterview || !session || session.status !== 'IN_PROGRESS') return;
+    if (!canStartInterview || !session || session.status !== 'IN_PROGRESS' || isCurrentAnswerAlreadySaved) return;
 
     const handleVisibility = () => {
       if (document.hidden) {
@@ -107,7 +122,7 @@ export function InterviewRoomClient({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [canStartInterview, session, logIntegrity]);
+  }, [canStartInterview, isCurrentAnswerAlreadySaved, session, logIntegrity]);
 
   const submitAnswer = useCallback(
     async (timedOut = false) => {
@@ -116,8 +131,9 @@ export function InterviewRoomClient({
         1,
         Math.round((Date.now() - questionStartRef.current) / 1000)
       );
-      const payloadText =
-        answer.trim().length >= 5
+      const payloadText = isCurrentAnswerAlreadySaved
+        ? '[저장된 답변 처리 재시도]'
+        : answer.trim().length >= 5
           ? answer.trim()
           : timedOut
             ? '(제한시간 만료로 미작성 자동 제출)'
@@ -146,6 +162,11 @@ export function InterviewRoomClient({
           return;
         }
         if (!res.ok) {
+          if (data.session) {
+            setSession(data.session);
+            setAnswer('');
+            autoSubmittedRef.current = true;
+          }
           setError(data.error || '답변 전송에 실패했습니다.');
           return;
         }
@@ -162,12 +183,12 @@ export function InterviewRoomClient({
         setSending(false);
       }
     },
-    [answer, application.id, canStartInterview, sending, session]
+    [answer, application.id, canStartInterview, isCurrentAnswerAlreadySaved, sending, session]
   );
 
   // 문항별 제한 시간 카운트다운 타이머
   useEffect(() => {
-    if (!canStartInterview || !session || session.status !== 'IN_PROGRESS') return;
+    if (!canStartInterview || !session || session.status !== 'IN_PROGRESS' || isCurrentAnswerAlreadySaved) return;
 
     const timer = window.setInterval(() => {
       setSecondsLeft((prev) => {
@@ -183,7 +204,7 @@ export function InterviewRoomClient({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [canStartInterview, session, submitAnswer]);
+  }, [canStartInterview, isCurrentAnswerAlreadySaved, session, submitAnswer]);
 
   async function handleStartInterview() {
     setStarting(true);
@@ -501,6 +522,7 @@ export function InterviewRoomClient({
             id="interview-answer"
             rows={4}
             value={answer}
+            disabled={sending || isCurrentAnswerAlreadySaved}
             onChange={(e) => setAnswer(e.target.value)}
             onPaste={handlePasteBlock}
             onKeyDown={handleKeyDown}
@@ -520,7 +542,7 @@ export function InterviewRoomClient({
               className="inline-flex items-center gap-2 rounded-md bg-[#1c3127] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14241c] disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
-              {sending ? 'AI 면접관 분석 중...' : '답변 제출'}
+              {sending ? 'AI 면접관 분석 중...' : isCurrentAnswerAlreadySaved ? '저장된 답변으로 AI 처리 재시도' : '답변 제출'}
             </button>
           </div>
         </div>
