@@ -33,12 +33,13 @@ export default async function ReportsPage() {
           [
             'STAGE1_REVIEWING',
             'STAGE1_SUBMITTED',
+            'STAGE1_FAILED',
             'STAGE2_REVIEW_PENDING',
             'STAGE2_FAILED',
             'FINAL_APPROVAL_PENDING',
             'APPROVED',
             'REJECTED',
-          ].includes(a.status) && (a.status !== 'STAGE1_SUBMITTED' || Boolean(a.stage1AiDraft))
+          ].includes(a.status)
         );
 
         const normalizedReportable = reportable.map((application) => {
