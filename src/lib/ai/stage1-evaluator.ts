@@ -76,7 +76,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
   async evaluateStage1(application: PromotionApplication): Promise<Stage1AiDraft> {
     const prompts = buildStage1EvaluationPrompt(application);
-    const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\\/+$/, '');
+    const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '');
     const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
