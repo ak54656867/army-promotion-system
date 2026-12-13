@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-stage1-fail-approval-v1';
+const CURRENT_UPDATE = '2026-12-13-final-cutoff-and-report-completeness-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '최종 진급 점수 기준 및 인사보고서 보완',
+    title: '총점 70점 미만 진급 인가 차단 · AI 평가 세부 내역 보고서 반영',
+    category: '중요 절차 수정 · 점수 검증',
+    description: '최종 인가 시 1차·2차 단계별 기준과 총점 70점 기준을 서버에서 검증하고, 인사보고서에 AI 세부 점수·평가 근거·면접 문항별 평가를 누락 없이 출력하도록 보완했습니다.',
+    details: [
+      '1차 35점 이상, 2차 40점 이상, 최종 합산 70점 이상을 모두 충족해야 진급 인가할 수 있습니다.',
+      '기준 미달 신청 건은 최종 인가 API에서 차단되며 반려 처리만 가능합니다.',
+      '기존 데이터에서 1차 세부 점수가 별도 칼럼에 저장되지 않았더라도 AI 평가 초안 점수와 근거를 보고서에 표시합니다.',
+      '2차 AI 종합 평가와 문항별 점수·평가 근거도 인사보고서에 포함합니다.',
+      '이미 잘못 인가된 기준 미달 기록은 보고서에 시스템 검증 경고를 표시해 재심이 필요함을 알립니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '1차 AI 불합격 권고 결재 절차 수정',
