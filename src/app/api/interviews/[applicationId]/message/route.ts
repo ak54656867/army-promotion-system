@@ -54,40 +54,64 @@ export async function POST(
     return NextResponse.json({ error: '현재 문항 정보를 찾을 수 없습니다.' }, { status: 400 });
   }
 
-  // 현재 문항에 이미 꼬리질문이 출제되었는지 확인
-  const hasFollowUpAlready = session.messages.some(
-    (m) => m.questionIndex === qIndex && m.messageType === 'followup'
-  );
+  // 현재 문항의 마지막 AI 질문(최초 질문 또는 꼬리질문) 이후 답변이 이미 저장됐는지 확인한다.
+  // HTTP 오류 후 재시도하더라도 동일 답변을 중복 저장하지 않고 중단된 처리를 이어간다.
+  let lastPromptIndex = -1;
+  let lastFollowUpIndex = -1;
+  for (let index = 0; index < session.messages.length; index += 1) {
+    const message = session.messages[index];
+    if (message.questionIndex !== qIndex) continue;
+    if (message.sender === 'ai' && (message.messageType === 'question' || message.messageType === 'followup')) {
+      lastPromptIndex = index;
+      if (message.messageType === 'followup') lastFollowUpIndex = index;
+    }
+  }
+  let existingAnswerIndex = -1;
+  for (let index = lastPromptIndex + 1; index < session.messages.length; index += 1) {
+    const message = session.messages[index];
+    if (message.questionIndex === qIndex && message.sender === 'applicant' && message.messageType === 'answer') {
+      existingAnswerIndex = index;
+    }
+  }
 
-  // 1. 응시자 답변 저장
-  await repo.appendInterviewMessage({
-    sessionId: session.id,
-    questionIndex: qIndex,
-    sender: 'applicant',
-    messageType: 'answer',
-    content: parsed.data.timedOut
-      ? `${parsed.data.content} [시간 만료 자동 제출]`
-      : parsed.data.content,
-    elapsedSeconds: parsed.data.elapsedSeconds,
-  });
+  const hasFollowUpAlready = lastFollowUpIndex >= 0;
+  const answerAlreadySaved = existingAnswerIndex >= 0;
+  let effectiveAnswer = answerAlreadySaved
+    ? session.messages[existingAnswerIndex].content.replace(/ \\[시간 만료 자동 제출\\]$/, '')
+    : parsed.data.content;
 
-  if (parsed.data.timedOut) {
-    await repo.recordIntegrityEvent(applicationId, {
-      type: 'TIME_EXPIRED',
+  // 1. 해당 질문에 대한 답변이 아직 저장되지 않은 경우에만 한 번 기록한다.
+  if (!answerAlreadySaved) {
+    await repo.appendInterviewMessage({
+      sessionId: session.id,
       questionIndex: qIndex,
-      timestamp: new Date().toISOString(),
-      detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
+      sender: 'applicant',
+      messageType: 'answer',
+      content: parsed.data.timedOut
+        ? `${parsed.data.content} [시간 만료 자동 제출]`
+        : parsed.data.content,
+      elapsedSeconds: parsed.data.elapsedSeconds,
     });
+
+    if (parsed.data.timedOut) {
+      await repo.recordIntegrityEvent(applicationId, {
+        type: 'TIME_EXPIRED',
+        questionIndex: qIndex,
+        timestamp: new Date().toISOString(),
+        detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
+      });
+    }
   }
 
   const engine = getInterviewEngine();
 
-  // 2-A. 꼬리질문 미출제 상태 -> 꼬리질문 발송
+  // 2-A. 꼬리질문 미출제 상태 -> 꼬리질문 발송.
+  // 이전 요청이 답변 저장 직후 실패했더라도 기존 답변을 사용해 이어서 처리한다.
   if (!hasFollowUpAlready) {
     const followUpText = await engine.generateFollowUpOrTransition({
       application,
       question: currentQ,
-      applicantAnswer: parsed.data.content,
+      applicantAnswer: effectiveAnswer,
       isFollowUpPhase: false,
       conversation: session.messages.filter((message) => message.questionIndex === qIndex),
     });
@@ -127,13 +151,26 @@ export async function POST(
 
   // 2-C. 마지막 문항 꼬리질문까지 완료 -> 면접 종료 및 AI 채점 초안 자동 생성
   const latestSession = await repo.getInterviewSessionByApplicationId(applicationId);
+  if (!latestSession) {
+    return NextResponse.json({ error: '면접 기록을 다시 불러오지 못했습니다. 재시도하면 저장된 답변부터 이어서 처리합니다.' }, { status: 503 });
+  }
+
   const evaluation = await engine.evaluateInterviewTranscript({
     application,
-    messages: latestSession?.messages ?? session.messages,
-    questionsPlan: session.questionsPlan,
-    pasteBlockCount: latestSession?.pasteBlockCount ?? session.pasteBlockCount,
-    tabSwitchCount: latestSession?.tabSwitchCount ?? session.tabSwitchCount,
+    messages: latestSession.messages,
+    questionsPlan: latestSession.questionsPlan,
+    pasteBlockCount: latestSession.pasteBlockCount,
+    tabSwitchCount: latestSession.tabSwitchCount,
   });
+
+  // AI 채점 실패는 탈락이나 0점으로 처리하지 않는다. 세션은 진행 상태로 두고 재평가할 수 있게 한다.
+  if (evaluation.breakdown.evaluationStatus === 'FAILED') {
+    return NextResponse.json({
+      error: '모든 면접 답변은 저장되었습니다. AI 최종 채점에 실패하여 면접 기록을 보존한 채 평가 재시도를 기다리고 있습니다.',
+      evaluationPending: true,
+      session: latestSession,
+    }, { status: 503 });
+  }
 
   const { session: completedSession, application: updatedApp } =
     await repo.completeInterviewSession({
