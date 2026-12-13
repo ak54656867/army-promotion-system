@@ -4,6 +4,7 @@ import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 
 export const maxDuration = 60;
 
@@ -67,6 +68,14 @@ export async function POST(
       aiDraftBreakdown: evaluation.breakdown,
       aiDraftSummary: evaluation.summary,
     });
+
+  if (updatedApp.status === 'STAGE2_FAILED') {
+    await revokeAccountAfterPromotionFailure(
+      updatedApp.discordId,
+      `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
+      updatedApp.id,
+    );
+  }
 
   scheduleDiscordPromotionWebhook({
     eventTitle: updatedApp.status === 'FINAL_APPROVAL_PENDING' ? '2차 AI 평가 완료 · 최종 인가 대기' : '2차 AI 평가 완료 · 미통과',
