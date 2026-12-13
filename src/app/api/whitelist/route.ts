@@ -11,6 +11,9 @@ export async function GET() {
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
+  if (user.role === 'applicant' && user.promotionAccessEnabled === false) {
+    return NextResponse.json({ error: '진급 신청 권한이 회수된 계정입니다.' }, { status: 403 });
+  }
 
   const repo = getPromotionRepository();
   const whitelists = await repo.listWhitelists(user);
