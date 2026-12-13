@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-stage2-human-authorization-required-v3';
+const CURRENT_UPDATE = '2026-12-13-stage2-human-authorization-required-v4';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
@@ -18,6 +18,7 @@ const updates = [
       '2차 AI 평가가 끝나면 점수와 AI 권고가 기준 점수 이상·미만과 관계없이 FINAL_APPROVAL_PENDING 상태로 저장됩니다.',
       '면접 기록 화면에 처장·부장 전용 2차 최종 인가·반려 입력란과 버튼을 표시합니다.',
       'AI 점수가 40점 미만이어도 자동 탈락·권한 회수하지 않고, 사람의 최종 인가 또는 반려를 기다립니다.',
+      '이전 버전에서 STAGE2_FAILED로 저장된 기존 면접도 심의관 화면에서 최종 인가 또는 반려를 처리할 수 있도록 보완했습니다.',
       '2차 평가 반려 또는 최종 인가를 선택하고 결재 의견을 입력해야 처리할 수 있습니다.',
       '최종 인가 시 진급 승인 및 발령번호 발급, 반려 시 최종 반려로 처리됩니다.',
       '기존 서버 권한 검사와 최종 결재 API를 그대로 사용하며 AI 점수나 면접 기록은 변경하지 않습니다.',
