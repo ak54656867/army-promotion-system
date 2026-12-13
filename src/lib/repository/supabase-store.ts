@@ -470,12 +470,33 @@ export class SupabasePromotionRepository implements PromotionRepository {
     if (!existing || !['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(existing.status) || !existing.stage1AiDraft) {
       throw new Error('AI 1차 평가가 완료되어 인가 대기 중인 신청서만 처리할 수 있습니다.');
     }
+    const disciplineMissing = !existing.disciplineRecordNotes.trim();
+    const previousDiscipline = Number(existing.stage1AiDraft.suggestedScores.discipline ?? 0);
+    const adjustedDraft = disciplineMissing
+      ? {
+          ...existing.stage1AiDraft,
+          suggestedScores: { ...existing.stage1AiDraft.suggestedScores, discipline: 5 },
+          suggestedTotal: Number((existing.stage1AiDraft.suggestedTotal + 5 - previousDiscipline).toFixed(1)),
+          disciplineReviewHold: false,
+          rationale: {
+            ...existing.stage1AiDraft.rationale,
+            discipline: '징계 사항이 기재되지 않아 별도 감점 없이 5점 만점을 부여했습니다. 미기재 자체를 징계 사실로 보지 않습니다.',
+          },
+          reviewFlags: (existing.stage1AiDraft.reviewFlags ?? []).filter((flag) => !flag.includes('징계 기록 미입력')),
+        }
+      : existing.stage1AiDraft;
+    const finalStage1Total = Number((adjustedDraft.suggestedTotal ?? existing.stage1Total).toFixed(1));
     const nextStatus = authorize
-      ? (existing.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
+      ? (finalStage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
       : 'STAGE1_FAILED';
     const { data, error } = await this.supabase
       .from('promotion_applications')
-      .update({ status: nextStatus })
+      .update({
+        status: nextStatus,
+        stage1_ai_draft: adjustedDraft,
+        stage1_total: finalStage1Total,
+        ...(disciplineMissing ? { score_discipline: 5 } : {}),
+      })
       .eq('id', applicationId)
       .eq('status', existing.status)
       .select('*')
@@ -488,7 +509,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'application',
       targetId: applicationId,
       action: authorize ? 'STAGE1_AI_RESULT_AUTHORIZED' : 'STAGE1_AI_RESULT_REJECTED',
-      summary: `${existing.documentNumber} AI 1차 평가 ${authorize ? '인가' : '반려'} (${existing.stage1Total}/50점): ${comment}`,
+      summary: `${existing.documentNumber} AI 1차 평가 ${authorize ? '인가' : '반려'} (${finalStage1Total}/50점): ${comment}`,
       beforeData: { status: existing.status },
       afterData: { status: nextStatus, aiScore: existing.stage1Total, authorizationComment: comment },
     });
