@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-interview-owner-start-only';
+const CURRENT_UPDATE = '2026-12-13-interview-readonly-review';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 면접 열람 권한 수정',
+    title: '진행 중인 면접의 응시 화면 노출 차단',
+    category: '권한 보안 · 오류 수정',
+    description: '심의 담당자가 진행 중인 면접 세션을 열람할 때 응시자용 답변 입력·제출 화면까지 노출되던 문제를 수정했습니다.',
+    details: [
+      '배정된 신청자 본인 계정에만 면접 답변 입력, 제출, 자동 제출 타이머가 활성화됩니다.',
+      '심의관·처장·인사참모부장은 진행 중인 질문과 대화 기록을 열람 전용 화면으로 확인합니다.',
+      '열람 계정에서는 붙여넣기·탭 이탈 등 응시자 무결성 이벤트를 생성하지 않습니다.',
+      '답변 제출 API의 신청자 본인 확인은 그대로 유지됩니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 면접 권한 수정',
