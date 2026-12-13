@@ -5,8 +5,10 @@ export function proxy(request: NextRequest) {
   // workers.dev does not automatically redirect every plaintext HTTP request.
   // Enforce HTTPS before rendering pages or processing API routes.
   if (request.nextUrl.protocol === 'http:') {
-    const secureUrl = request.nextUrl.clone();
-    secureUrl.protocol = 'https:';
+    const secureUrl = new URL(
+      request.nextUrl.pathname + request.nextUrl.search,
+      'https://roka-personnel-command.kimroka.workers.dev',
+    );
     return NextResponse.redirect(secureUrl, 308);
   }
 
