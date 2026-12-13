@@ -21,7 +21,10 @@ export function proxy(request: NextRequest) {
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');
 
-    const hasTrustedOrigin = origin === request.nextUrl.origin;
+    const trustedOrigin = process.env.NODE_ENV === 'production'
+      ? new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://roka-personnel-command.kimroka.workers.dev').origin
+      : request.nextUrl.origin;
+    const hasTrustedOrigin = origin === trustedOrigin;
     const hasTrustedFetchMetadata = fetchSite === 'same-origin';
 
     // Require at least one browser provenance signal. If either signal is
