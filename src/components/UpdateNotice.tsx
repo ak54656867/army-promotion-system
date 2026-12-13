@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-interview-finalization-recovery-fix-v3';
+const CURRENT_UPDATE = '2026-12-13-reviewer-interview-recovery-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '심의관 면접 기록 복구 기능',
+    title: '미종료 2차 면접의 저장 답변 복구 및 AI 평가',
+    category: '중요 기능 추가 · 면접 복구',
+    description: '4개 문항의 답변이 모두 저장됐지만 세션이 종료되지 않은 면접을 심의관이 원본 기록 그대로 복구하고 AI 평가를 다시 실행할 수 있습니다.',
+    details: [
+      '심의 상세의 면접 기록 영역에 저장된 답변으로 면접 복구 및 AI 평가 기능을 추가했습니다.',
+      '문항 1~4의 답변 기록이 모두 존재하는 진행 중 세션에서만 복구 기능이 표시됩니다.',
+      '원본 대화 기록은 삭제하거나 덮어쓰지 않으며, 중복 답변은 기존 평가 정규화 규칙에 따라 채점 입력에서 제외합니다.',
+      'AI 평가 실패 또는 종료 저장 오류가 발생하면 기록을 보존하고 재시도할 수 있으며, Discord 알림 및 권한 후속 처리가 면접 완료 응답을 방해하지 않도록 보완했습니다.',
+      'AI 평가 점수는 자동 확정이 아닌 심의 검토용 평가 결과이며 최종 인가·반려는 기존 절차를 따릅니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 면접 종료·채점 오류 수정',
