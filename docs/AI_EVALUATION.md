@@ -4,11 +4,12 @@
 
 The application uses these server-only environment variables:
 
-- `AI_API_KEY`: OpenAI API key (required for live AI evaluation).
-- `AI_STAGE1_MODEL`: model for stage-one document evaluation; defaults to `gpt-4.1`.
-- `AI_INTERVIEW_MODEL`: model for interview question generation, adaptive follow-ups and transcript evaluation; defaults to `gpt-4.1`.
+- `AI_API_KEY`: provider API key (required for live AI evaluation; for PleumRouter, use its `plm_...` key).
+- `AI_BASE_URL`: OpenAI-compatible API base URL; defaults to `https://api.openai.com/v1`. For PleumRouter, set `https://apirouter.pleum.ai/v1`.
+- `AI_STAGE1_MODEL`: model for stage-one document evaluation; defaults to `gpt-4.1-mini`.
+- `AI_INTERVIEW_MODEL`: model for interview question generation, adaptive follow-ups and transcript evaluation; defaults to `gpt-4.1-mini`.
 
-The legacy `AI_MODEL` setting is no longer used by these two evaluation engines. Model availability and account access are controlled by the OpenAI project attached to `AI_API_KEY`.
+The legacy `AI_MODEL` setting is no longer used by these two evaluation engines. Model availability and account access are controlled by the configured API provider and key.
 
 ## Stage-one document review
 
