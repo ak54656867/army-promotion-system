@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-interview-finalization-retry-fix-v2';
+const CURRENT_UPDATE = '2026-12-13-interview-finalization-recovery-fix-v3';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
@@ -37,6 +37,20 @@ const updates = [
       '기존 진급 신청서, AI 평가, 면접 대화 및 감사 이력은 보존됩니다.',
       '기존 화이트리스트 자동 인증을 비활성화해 탈락 직후 권한이 자동 복구되지 않도록 합니다.',
       '재이용하려면 Discord 로그인 후 계정 가입 신청을 새로 제출하고 다시 승인받아야 합니다.',
+    ],
+    icon: Wrench,
+  },
+  {
+    date: '2026. 12. 13.',
+    version: '2차 면접 최종 처리 복구 수정',
+    title: '마지막 답변 후 HTTP 500 발생 시 면접 기록 복구',
+    category: '중요 오류 수정 · 데이터 보존',
+    description: '마지막 답변 저장 이후 AI 평가·면접 종료·후속 처리 중 예외가 발생해도 응시자가 새 답변을 반복 제출하지 않도록 오류 복구 처리를 보완했습니다.',
+    details: [
+      '최종 AI 평가 처리 중 예외가 발생하면 저장된 면접 세션을 다시 조회해 응시 화면에 반환합니다.',
+      '면접 종료 데이터베이스 저장 이후 감사 로그 등 후속 단계에서 오류가 발생해도 이미 완료된 면접을 HTTP 500으로 숨기지 않습니다.',
+      '계정 권한 회수와 Discord 알림은 면접 종료 이후 별도 후속 처리로 분리해 해당 오류가 정상 종료 응답을 막지 않도록 했습니다.',
+      '최종 처리 실패 시 기존 답변을 보존하고 입력창을 잠근 상태에서 저장된 답변으로 재시도할 수 있도록 합니다.',
     ],
     icon: Wrench,
   },
