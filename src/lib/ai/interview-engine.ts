@@ -132,6 +132,33 @@ async function generatePersonalQuestions(application: PromotionApplication) {
   }
 }
 
+function normalizeInterviewTranscript(messages: InterviewMessage[]): InterviewMessage[] {
+  const normalized: InterviewMessage[] = [];
+  const awaitingAnswerByQuestion = new Map<number, boolean>();
+
+  for (const message of messages) {
+    if (message.sender === 'ai' && (message.messageType === 'question' || message.messageType === 'followup')) {
+      normalized.push(message);
+      awaitingAnswerByQuestion.set(message.questionIndex, true);
+      continue;
+    }
+
+    if (message.sender === 'applicant' && message.messageType === 'answer') {
+      // 문항별 최초 질문과 꼬리질문 각각 첫 답변만 채점에 사용한다.
+      // 재시도·중복 클릭으로 남은 추가 답변은 원문에는 보존하되 평가 입력에서는 제외한다.
+      if (awaitingAnswerByQuestion.get(message.questionIndex) === true) {
+        normalized.push(message);
+        awaitingAnswerByQuestion.set(message.questionIndex, false);
+      }
+      continue;
+    }
+
+    if (message.messageType !== 'system') normalized.push(message);
+  }
+
+  return normalized;
+}
+
 class DefaultInterviewEngine implements InterviewEngineProvider {
   readonly providerName = process.env.AI_API_KEY ? 'pleumrouter-adaptive-interview' : 'fallback-interview';
   readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna';
@@ -212,7 +239,8 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
     pasteBlockCount: number;
     tabSwitchCount: number;
   }): Promise<{ score: number; breakdown: InterviewAiDraftBreakdown; summary: string }> {
-    const answers = params.messages
+    const evaluationMessages = normalizeInterviewTranscript(params.messages);
+    const answers = evaluationMessages
       .filter((message) => message.sender === 'applicant' && message.messageType === 'answer')
       .map((message) => ({ questionIndex: message.questionIndex, answer: message.content, elapsedSeconds: message.elapsedSeconds }));
     const fallback = (reason: string) => {
@@ -252,7 +280,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
           application: applicationContext(params.application),
           questions: params.questionsPlan.map((q) => ({ index: q.index, category: q.category, type: q.questionType, prompt: q.prompt, rubric: q.rubric, maxScore: q.maxScore })),
           answers,
-          transcript: params.messages.filter((m) => m.messageType !== 'system').map((m) => ({ questionIndex: m.questionIndex, speaker: m.sender, type: m.messageType, text: m.content, elapsedSeconds: m.elapsedSeconds })),
+          transcript: evaluationMessages.map((m) => ({ questionIndex: m.questionIndex, speaker: m.sender, type: m.messageType, text: m.content, elapsedSeconds: m.elapsedSeconds })),
           integrity: { pasteBlockCount: params.pasteBlockCount, tabSwitchCount: params.tabSwitchCount },
         }, null, 2),
       maxTokens: 3200,
