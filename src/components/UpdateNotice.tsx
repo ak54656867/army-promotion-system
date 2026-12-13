@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-liaison-score-balanced-ai-grading-v1';
+const CURRENT_UPDATE = '2026-12-13-stage2-authorization-visible-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 AI 평가 인가 절차 화면 수정',
+    title: '2차 면접 결과 화면에 최종 인가·반려 버튼 표시',
+    category: '중요 기능 수정 · 결재 절차',
+    description: '2차 AI 평가가 완료되어 최종 인가 대기 상태가 되면, 면접 기록 화면 안에서 처장·부장이 바로 최종 인가 또는 반려를 처리할 수 있도록 결재 영역을 이동·명확화했습니다.',
+    details: [
+      '2차 AI 평가 완료 및 FINAL_APPROVAL_PENDING 상태에서 처장·부장 계정에 인가·반려 입력란과 버튼이 표시됩니다.',
+      '2차 평가 반려 또는 최종 인가를 선택하고 결재 의견을 입력해야 처리할 수 있습니다.',
+      '최종 인가 시 진급 승인 및 발령번호 발급, 반려 시 최종 반려로 처리됩니다.',
+      '기존 서버 권한 검사와 최종 결재 API를 그대로 사용하며 AI 점수나 면접 기록은 변경하지 않습니다.',
+    ],
+    icon: Gavel,
+  },
   {
     date: '2026. 12. 13.',
     version: '신청자 점수 열람 및 AI 채점 균형 조정',
