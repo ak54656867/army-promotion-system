@@ -765,7 +765,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
 
     const { data: appRow, error: appErr } = await this.supabase
       .from('promotion_applications')
-      .update({ status: 'STAGE2_REVIEW_PENDING' })
+      .update({
+        stage2_final_score: params.aiDraftScore,
+        stage2_reviewer_comment: params.aiDraftSummary,
+        stage2_finalized_by: null,
+        stage2_finalized_by_name: 'AI 자동 심사관',
+        stage2_finalized_at: now,
+        status: params.aiDraftScore >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
+      })
       .eq('id', params.applicationId)
       .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
       .select('*')
@@ -789,10 +796,10 @@ export class SupabasePromotionRepository implements PromotionRepository {
       actorRole: params.user.role,
       targetType: 'interview',
       targetId: params.applicationId,
-      action: 'STAGE2_INTERVIEW_COMPLETED',
-      summary: `2차 웹 AI 구술 면접 종료 (AI 초안 ${params.aiDraftScore}/50점)`,
+      action: 'STAGE2_AI_EVALUATION_COMPLETED',
+      summary: `2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점 → ${params.aiDraftScore >= 40 ? '최종 인가 대기' : '2차 미통과'})`,
       beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
-      afterData: { status: 'STAGE2_REVIEW_PENDING', aiDraftScore: params.aiDraftScore },
+      afterData: { status: params.aiDraftScore >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', aiFinalScore: params.aiDraftScore },
     });
 
     return { session, application: mapApplication(appRow) };
