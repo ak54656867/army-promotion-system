@@ -141,7 +141,7 @@ class OpenAiStage1Evaluator implements Stage1EvaluatorProvider {
 
 export function getStage1Evaluator(): Stage1EvaluatorProvider {
   const apiKey = process.env.AI_API_KEY;
-  const model = process.env.AI_STAGE1_MODEL || 'gpt-4.1-mini';
+  const model = process.env.AI_STAGE1_MODEL || 'gpt-5.6-luna';
   if (apiKey) return new OpenAiStage1Evaluator(apiKey, model);
   throw new AiProviderError('AI_API_KEY가 Cloudflare Worker Secret에 설정되지 않았습니다.', 'AI_API_KEY_MISSING');
 }
