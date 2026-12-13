@@ -101,6 +101,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     email: null,
     display_name: row.display_name,
     role: requestedRole,
+    account_access_enabled: true,
+    promotion_access_enabled: true,
     unit_name: row.unit_name,
     current_rank: row.current_rank,
     roblox_nickname: row.roblox_nickname,
