@@ -423,6 +423,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .from('promotion_applications')
       .update({
         stage1_ai_draft: draft,
+        stage1_total: draft.suggestedTotal,
         score_discipline: draft.suggestedScores.discipline,
         score_reason: draft.suggestedScores.reason,
         score_duty_history: draft.suggestedScores.dutyHistory,
