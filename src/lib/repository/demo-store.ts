@@ -778,9 +778,11 @@ export class DemoPromotionRepository implements PromotionRepository {
       throw new Error('AI 1차 평가가 완료되어 인가 대기 중인 신청서만 처리할 수 있습니다.');
     }
     const beforeStatus = app.status;
+    // AI 불합격 권고는 처장·부장이 인가하기 전까지 확정하지 않습니다.
+    // 판정 반려 시에는 재평가할 수 있도록 1차 심의 상태를 유지합니다.
     app.status = authorize
       ? (app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
-      : 'STAGE1_FAILED';
+      : 'STAGE1_REVIEWING';
     app.updatedAt = new Date().toISOString();
     await this.appendAuditLog({
       actorId: user.id,
