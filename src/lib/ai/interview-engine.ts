@@ -83,8 +83,9 @@ function fallbackPersonalQuestions(application: PromotionApplication) {
 async function callOpenAiJson(systemPrompt: string, userPrompt: string, maxTokens: number): Promise<JsonObject> {
   const apiKey = process.env.AI_API_KEY;
   if (!apiKey) throw new Error('AI_API_KEY가 설정되지 않았습니다.');
-  const model = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1';
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+  const model = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini';
+  const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\\/+$/, '');
+  const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
@@ -158,7 +159,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
 
 class DefaultInterviewEngine implements InterviewEngineProvider {
   readonly providerName = process.env.AI_API_KEY ? 'openai-adaptive-interview' : 'fallback-interview';
-  readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1';
+  readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini';
 
   async buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]> {
     const common = shuffle([...COMMON_QUESTIONS]).slice(0, 2);
