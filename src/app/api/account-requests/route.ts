@@ -23,8 +23,8 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Discord 로그인이 필요합니다.' }, { status: 401 });
 
-  const { data: profile } = await supabase.from('profiles').select('id').eq('id', user.id).maybeSingle();
-  if (profile) return NextResponse.json({ error: '이미 승인된 계정입니다.' }, { status: 409 });
+  const { data: profile } = await supabase.from('profiles').select('id, account_access_enabled').eq('id', user.id).maybeSingle();
+  if (profile && profile.account_access_enabled !== false) return NextResponse.json({ error: '이미 승인된 계정입니다.' }, { status: 409 });
 
   const body = await request.json().catch(() => null);
   const requestType = typeof body?.requestType === 'string' ? body.requestType : '';
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     if (!existingHead) {
       const now = new Date().toISOString();
       const { error: profileError } = await admin.from('profiles').upsert({
-        id: user.id, email: user.email ?? null, display_name: displayName, role: 'department_head',
+        id: user.id, email: user.email ?? null, display_name: displayName, role: 'department_head', account_access_enabled: true, promotion_access_enabled: true,
         unit_name: '육군인사참모부', current_rank: currentRank, roblox_nickname: robloxNickname,
         discord_username: discordUsername, discord_id: discordId, promotion_access_enabled: true,
       }, { onConflict: 'id' });
@@ -97,6 +97,7 @@ export async function POST(request: Request) {
         email: user.email ?? null,
         display_name: displayName,
         role: 'applicant',
+        account_access_enabled: true,
         unit_name: whitelist.unit_name,
         current_rank: whitelist.current_rank,
         roblox_nickname: whitelist.roblox_nickname,
