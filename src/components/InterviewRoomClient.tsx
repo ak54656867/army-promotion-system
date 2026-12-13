@@ -17,11 +17,13 @@ import type { InterviewSession, PromotionApplication } from '@/types/domain';
 interface InterviewRoomClientProps {
   application: PromotionApplication;
   initialSession: InterviewSession | null;
+  canStartInterview: boolean;
 }
 
 export function InterviewRoomClient({
   application,
   initialSession,
+  canStartInterview,
 }: InterviewRoomClientProps) {
   const [session, setSession] = useState<InterviewSession | null>(initialSession);
   const [answer, setAnswer] = useState('');
@@ -304,16 +306,22 @@ export function InterviewRoomClient({
             >
               심의 상세로 돌아가기
             </Link>
-            <button
-              id="start-interview-btn"
-              type="button"
-              disabled={!agreedRules || starting}
-              onClick={handleStartInterview}
-              className="inline-flex items-center gap-2 rounded-md bg-[#1c3127] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14241c] disabled:opacity-40"
-            >
-              <Mic className="h-4 w-4" />
-              {starting ? '면접 세션 개시 중...' : '2차 웹 AI 구술 면접 시작'}
-            </button>
+            {canStartInterview ? (
+              <button
+                id="start-interview-btn"
+                type="button"
+                disabled={!agreedRules || starting}
+                onClick={handleStartInterview}
+                className="inline-flex items-center gap-2 rounded-md bg-[#1c3127] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14241c] disabled:opacity-40"
+              >
+                <Mic className="h-4 w-4" />
+                {starting ? '면접 세션 개시 중...' : '2차 웹 AI 구술 면접 시작'}
+              </button>
+            ) : (
+              <p className="max-w-sm text-right text-xs leading-5 text-[#65736a]">
+                심의 열람 권한으로 접속했습니다. 면접 세션 시작은 배정된 신청자 본인 계정에서만 가능합니다.
+              </p>
+            )}
           </div>
         </section>
       </div>
