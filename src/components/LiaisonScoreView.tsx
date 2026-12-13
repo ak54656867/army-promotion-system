@@ -4,9 +4,10 @@ import Link from 'next/link';
 import type { PromotionApplication } from '@/types/domain';
 import { StatusBadge } from '@/components/StatusBadge';
 
-export function LiaisonScoreView({ application }: { application: PromotionApplication }) {
+export function LiaisonScoreView({ application, stage2AiScore }: { application: PromotionApplication; stage2AiScore: number | null }) {
   const stage1Available = Boolean(application.stage1AiDraft || application.stage1EvaluatedAt || application.stage1Total > 0);
-  const stage2Available = application.stage2FinalScore !== null || application.status === 'STAGE2_FAILED' || application.status === 'FINAL_APPROVAL_PENDING' || application.status === 'APPROVED' || application.status === 'REJECTED';
+  const visibleStage2Score = application.stage2FinalScore ?? stage2AiScore;
+  const stage2Available = visibleStage2Score !== null || application.status === 'STAGE2_FAILED' || application.status === 'FINAL_APPROVAL_PENDING' || application.status === 'APPROVED' || application.status === 'REJECTED';
 
   return (
     <main className="mx-auto max-w-3xl space-y-6">
@@ -30,10 +31,10 @@ export function LiaisonScoreView({ application }: { application: PromotionApplic
         <article className="rounded-lg border border-[#dce1da] bg-white p-5">
           <p className="text-sm font-semibold text-[#5c6a62]">2차 구술 평가</p>
           <p className="mt-3 font-mono text-3xl font-bold tabular-nums text-[#1c3127]">
-            {application.stage2FinalScore !== null
-              ? application.stage2FinalScore.toFixed(1)
+            {visibleStage2Score !== null
+              ? visibleStage2Score.toFixed(1)
               : stage2Available ? '평가 결과 확인 중' : '면접 전'}
-            {application.stage2FinalScore !== null && <span className="ml-1 text-base font-medium text-[#6c7a72]">/ 50점</span>}
+            {visibleStage2Score !== null && <span className="ml-1 text-base font-medium text-[#6c7a72]">/ 50점</span>}
           </p>
         </article>
       </section>
