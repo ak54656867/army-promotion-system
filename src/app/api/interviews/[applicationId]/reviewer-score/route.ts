@@ -4,9 +4,6 @@ import { canReviewStage1Or2 } from '@/lib/constants';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getPromotionRepository } from '@/lib/repository';
 
-const COMMON_SCALE = [10, 8, 6, 4];
-const PERSONAL_SCALE = [15, 12, 9, 6];
-
 export async function GET(_request: Request, context: { params: Promise<{ applicationId: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
