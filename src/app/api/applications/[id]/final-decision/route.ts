@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
@@ -19,6 +20,15 @@ export async function POST(
     return NextResponse.json(
       { error: '최종 진급 인가 및 반려는 처장 또는 부장만 처리할 수 있습니다.' },
       { status: 403 }
+    );
+  }
+
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', `decision:${user.id}`);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 관리자에게 문의하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
     );
   }
 
