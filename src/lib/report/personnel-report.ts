@@ -28,7 +28,7 @@ export function generatePersonnelReportText(
     '               대한민국 육군본부 인사참모부 진급심의 보고서',
     '====================================================================',
     `문서번호   : ${app.documentNumber}`,
-    `인가번호   : ${app.approvalSerial ?? '발급 대기'}`,
+    `인가번호   : ${app.finalDecision === 'APPROVED' && !meetsPromotionCutoff ? `무효 정정 대기 (${app.approvalSerial ?? '기존 번호 없음'})` : app.approvalSerial ?? '발급 대기'}`,
     `심의차수   : ${app.cycleName}`,
     `최종판정   : ${decisionLabel}`,
     `결재일시   : ${decidedAt}`,
