@@ -23,25 +23,26 @@ function getDiscordIdentity(user: {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
+  const origin = 'https://roka-personnel-command.kimroka.workers.dev';
   const code = url.searchParams.get('code');
-  if (!code) return NextResponse.redirect(new URL('/login?error=oauth_code_missing', url.origin));
+  if (!code) return NextResponse.redirect(new URL('/login?error=oauth_code_missing', origin));
 
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return NextResponse.redirect(new URL('/login?error=supabase_not_configured', url.origin));
+  if (!supabase) return NextResponse.redirect(new URL('/login?error=supabase_not_configured', origin));
 
   const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
   if (exchangeError) {
-    return NextResponse.redirect(new URL('/login?error=oauth_exchange_failed', url.origin));
+    return NextResponse.redirect(new URL('/login?error=oauth_exchange_failed', origin));
   }
 
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) {
-    return NextResponse.redirect(new URL('/login?error=oauth_user_missing', url.origin));
+    return NextResponse.redirect(new URL('/login?error=oauth_user_missing', origin));
   }
 
   const admin = createSupabaseAdminClient();
   if (!admin) {
-    return NextResponse.redirect(new URL('/login?error=server_configuration_missing', url.origin));
+    return NextResponse.redirect(new URL('/login?error=server_configuration_missing', origin));
   }
 
   const { data: existingProfile } = await admin
@@ -49,11 +50,11 @@ export async function GET(request: Request) {
     .select('id')
     .eq('id', user.id)
     .maybeSingle();
-  if (existingProfile) return NextResponse.redirect(new URL('/', url.origin));
+  if (existingProfile) return NextResponse.redirect(new URL('/', origin));
 
   const { discordId, discordUsername } = getDiscordIdentity(user);
   if (!discordId || !/^\d{15,22}$/.test(discordId)) {
-    return NextResponse.redirect(new URL('/register?error=discord_identity_missing', url.origin));
+    return NextResponse.redirect(new URL('/register?error=discord_identity_missing', origin));
   }
 
   const { data: existingDiscordProfile } = await admin
@@ -63,7 +64,7 @@ export async function GET(request: Request) {
     .maybeSingle();
   if (existingDiscordProfile && existingDiscordProfile.id !== user.id) {
     await supabase.auth.signOut();
-    return NextResponse.redirect(new URL('/login?error=discord_already_linked', url.origin));
+    return NextResponse.redirect(new URL('/login?error=discord_already_linked', origin));
   }
 
   const { data: whitelist } = await admin
@@ -75,7 +76,7 @@ export async function GET(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  if (!whitelist) return NextResponse.redirect(new URL('/register', url.origin));
+  if (!whitelist) return NextResponse.redirect(new URL('/register', origin));
 
   const metadata = user.user_metadata ?? {};
   const displayName =
@@ -96,7 +97,7 @@ export async function GET(request: Request) {
   }, { onConflict: 'id' });
 
   if (profileError) {
-    return NextResponse.redirect(new URL('/login?error=profile_provision_failed', url.origin));
+    return NextResponse.redirect(new URL('/login?error=profile_provision_failed', origin));
   }
 
   await admin.from('promotion_whitelists')
@@ -107,5 +108,5 @@ export async function GET(request: Request) {
     .eq('whitelist_id', whitelist.id);
 
   // A newly provisioned whitelist applicant should land directly on the first-stage application form.
-  return NextResponse.redirect(new URL('/apply', url.origin));
+  return NextResponse.redirect(new URL('/apply', origin));
 }
