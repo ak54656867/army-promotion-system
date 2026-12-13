@@ -21,6 +21,13 @@ export async function revokeAccountAfterPromotionFailure(
   if (profileReadError) throw new Error('탈락 계정 조회 실패: ' + profileReadError.message);
   if (!profile) return;
 
+  // 계정 차단보다 먼저 화이트리스트를 비활성화해 자동 인증으로 권한이 되살아나는 경합을 막는다.
+  const { error: whitelistError } = await admin
+    .from('promotion_whitelists')
+    .update({ is_active: false, applicant_profile_id: null })
+    .eq('discord_id', discordId);
+  if (whitelistError) throw new Error('기존 화이트리스트 비활성화 실패: ' + whitelistError.message);
+
   const { error: profileUpdateError } = await admin
     .from('profiles')
     .update({
@@ -41,13 +48,6 @@ export async function revokeAccountAfterPromotionFailure(
     })
     .eq('auth_user_id', profile.id);
   if (requestUpdateError) throw new Error('재가입 신청 상태 갱신 실패: ' + requestUpdateError.message);
-
-  // 기존 화이트리스트 자동 인증으로 권한이 즉시 되살아나지 않도록 비활성화한다.
-  const { error: whitelistError } = await admin
-    .from('promotion_whitelists')
-    .update({ is_active: false, applicant_profile_id: null })
-    .eq('discord_id', discordId);
-  if (whitelistError) throw new Error('기존 화이트리스트 비활성화 실패: ' + whitelistError.message);
 
   await admin.from('audit_logs').insert({
     actor_id: null,
