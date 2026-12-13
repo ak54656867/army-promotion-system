@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-reviewer-interview-finalization-diagnostics-v3';
+const CURRENT_UPDATE = '2026-12-13-stage2-failed-enum-fix-v4';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 미통과 상태값 누락 수정',
+    title: 'AI 구술 면접 평가 결과 저장 오류 수정',
+    category: '데이터베이스 스키마 수정',
+    description: '2차 AI 평가 점수가 기준 미달일 때 사용하는 STAGE2_FAILED 상태값이 실제 데이터베이스 enum에 누락되어 종료 저장이 실패하던 원인을 수정했습니다.',
+    details: [
+      'Supabase promotion_status enum에 STAGE2_FAILED 값을 추가하는 마이그레이션을 포함했습니다.',
+      '2차 미통과는 최종 반려(REJECTED)와 구분해 별도 상태로 저장합니다.',
+      '기존 면접 답변 및 신청서 데이터는 변경하거나 삭제하지 않습니다.',
+      '마이그레이션 적용 후 동일한 저장 답변으로 AI 평가 및 면접 종료를 재시도할 수 있습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 면접 종료 저장 오류 상세 표시',
