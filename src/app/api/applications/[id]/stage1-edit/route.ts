@@ -26,7 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     .select('id,status,stage1_ai_draft,score_discipline,score_reason,score_duty_history,score_achievements,commander_opinion_score,stage1_total')
     .eq('id', id).maybeSingle();
   if (readError) return NextResponse.json({ error: readError.message }, { status: 500 });
-  if (!row || row.status !== 'STAGE1_REVIEWING' || !row.stage1_ai_draft) return NextResponse.json({ error: '1차 AI 평가 최종 인가 대기 건만 수정할 수 있습니다.' }, { status: 409 });
+  if (!row || !['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(row.status) || !row.stage1_ai_draft) return NextResponse.json({ error: '1차 AI 평가 최종 인가 대기 건만 수정할 수 있습니다.' }, { status: 409 });
   const draft = row.stage1_ai_draft as any;
   const before = { scores: draft.suggestedScores, rationale: draft.rationale, total: row.stage1_total };
   const total = Number(scores.reduce((sum: number, score: number) => sum + score, 0).toFixed(1));
@@ -40,9 +40,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   };
   const { data, error } = await supabase.from('promotion_applications').update({
     stage1_ai_draft: updatedDraft,
+    stage1_total: total,
     score_discipline: scores[0], score_reason: scores[1], score_duty_history: scores[2],
     score_achievements: scores[3], commander_opinion_score: scores[4],
-  }).eq('id', id).eq('status', 'STAGE1_REVIEWING').select('*').single();
+  }).eq('id', id).in('status', ['STAGE1_REVIEWING', 'STAGE1_SUBMITTED']).select('*').single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await getPromotionRepository().appendAuditLog({
     actorId: user.id.startsWith('demo-') ? null : user.id, actorName: user.displayName, actorRole: user.role,
