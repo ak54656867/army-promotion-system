@@ -41,7 +41,9 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
   const providerError = root.error && typeof root.error === 'object'
     ? root.error as Record<string, unknown>
     : {};
-  const providerCode = String(providerError.code ?? providerError.type ?? '');
+  const providerCode = String(providerError.code ?? providerError.type ?? root.code ?? '');
+  const providerMessage = String(providerError.message ?? root.message ?? '').replace(/[\\r\\n]+/g, ' ').slice(0, 500);
+  const detail = [providerCode, providerMessage].filter(Boolean).join(' — ');
 
   if (status === 401 || status === 403) {
     return new AiProviderError(
@@ -72,7 +74,7 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
     );
   }
   return new AiProviderError(
-    'PleumRouter 요청이 거부되었습니다. AI 모델 설정과 요청 형식을 확인하세요.',
+    `PleumRouter 요청이 거부되었습니다 (HTTP ${status}). ${detail || '응답 본문에 오류 설명이 없습니다.'}`,
     providerCode || 'AI_REQUEST_REJECTED',
     { status },
   );
@@ -124,7 +126,20 @@ export async function callOpenAiJson(options: {
       });
 
       if (!response.ok) {
-        const payload = await response.json().catch(() => null);
+        const responseText = await response.text().catch(() => '');
+        let payload: unknown = null;
+        try {
+          payload = responseText ? JSON.parse(responseText) : null;
+        } catch {
+          payload = { message: responseText.slice(0, 500) };
+        }
+        console.error('[AI] PleumRouter rejected request', {
+          model,
+          status: response.status,
+          providerError: payload && typeof payload === 'object'
+            ? (payload as Record<string, unknown>).error ?? (payload as Record<string, unknown>).message ?? 'unknown'
+            : 'unknown',
+        });
         const error = classifyProviderError(response.status, payload);
         if (error.retryable && attempt === 0) {
           lastError = error;
