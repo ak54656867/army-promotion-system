@@ -7,9 +7,12 @@ import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { finalizeStage2ScoreSchema } from '@/lib/validators';
 
 export async function POST(
-  request: Request,
-  context: { params: Promise<{ applicationId: string }> }
+  _request: Request,
+  _context: { params: Promise<{ applicationId: string }> }
 ) {
+  return NextResponse.json({ error: '2차 평가는 AI가 자동 확정합니다. 사람은 최종 인가만 할 수 있습니다.' }, { status: 410 });
+  /* legacy human scoring flow disabled
+
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
@@ -95,3 +98,5 @@ export async function POST(
 
   return NextResponse.json({ application: updated, notification: { pending: true } });
 }
+
+  */
