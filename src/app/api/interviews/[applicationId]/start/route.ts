@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { getPromotionRepository } from '@/lib/repository';
 
@@ -13,6 +14,14 @@ export async function POST(
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  }
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 3);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? 'AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 관리자에게 문의하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
   }
 
   const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 3);
