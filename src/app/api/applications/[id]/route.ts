@@ -25,7 +25,7 @@ export async function GET(
     (user.role === 'commander' || user.role === 'chief_of_staff') &&
     application.unitName === user.unitName;
   const isOwner =
-    user.role === 'applicant' && application.discordId === user.discordId;
+    user.role === 'applicant' && user.promotionAccessEnabled !== false && application.discordId === user.discordId;
 
   if (!isBoard && !isUnitCommander && !isOwner) {
     return NextResponse.json(
