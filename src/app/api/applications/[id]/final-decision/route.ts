@@ -4,6 +4,7 @@ import { canMakeFinalDecision, ROLE_LABELS } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { finalDecisionSchema } from '@/lib/validators';
+import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 
 export async function POST(
   request: Request,
@@ -58,6 +59,14 @@ export async function POST(
     return NextResponse.json(
       { error: message },
       { status: message.includes('이미 다른 결재자') ? 409 : 500 }
+    );
+  }
+
+  if (parsed.data.decision === 'REJECTED') {
+    await revokeAccountAfterPromotionFailure(
+      updated.discordId,
+      `최종 진급 심의 반려: ${parsed.data.comment}`,
+      updated.id,
     );
   }
 
