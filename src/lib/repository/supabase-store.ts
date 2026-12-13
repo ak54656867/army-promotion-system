@@ -466,7 +466,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
     comment: string
   ): Promise<PromotionApplication> {
     const existing = await this.getApplicationById(applicationId);
-    if (!existing || existing.status !== 'STAGE1_REVIEWING' || !existing.stage1AiDraft) {
+    if (!existing || !['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(existing.status) || !existing.stage1AiDraft) {
       throw new Error('AI 1차 평가가 완료되어 인가 대기 중인 신청서만 처리할 수 있습니다.');
     }
     const nextStatus = authorize
