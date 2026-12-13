@@ -421,29 +421,76 @@ export class SupabasePromotionRepository implements PromotionRepository {
   ): Promise<PromotionApplication> {
     const { data, error } = await this.supabase
       .from('promotion_applications')
-      .update({ stage1_ai_draft: draft })
+      .update({
+        stage1_ai_draft: draft,
+        score_discipline: draft.suggestedScores.discipline,
+        score_reason: draft.suggestedScores.reason,
+        score_duty_history: draft.suggestedScores.dutyHistory,
+        score_achievements: draft.suggestedScores.achievements,
+        commander_opinion_score: draft.suggestedScores.commanderOpinion,
+        stage1_reviewer_comment: draft.overallSummary,
+        stage1_evaluated_by: null,
+        stage1_evaluated_by_name: 'AI 자동 심사관',
+        stage1_evaluated_at: draft.generatedAt,
+        status: 'STAGE1_REVIEWING',
+      })
       .eq('id', applicationId)
       .in('status', ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'])
       .select('*')
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') throw new Error('1차 심의 상태가 변경되어 AI 가채점을 저장하지 못했습니다. 새로고침하세요.');
+      if (error.code === 'PGRST116') throw new Error('1차 심사 상태가 변경되어 AI 평가 결과를 저장하지 못했습니다.');
       throw new Error(error.message);
     }
 
+    await this.appendAuditLog({
+      actorId: null,
+      actorName: 'AI 자동 심사관',
+      actorRole: 'personnel_review_officer',
+      targetType: 'application',
+      targetId: applicationId,
+      action: 'STAGE1_AI_EVALUATION_COMPLETED',
+      summary: `1차 AI 정식 평가 완료 (${draft.suggestedTotal}/50점, 인가 대기)`,
+      beforeData: null,
+      afterData: { suggestedTotal: draft.suggestedTotal, provider: draft.provider, promptVersion: draft.promptVersion, confidence: draft.confidence },
+    });
+
+    return mapApplication(data);
+  }
+
+  async approveStage1AiEvaluation(
+    user: UserProfile,
+    applicationId: string,
+    authorize: boolean,
+    comment: string
+  ): Promise<PromotionApplication> {
+    const existing = await this.getApplicationById(applicationId);
+    if (!existing || existing.status !== 'STAGE1_REVIEWING' || !existing.stage1AiDraft) {
+      throw new Error('AI 1차 평가가 완료되어 인가 대기 중인 신청서만 처리할 수 있습니다.');
+    }
+    const nextStatus = authorize
+      ? (existing.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
+      : 'STAGE1_FAILED';
+    const { data, error } = await this.supabase
+      .from('promotion_applications')
+      .update({ status: nextStatus })
+      .eq('id', applicationId)
+      .eq('status', 'STAGE1_REVIEWING')
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
     await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
       actorName: user.displayName,
       actorRole: user.role,
       targetType: 'application',
       targetId: applicationId,
-      action: 'STAGE1_AI_PRESCORE_GENERATED',
-      summary: `1차 AI 가채점 초안 생성 (${draft.suggestedTotal}/50점)`,
-      beforeData: null,
-      afterData: { suggestedTotal: draft.suggestedTotal, provider: draft.provider },
+      action: authorize ? 'STAGE1_AI_RESULT_AUTHORIZED' : 'STAGE1_AI_RESULT_REJECTED',
+      summary: `${existing.documentNumber} AI 1차 평가 ${authorize ? '인가' : '반려'} (${existing.stage1Total}/50점): ${comment}`,
+      beforeData: { status: existing.status },
+      afterData: { status: nextStatus, aiScore: existing.stage1Total, authorizationComment: comment },
     });
-
     return mapApplication(data);
   }
 
