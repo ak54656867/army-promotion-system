@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 
 export async function POST(
   request: Request,
@@ -30,6 +31,13 @@ export async function POST(
   try {
     const application = await repo.approveStage1AiEvaluation(user, id, body.authorize, body.comment.trim().slice(0, 2000));
     const passed = application.status === 'STAGE2_INTERVIEW_PENDING';
+    if (application.status === 'STAGE1_FAILED') {
+      await revokeAccountAfterPromotionFailure(
+        application.discordId,
+        `1차 진급 심사 탈락: ${body.comment.trim()}`,
+        application.id,
+      );
+    }
     scheduleDiscordPromotionWebhook({
       eventTitle: body.authorize ? (passed ? '1차 AI 평가 인가 완료 · 2차 면접 개방' : '1차 AI 평가 인가 완료 · 기준 미달') : '1차 AI 평가 반려',
       applicationId: application.id,
