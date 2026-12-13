@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/auth';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { ARMY_RANKS, ARMY_UNITS } from '@/lib/constants';
 
 const REQUEST_TYPES = ['personnel_staff', 'army_liaison', 'promotion_applicant'] as const;
@@ -22,6 +23,15 @@ export async function POST(request: Request) {
   if (!supabase) return NextResponse.json({ error: 'Supabase 설정이 필요합니다.' }, { status: 503 });
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Discord 로그인이 필요합니다.' }, { status: 401 });
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', `signup:${user.id}`);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 잠시 후 다시 시도하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
+
 
   const { data: profile } = await supabase.from('profiles').select('id, account_access_enabled').eq('id', user.id).maybeSingle();
   if (profile && profile.account_access_enabled !== false) return NextResponse.json({ error: '이미 승인된 계정입니다.' }, { status: 409 });
