@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-discord-webhook-canonical-url-v1';
+const CURRENT_UPDATE = '2026-12-14-security-hardening-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 14.',
+    version: '보안 점검 1차 보완',
+    title: '계정 권한·OAuth·AI 요청 보안 강화',
+    category: '보안 개선',
+    description: '권한 회수 이후 남아 있던 면접 종료 경로를 차단하고 OAuth 이동 주소를 운영 도메인으로 고정했습니다. Cloudflare 요청 제한을 AI 및 인증 경로에 적용했습니다.',
+    details: [
+      '진급 권한이 회수된 계정은 진급 신청 목록과 개별 심의철·면접 종료 API에 접근할 수 없습니다.',
+      'Discord OAuth 콜백은 요청 호스트가 아니라 고정된 운영 주소로만 이동합니다.',
+      '로그인·가입 및 AI 평가·면접 API에 Cloudflare 요청 제한을 적용했습니다.',
+      '1차 AI 평가 점수와 근거의 수동 변경 기능을 제거하고, 심의관은 인가 또는 반려만 수행합니다.',
+      '기존 신청서·면접·감사 데이터는 삭제하지 않았습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '디스코드 웹훅 이동 링크 수정',
@@ -226,7 +241,7 @@ const updates = [
     details: [
       '총점(stage1_total)은 데이터베이스가 5개 평가 항목 점수를 합산해 자동 계산하도록 저장 방식을 바로잡았습니다.',
       '생성 전용 총점 컬럼에 값을 직접 기록하던 코드를 제거해 점수 수정 저장 오류를 해결했습니다.',
-      'AI 평가 점수와 항목별 평가 근거는 기존처럼 수정하고 저장할 수 있습니다.',
+      'AI 평가 점수와 항목별 평가 근거 수정 기능은 AI 전담 평가 원칙에 따라 이후 비활성화되었습니다.',
       '최종 인가 시에도 수정된 5개 항목 점수를 기준으로 총점과 35점 통과 여부를 판정하도록 유지했습니다.',
       '최종 인가·반려 이력은 기존 감사 로그에 기록됩니다.',
     ],
