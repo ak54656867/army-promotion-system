@@ -653,8 +653,9 @@ export class DemoPromotionRepository implements PromotionRepository {
     const before = { status: app.status, submittedAt: app.submittedAt };
     const now = new Date().toISOString();
 
-    app.serviceNumber = input.serviceNumber;
+    app.serviceNumber = '';
     app.enlistmentDate = input.enlistmentDate;
+    app.disciplineRecordNotes = input.disciplineRecordNotes;
     app.currentPosition = input.currentPosition;
     app.timeInGrade = input.timeInGrade;
     app.serviceHistorySummary = input.serviceHistorySummary;
