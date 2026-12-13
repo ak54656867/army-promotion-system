@@ -1018,7 +1018,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage2ReviewerComment = params.aiDraftSummary;
     app.stage2FinalizedByName = 'AI 자동 심사관';
     app.stage2FinalizedAt = now;
-    app.status = params.aiDraftScore >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
+    app.status = 'FINAL_APPROVAL_PENDING';
     app.updatedAt = now;
 
     await this.appendAuditLog({
