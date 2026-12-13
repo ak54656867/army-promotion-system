@@ -1014,7 +1014,11 @@ export class DemoPromotionRepository implements PromotionRepository {
     session.updatedAt = now;
 
     const beforeStatus = app.status;
-    app.status = 'STAGE2_REVIEW_PENDING';
+    app.stage2FinalScore = params.aiDraftScore;
+    app.stage2ReviewerComment = params.aiDraftSummary;
+    app.stage2FinalizedByName = 'AI 자동 심사관';
+    app.stage2FinalizedAt = now;
+    app.status = params.aiDraftScore >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
     app.updatedAt = now;
 
     await this.appendAuditLog({
@@ -1023,12 +1027,12 @@ export class DemoPromotionRepository implements PromotionRepository {
       actorRole: params.user.role,
       targetType: 'interview',
       targetId: app.id,
-      action: 'STAGE2_INTERVIEW_COMPLETED',
-      summary: `${app.documentNumber} 2차 웹 AI 구술 면접 종료 (AI 초안 ${params.aiDraftScore}/50점, 이탈 ${session.tabSwitchCount}회, 붙여넣기 차단 ${session.pasteBlockCount}회)`,
+      action: 'STAGE2_AI_EVALUATION_COMPLETED',
+      summary: `${app.documentNumber} 2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점, 이탈 ${session.tabSwitchCount}회, 붙여넣기 차단 ${session.pasteBlockCount}회)`,
       beforeData: { status: beforeStatus },
       afterData: {
         status: app.status,
-        aiDraftScore: params.aiDraftScore,
+        aiFinalScore: params.aiDraftScore,
         tabSwitchCount: session.tabSwitchCount,
         pasteBlockCount: session.pasteBlockCount,
       },
