@@ -144,11 +144,11 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
       if (userId) {
         const { data: profile } = await supabase
           .from('profiles')
-          .select('id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id, promotion_access_enabled')
+          .select('id, email, display_name, role, unit_name, current_rank, roblox_nickname, discord_username, discord_id, promotion_access_enabled, account_access_enabled')
           .eq('id', userId)
           .maybeSingle();
 
-        if (profile) {
+        if (profile && profile.account_access_enabled !== false) {
           return {
             id: profile.id,
             email: profile.email ?? tokenEmail,
