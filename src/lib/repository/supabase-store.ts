@@ -12,7 +12,7 @@ import type {
   Stage1AiDraft,
   UserProfile,
 } from '@/types/domain';
-import { STAGE1_PASS_CUTOFF } from '@/lib/constants';
+import { STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF } from '@/lib/constants';
 import type {
   CommanderOpinionInput,
   CreateWhitelistInput,
@@ -911,6 +911,18 @@ export class SupabasePromotionRepository implements PromotionRepository {
   ): Promise<PromotionApplication> {
     const existing = await this.getApplicationById(applicationId);
     if (!existing) throw new Error('신청서를 찾을 수 없습니다.');
+
+    const interview = await this.getInterviewSessionByApplicationId(applicationId);
+    const stage1Score = Number(existing.stage1Total || existing.stage1AiDraft?.suggestedTotal || 0);
+    const stage2Score = Number(existing.stage2FinalScore ?? interview?.aiDraftScore ?? 0);
+    const totalScore = Number((stage1Score + stage2Score).toFixed(1));
+    if (decision === 'APPROVED' && (
+      stage1Score < STAGE1_PASS_CUTOFF ||
+      stage2Score < STAGE2_PASS_CUTOFF ||
+      totalScore < 70
+    )) {
+      throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 ${STAGE1_PASS_CUTOFF}점, 2차 ${STAGE2_PASS_CUTOFF}점, 총점 70점입니다.`);
+    }
 
     const approvalSerial =
       decision === 'APPROVED'
