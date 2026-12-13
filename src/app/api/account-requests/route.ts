@@ -53,7 +53,7 @@ export async function POST(request: Request) {
       const { error: profileError } = await admin.from('profiles').upsert({
         id: user.id, email: user.email ?? null, display_name: displayName, role: 'department_head', account_access_enabled: true, promotion_access_enabled: true,
         unit_name: '육군인사참모부', current_rank: currentRank, roblox_nickname: robloxNickname,
-        discord_username: discordUsername, discord_id: discordId, promotion_access_enabled: true,
+        discord_username: discordUsername, discord_id: discordId,
       }, { onConflict: 'id' });
       if (profileError) return NextResponse.json({ error: profileError.message }, { status: 400 });
       const { error: requestError } = await admin.from('account_requests').upsert({
