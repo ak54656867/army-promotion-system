@@ -40,8 +40,29 @@ export default async function ReportsPage() {
           ].includes(a.status) && (a.status !== 'STAGE1_SUBMITTED' || Boolean(a.stage1AiDraft))
         );
 
+        const normalizedReportable = reportable.map((application) => {
+          const draft = application.stage1AiDraft;
+          if (!draft || application.disciplineRecordNotes?.trim()) return application;
+          const previousDiscipline = Number(draft.suggestedScores.discipline ?? 0);
+          if (previousDiscipline === 5) return application;
+          const suggestedScores = { ...draft.suggestedScores, discipline: 5 };
+          const suggestedTotal = Number((draft.suggestedTotal + 5 - previousDiscipline).toFixed(1));
+          const normalizedDraft = {
+            ...draft,
+            suggestedScores,
+            suggestedTotal,
+            disciplineReviewHold: false,
+            rationale: {
+              ...draft.rationale,
+              discipline: '징계 사항이 기재되지 않아 별도 감점 없이 5점 만점을 부여했습니다. 미기재 자체를 징계 사실로 보지 않습니다.',
+            },
+            reviewFlags: (draft.reviewFlags ?? []).filter((flag) => !flag.includes('징계 기록 미입력')),
+          };
+          return { ...application, stage1AiDraft: normalizedDraft, stage1Total: suggestedTotal, scoreDiscipline: 5 };
+        });
+
         const rows = await Promise.all(
-          reportable.map(async (application) => ({
+          normalizedReportable.map(async (application) => ({
             application,
             interview: await repo.getInterviewSessionByApplicationId(application.id),
           }))
