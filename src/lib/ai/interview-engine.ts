@@ -48,8 +48,11 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 function aiFailureReason(error: unknown): string {
-  if (error instanceof AiProviderError) return error.message;
-  return error instanceof Error ? error.message.slice(0, 300) : '알 수 없는 AI 오류';
+  if (error instanceof AiProviderError) {
+    const status = error.status ? ` (HTTP ${error.status})` : '';
+    return `[${error.code}]${status} ${error.message}`.slice(0, 500);
+  }
+  return error instanceof Error ? `[AI_UNEXPECTED_ERROR] ${error.message.slice(0, 450)}` : '[AI_UNKNOWN_ERROR] 알 수 없는 AI 오류';
 }
 
 function textValue(value: unknown, max = 1600): string {
