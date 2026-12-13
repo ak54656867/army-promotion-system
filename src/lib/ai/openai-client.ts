@@ -103,7 +103,7 @@ export async function callOpenAiJson(options: {
 
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      const baseUrl = (process.env.AI_BASE_URL || 'https://apirouter.pleum.ai/v1').replace(/\\/+$/, '');
+      const baseUrl = (process.env.AI_BASE_URL || 'https://apirouter.pleum.ai/v1').replace(/\/+$/, '');
       const response = await fetch(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
