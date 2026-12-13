@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-final-cutoff-and-report-completeness-v1';
+const CURRENT_UPDATE = '2026-12-13-final-cutoff-and-report-completeness-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
@@ -19,7 +19,7 @@ const updates = [
       '기준 미달 신청 건은 최종 인가 API에서 차단되며 반려 처리만 가능합니다.',
       '기존 데이터에서 1차 세부 점수가 별도 칼럼에 저장되지 않았더라도 AI 평가 초안 점수와 근거를 보고서에 표시합니다.',
       '2차 AI 종합 평가와 문항별 점수·평가 근거도 인사보고서에 포함합니다.',
-      '이미 잘못 인가된 기준 미달 기록은 보고서에 시스템 검증 경고를 표시해 재심이 필요함을 알립니다.',
+      '이미 잘못 인가된 기준 미달 기록은 최종 인가 센터에서 기존 인가를 취소하고 반려 처리할 수 있습니다.',
     ],
     icon: Wrench,
   },
