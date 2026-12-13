@@ -232,9 +232,11 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
             selected.application.status === 'APPROVED' &&
             selected.application.finalDecision === 'APPROVED' &&
             (
+              Number(selected.application.stage1Total || selected.application.stage1AiDraft?.suggestedTotal || 0) < 35 ||
+              Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0) < 40 ||
               Number(selected.application.stage1Total || selected.application.stage1AiDraft?.suggestedTotal || 0) +
-              Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0)
-            ) < 70
+                Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0) < 70
+            )
           ) && (
             <section className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-5 xl:col-span-12">
               <div>
