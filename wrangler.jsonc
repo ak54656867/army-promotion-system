@@ -3,7 +3,9 @@
   "name": "roka-personnel-command",
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-12",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "vars": {
     "AI_BASE_URL": "https://apirouter.pleum.ai/v1",
     "AI_INTERVIEW_MODEL": "gpt-5.6-luna",
@@ -18,5 +20,23 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "ratelimits": [
+    {
+      "name": "AUTH_RATE_LIMITER",
+      "namespace_id": "982612141",
+      "simple": {
+        "limit": 20,
+        "period": 60
+      }
+    },
+    {
+      "name": "AI_RATE_LIMITER",
+      "namespace_id": "982612142",
+      "simple": {
+        "limit": 18,
+        "period": 60
+      }
+    }
+  ]
 }
