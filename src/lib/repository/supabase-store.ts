@@ -84,7 +84,7 @@ function mapApplication(row: any): PromotionApplication {
     scoreReason: row.score_reason !== null ? Number(row.score_reason) : null,
     scoreDutyHistory: row.score_duty_history !== null ? Number(row.score_duty_history) : null,
     scoreAchievements: row.score_achievements !== null ? Number(row.score_achievements) : null,
-    stage1Total: Number(row.stage1_total ?? 0),
+    stage1Total: Number(row.stage1_total || row.stage1_ai_draft?.suggestedTotal || 0),
     stage1ReviewerComment: row.stage1_reviewer_comment ?? '',
     stage1AiDraft: row.stage1_ai_draft ?? null,
     stage1EvaluatedByName: row.stage1_evaluated_by_name,
@@ -477,7 +477,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .from('promotion_applications')
       .update({ status: nextStatus })
       .eq('id', applicationId)
-      .eq('status', 'STAGE1_REVIEWING')
+      .eq('status', existing.status)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
