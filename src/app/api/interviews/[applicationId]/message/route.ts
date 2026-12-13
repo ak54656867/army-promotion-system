@@ -4,6 +4,7 @@ import { ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 import { interviewAnswerSchema } from '@/lib/validators';
 
 export const maxDuration = 60;
@@ -142,6 +143,14 @@ export async function POST(
       aiDraftBreakdown: evaluation.breakdown,
       aiDraftSummary: evaluation.summary,
     });
+
+  if (updatedApp.status === 'STAGE2_FAILED') {
+    await revokeAccountAfterPromotionFailure(
+      updatedApp.discordId,
+      `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
+      updatedApp.id,
+    );
+  }
 
   scheduleDiscordPromotionWebhook({
     eventTitle: '2차 웹 AI 구술 면접 응시 완료',
