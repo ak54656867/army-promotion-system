@@ -501,9 +501,11 @@ export class SupabasePromotionRepository implements PromotionRepository {
         }
       : existing.stage1AiDraft;
     const finalStage1Total = Number((adjustedDraft.suggestedTotal ?? existing.stage1Total).toFixed(1));
+    // AI 불합격 권고도 사람의 결재 전에는 탈락으로 확정하지 않습니다.
+    // 판정 반려는 신청서를 심의 진행 상태에 남겨 재평가할 수 있게 합니다.
     const nextStatus = authorize
       ? (finalStage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
-      : 'STAGE1_FAILED';
+      : 'STAGE1_REVIEWING';
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
