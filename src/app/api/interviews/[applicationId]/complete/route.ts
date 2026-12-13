@@ -4,7 +4,6 @@ import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
-import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 
 export const maxDuration = 60;
 
@@ -98,21 +97,9 @@ export async function POST(
 
   const { session: completedSession, application: updatedApp } = completion;
 
-  if (updatedApp.status === 'STAGE2_FAILED') {
-    try {
-      await revokeAccountAfterPromotionFailure(
-        updatedApp.discordId,
-        `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
-        updatedApp.id,
-      );
-    } catch (error) {
-      console.error('[INTERVIEW] reviewer recovery access revocation failed', error);
-    }
-  }
-
   try {
     scheduleDiscordPromotionWebhook({
-    eventTitle: updatedApp.status === 'FINAL_APPROVAL_PENDING' ? '2차 AI 평가 완료 · 최종 인가 대기' : '2차 AI 평가 완료 · 미통과',
+    eventTitle: '2차 AI 평가 완료 · 처장·부장 최종 인가 대기',
     applicationId: updatedApp.id,
     documentNumber: updatedApp.documentNumber,
     applicantRoblox: updatedApp.robloxNickname,
@@ -122,7 +109,7 @@ export async function POST(
     targetRank: updatedApp.targetRank,
     status: updatedApp.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `AI 2차 정식 평가 ${evaluation.score}/50점 완료. ${updatedApp.status === 'FINAL_APPROVAL_PENDING' ? '최종 인가 대기 상태입니다.' : 'AI 평가 기준 미달로 2차 미통과 처리되었습니다.'} 면접 전문과 문항별 평가 근거를 확인하세요.`,
+    summaryNote: `AI 2차 정식 평가 ${evaluation.score}/50점 완료. AI 권고: ${evaluation.score >= 40 ? '통과 권고' : '미통과 권고'}. AI 점수와 관계없이 처장·부장의 최종 인가 또는 반려를 기다립니다. 면접 전문과 문항별 평가 근거를 확인하세요.`,
     mentionReviewers: true,
     interviewReport: [
       '육군인사참모부 2차 구술 면접 기록',
