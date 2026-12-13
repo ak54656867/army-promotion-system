@@ -749,6 +749,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const current = await this.getInterviewSessionByApplicationId(applicationId);
     if (!current) throw new Error('면접 세션을 찾을 수 없습니다.');
 
+    if (current.integrityEvents.length >= 500) throw new Error('면접 무결성 이벤트 최대 보관 한도에 도달했습니다.');
     const updatedEvents = [...current.integrityEvents, event];
     const pasteBlockCount =
       current.pasteBlockCount + (event.type === 'PASTE_BLOCKED' ? 1 : 0);
