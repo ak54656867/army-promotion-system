@@ -27,6 +27,7 @@ export interface CreateWhitelistInput {
 export interface SubmitApplicationInput {
   serviceNumber: string;
   enlistmentDate: string;
+  disciplineRecordNotes: string;
   currentPosition: string;
   timeInGrade: string;
   serviceHistorySummary: string;
