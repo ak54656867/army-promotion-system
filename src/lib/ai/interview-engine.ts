@@ -111,7 +111,7 @@ async function generatePersonalQuestions(application: PromotionApplication) {
       ].join('\n'),
       userPrompt: JSON.stringify(applicationContext(application), null, 2),
       maxTokens: 3200,
-      model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini',
+      model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
       timeoutMs: 20000,
     });
     const rows = Array.isArray(parsed.questions) ? parsed.questions : [];
@@ -127,14 +127,14 @@ async function generatePersonalQuestions(application: PromotionApplication) {
     return { questions: normalized, generatedByAI: true, fallbackReason: null };
   } catch (error) {
     const reason = aiFailureReason(error);
-    console.error('[AI] personal interview question generation failed', { model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini', reason });
+    console.error('[AI] personal interview question generation failed', { model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna', reason });
     return { questions: fallback, generatedByAI: false, fallbackReason: reason };
   }
 }
 
 class DefaultInterviewEngine implements InterviewEngineProvider {
   readonly providerName = process.env.AI_API_KEY ? 'pleumrouter-adaptive-interview' : 'fallback-interview';
-  readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini';
+  readonly modelName = process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna';
 
   async buildQuestionsPlan(application: PromotionApplication): Promise<InterviewQuestionItem[]> {
     const common = shuffle([...COMMON_QUESTIONS]).slice(0, 2);
@@ -183,7 +183,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
             latestAnswer: params.applicantAnswer,
           }, null, 2),
           maxTokens: 900,
-          model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini',
+          model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
           timeoutMs: 16000,
         });
         if (parsed.shouldAskFollowUp !== true) return null;
@@ -192,7 +192,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
       } catch (error) {
         fallbackReason = aiFailureReason(error);
         console.error('[AI] interview follow-up generation failed', {
-          model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini',
+          model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
           reason: fallbackReason,
         });
       }
@@ -256,7 +256,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
           integrity: { pasteBlockCount: params.pasteBlockCount, tabSwitchCount: params.tabSwitchCount },
         }, null, 2),
       maxTokens: 3200,
-      model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini',
+      model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
       timeoutMs: 16000,
     });
 
@@ -300,7 +300,7 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
     } catch (error) {
       const reason = aiFailureReason(error);
       console.error('[AI] interview transcript evaluation failed', {
-        model: process.env.AI_INTERVIEW_MODEL || 'gpt-4.1-mini',
+        model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
         reason,
       });
       return fallback(reason);
