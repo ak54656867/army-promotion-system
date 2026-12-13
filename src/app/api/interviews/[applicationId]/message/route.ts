@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
@@ -18,6 +19,14 @@ export async function POST(
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
 
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 2);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 잠시 후 다시 시도하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
   const { applicationId } = await context.params;
   const repo = getPromotionRepository();
   const application = await repo.getApplicationById(applicationId);
