@@ -6,12 +6,14 @@ import type { Stage1AiDraft } from '@/types/domain';
 import { sendDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { submitApplicationSchema } from '@/lib/validators';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 
 export const maxDuration = 60;
 
 export async function GET() {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  if (user.role === 'applicant' && user.promotionAccessEnabled === false) return NextResponse.json({ error: '진급 신청 권한이 회수된 계정입니다.' }, { status: 403 });
   const repo = getPromotionRepository();
   const applications = await repo.listApplications(user);
   return NextResponse.json({ applications, mode: repo.mode });
@@ -22,6 +24,15 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   if (user.role !== 'applicant' || user.promotionAccessEnabled === false) {
     return NextResponse.json({ error: '1차 진급 신청서는 화이트리스트에 등록된 진급신청자 본인만 제출할 수 있습니다.' }, { status: 403 });
+  }
+
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `app-submit:${user.id}`, 3);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 잠시 후 다시 시도하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
   }
 
   const body = await request.json().catch(() => null);
