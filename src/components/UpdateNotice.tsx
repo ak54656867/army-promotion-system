@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-revoke-all-access-on-failure';
+const CURRENT_UPDATE = '2026-12-13-interview-finalization-retry-fix';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 면접 종료·채점 오류 수정',
+    title: '마지막 답변 후 면접 자동 종료 및 AI 채점 재시도 개선',
+    category: '중요 오류 수정 · 면접 안정화',
+    description: '4번 문항의 마지막 추가 확인 답변을 제출한 뒤 면접이 종료되지 않거나 HTTP 500으로 답변이 중복 저장될 수 있던 문제를 수정했습니다.',
+    details: [
+      '마지막 문항의 추가 확인 답변까지 저장되면 전체 면접 기록을 바탕으로 AI가 4개 문항을 평가하고 면접을 종료합니다.',
+      'AI 최종 채점이 실패하면 0점 탈락이나 권한 회수로 처리하지 않고, 답변을 보존한 채 평가 재시도를 허용합니다.',
+      '서버 오류 후 재시도해도 이미 저장된 답변을 다시 기록하지 않도록 중복 제출 방지 처리를 적용했습니다.',
+      '답변이 이미 저장된 동안에는 입력창과 타이머를 잠그고, 저장된 답변으로 AI 처리를 재시도할 수 있습니다.',
+      '이미 종료된 면접의 재요청은 기존 종료 기록을 반환해 추가 답변이 쌓이지 않도록 했습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '진급 탈락 계정 권한 회수',
