@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-reviewer-interview-recovery-v1';
+const CURRENT_UPDATE = '2026-12-13-reviewer-interview-ai-diagnostic-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '2차 AI 평가 실패 원인 표시',
+    title: '심의관 면접 복구 오류 진단 개선',
+    category: '오류 수정 · 재평가 안정화',
+    description: '저장된 답변의 AI 평가가 실패했을 때 일반 안내문만 표시되던 문제를 개선했습니다.',
+    details: [
+      'AI 평가 실패 응답에 실제 공급자 오류 메시지와 오류 코드를 포함해 모델·인증·한도·시간 초과 문제를 구분할 수 있습니다.',
+      '심의 상세의 실패 기록에 저장된 AI 평가 오류 사유를 표시합니다.',
+      'AI 평가 실패는 0점이나 불합격이 아니며 기존 면접 답변은 보존됩니다.',
+      '실패 원인을 수정한 뒤 동일한 저장 기록으로 다시 평가할 수 있습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '심의관 면접 기록 복구 기능',
