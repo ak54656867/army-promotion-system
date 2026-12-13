@@ -15,9 +15,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!body || !Array.isArray(body.scores) || body.scores.length !== 5 || !Array.isArray(body.rationales) || body.rationales.length !== 5) {
     return NextResponse.json({ error: '5개 항목의 점수와 평가 근거가 필요합니다.' }, { status: 400 });
   }
-  const scores = body.scores.map(Number);
+  const scores: number[] = (body.scores as unknown[]).map((value: unknown): number => Number(value));
   const rationales = body.rationales.map((value: unknown) => String(value ?? '').trim().slice(0, 2000));
-  if (scores.some((score, index) => !Number.isFinite(score) || score < 0 || score > MAX_SCORES[index] || !Number.isInteger(score * 2)) || rationales.some((value: string) => value.length < 5)) {
+  if (scores.some((score: number, index: number) => !Number.isFinite(score) || score < 0 || score > MAX_SCORES[index] || !Number.isInteger(score * 2)) || rationales.some((value: string) => value.length < 5)) {
     return NextResponse.json({ error: '점수는 항목별 배점 이내 0.5점 단위로 입력하고, 각 평가 근거는 5자 이상 작성하세요.' }, { status: 400 });
   }
   const supabase = createSupabaseAdminClient();
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!row || row.status !== 'STAGE1_REVIEWING' || !row.stage1_ai_draft) return NextResponse.json({ error: '1차 AI 평가 최종 인가 대기 건만 수정할 수 있습니다.' }, { status: 409 });
   const draft = row.stage1_ai_draft as any;
   const before = { scores: draft.suggestedScores, rationale: draft.rationale, total: row.stage1_total };
-  const total = Number(scores.reduce((sum, score) => sum + score, 0).toFixed(1));
+  const total = Number(scores.reduce((sum: number, score: number) => sum + score, 0).toFixed(1));
   const updatedDraft = {
     ...draft,
     suggestedScores: { discipline: scores[0], reason: scores[1], dutyHistory: scores[2], achievements: scores[3], commanderOpinion: scores[4] },
