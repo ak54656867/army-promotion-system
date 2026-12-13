@@ -814,6 +814,46 @@ export function ApplicationDetailClient({
               ))}
               {!!interview.aiDraftBreakdown?.concerns?.length && <ul className="list-disc pl-5 text-xs text-[#75561f]">{interview.aiDraftBreakdown.concerns.map((item, index) => <li key={index}>{item}</li>)}</ul>}
               <p className="text-xs font-semibold text-[#1c3127]">AI 판정: {(app.stage2FinalScore ?? interview.aiDraftScore ?? 0) >= 40 ? '2차 통과 권고' : '2차 미통과 권고'}</p>
+
+              {isFinalDecider && app.status === 'FINAL_APPROVAL_PENDING' && (
+                <div className="no-print mt-4 space-y-3 rounded-md border border-[#dfd4bc] bg-[#faf7f0] p-4">
+                  <div>
+                    <h4 className="text-sm font-bold text-[#5c4820]">2차 AI 평가 최종 인가 및 반려</h4>
+                    <p className="mt-1 text-xs leading-5 text-[#76633e]">
+                      AI의 2차 평가 결과를 확인한 뒤 최종 인가 또는 반려를 결정하세요. 인가하면 진급 승인 및 발령번호가 발급됩니다.
+                    </p>
+                  </div>
+                  <label htmlFor="final-decision-comment" className="block text-xs font-bold text-[#5c4820]">
+                    처장 / 부장 결재 의견 *
+                  </label>
+                  <textarea
+                    id="final-decision-comment"
+                    rows={2}
+                    value={finalComment}
+                    onChange={(e) => setFinalComment(e.target.value)}
+                    placeholder="2차 평가 결과에 대한 최종 인가 또는 반려 사유를 입력하세요."
+                    className="w-full rounded-md border border-[#d6c9ae] bg-white px-3 py-2 text-sm outline-none focus:border-[#8f6f32]"
+                  />
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={busy === 'final' || finalComment.trim().length < 5}
+                      onClick={() => handleFinalDecision('REJECTED')}
+                      className="rounded-md border border-rose-700 bg-white px-4 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      2차 평가 반려
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === 'final' || finalComment.trim().length < 5}
+                      onClick={() => handleFinalDecision('APPROVED')}
+                      className="rounded-md bg-[#1c3127] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14241c] disabled:opacity-50"
+                    >
+                      2차 평가 최종 인가 및 발령번호 발급
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </section>
@@ -858,43 +898,7 @@ export function ApplicationDetailClient({
             </div>
           </div>
 
-          {isFinalDecider &&
-            app.status === 'FINAL_APPROVAL_PENDING' && (
-              <div className="no-print mt-4 space-y-3 rounded-md border border-[#dfd4bc] bg-[#faf7f0] p-4">
-                <label
-                  htmlFor="final-decision-comment"
-                  className="block text-xs font-bold text-[#5c4820]"
-                >
-                  처장 / 부장 최종 인가·반려 결재 의견 *
-                </label>
-                <textarea
-                  id="final-decision-comment"
-                  rows={2}
-                  value={finalComment}
-                  onChange={(e) => setFinalComment(e.target.value)}
-                  placeholder="최종 진급 인가 승인 또는 반려 사유를 기재하세요."
-                  className="w-full rounded-md border border-[#d6c9ae] bg-white px-3 py-2 text-sm outline-none focus:border-[#8f6f32]"
-                />
-                <div className="flex flex-wrap justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={busy === 'final'}
-                    onClick={() => handleFinalDecision('REJECTED')}
-                    className="rounded-md border border-rose-700 bg-white px-4 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-50"
-                  >
-                    최종 반려 처리
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy === 'final'}
-                    onClick={() => handleFinalDecision('APPROVED')}
-                    className="rounded-md bg-[#1c3127] px-5 py-2 text-xs font-semibold text-white hover:bg-[#14241c]"
-                  >
-                    최종 진급 인가 승인 및 발령번호 발급
-                  </button>
-                </div>
-              </div>
-            )}
+
 
           <pre className="mt-4 overflow-x-auto rounded-md border border-[#dce1da] bg-[#fbfcfa] p-4 font-mono text-xs leading-relaxed text-[#17201c]">
             {reportText}
