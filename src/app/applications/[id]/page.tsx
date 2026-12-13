@@ -65,7 +65,11 @@ export default async function ApplicationDetailPage({
         }
 
         if (isLiaisonOwner) {
-          return <LiaisonScoreView application={application} />;
+          const liaisonInterview = await repo.getInterviewSessionByApplicationId(application.id);
+          const stage2AiScore = liaisonInterview?.aiDraftBreakdown?.evaluationStatus === 'COMPLETED'
+            ? liaisonInterview.aiDraftScore
+            : null;
+          return <LiaisonScoreView application={application} stage2AiScore={stage2AiScore} />;
         }
 
         const interview =
