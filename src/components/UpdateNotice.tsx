@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-ai-reliability';
+const CURRENT_UPDATE = '2026-12-13-stage1-generated-total-fix';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '1차 AI 인가 오류 수정',
+    title: '1차 AI 평가 점수 저장 및 최종 인가 오류 수정',
+    category: '오류 수정 · 안정화',
+    description: '처장·부장이 AI 평가 점수와 항목별 근거를 수정한 뒤 저장하거나 최종 인가할 때 발생하던 데이터베이스 오류를 수정했습니다.',
+    details: [
+      '총점(stage1_total)은 데이터베이스가 5개 평가 항목 점수를 합산해 자동 계산하도록 저장 방식을 바로잡았습니다.',
+      '생성 전용 총점 컬럼에 값을 직접 기록하던 코드를 제거해 점수 수정 저장 오류를 해결했습니다.',
+      'AI 평가 점수와 항목별 평가 근거는 기존처럼 수정하고 저장할 수 있습니다.',
+      '최종 인가 시에도 수정된 5개 항목 점수를 기준으로 총점과 35점 통과 여부를 판정하도록 유지했습니다.',
+      '최종 인가·반려 이력은 기존 감사 로그에 기록됩니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: 'AI 안정성 개선',
