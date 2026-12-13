@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-13-interview-readonly-review';
+const CURRENT_UPDATE = '2026-12-13-revoke-all-access-on-failure';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 13.',
+    version: '진급 탈락 계정 권한 회수',
+    title: '진급 심사 탈락 시 계정 전체 권한 회수',
+    category: '계정 보안 · 권한 관리',
+    description: '1차 또는 2차 심사 미통과, 최종 심의 반려가 확정되면 해당 계정의 시스템 접근 권한을 모두 회수하고 재가입 신청 단계로 전환합니다.',
+    details: [
+      '1차 진급 심사 미통과, 2차 AI 구술 면접 미통과, 최종 진급 심의 반려 시 동일하게 적용됩니다.',
+      '육군연락망·부대 간부·심의관·처장 등 기존 역할을 포함해 계정 전체 접근이 차단됩니다.',
+      '기존 진급 신청서, AI 평가, 면접 대화 및 감사 이력은 보존됩니다.',
+      '기존 화이트리스트 자동 인증을 비활성화해 탈락 직후 권한이 자동 복구되지 않도록 합니다.',
+      '재이용하려면 Discord 로그인 후 계정 가입 신청을 새로 제출하고 다시 승인받아야 합니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 13.',
     version: '2차 면접 열람 권한 수정',
