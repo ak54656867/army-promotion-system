@@ -27,15 +27,20 @@ export function proxy(request: NextRequest) {
       ? new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://roka-personnel-command.kimroka.workers.dev').origin
       : request.nextUrl.origin;
     const hasTrustedOrigin = origin === trustedOrigin;
-    const hasTrustedFetchMetadata = fetchSite === 'same-origin';
+    const hasSameOriginFetchMetadata = fetchSite === 'same-origin';
+    const hasSameSiteFetchMetadata = fetchSite === 'same-site';
 
-    // Require at least one browser provenance signal. If either signal is
-    // present but disagrees, reject the request even when the other matches.
-    if (
-      (!hasTrustedOrigin && !hasTrustedFetchMetadata) ||
-      (origin !== null && !hasTrustedOrigin) ||
-      (fetchSite !== null && !hasTrustedFetchMetadata)
-    ) {
+    // Origin is the authoritative browser provenance signal when present.
+    // A request with the exact configured Origin is safe even when a browser
+    // reports "same-site" (for example, behind a same-site deployment
+    // frontend). Never accept a sibling origin based on Fetch Metadata alone.
+    // If Origin is omitted, require the stronger "same-origin" metadata.
+    const hasTrustedProvenance = origin !== null
+      ? hasTrustedOrigin &&
+        (fetchSite === null || hasSameOriginFetchMetadata || hasSameSiteFetchMetadata)
+      : hasSameOriginFetchMetadata;
+
+    if (!hasTrustedProvenance) {
       return NextResponse.json(
         { error: '외부 사이트에서 시작된 요청은 허용되지 않습니다.' },
         { status: 403 }
