@@ -23,18 +23,20 @@ export function proxy(request: NextRequest) {
     const origin = request.headers.get('origin');
     const fetchSite = request.headers.get('sec-fetch-site');
 
-    const trustedOrigin = process.env.NODE_ENV === 'production'
+    const configuredOrigin = process.env.NODE_ENV === 'production'
       ? new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://roka-personnel-command.kimroka.workers.dev').origin
       : request.nextUrl.origin;
-    const hasTrustedOrigin = origin === trustedOrigin;
+    // Cloudflare may serve the same Worker through workers.dev and a custom
+    // hostname. Accept the exact origin of the current request as well as the
+    // explicitly configured canonical origin; never use substring matching.
+    const trustedOrigins = new Set([configuredOrigin, request.nextUrl.origin]);
+    const hasTrustedOrigin = origin !== null && trustedOrigins.has(origin);
     const hasSameOriginFetchMetadata = fetchSite === 'same-origin';
     const hasSameSiteFetchMetadata = fetchSite === 'same-site';
 
-    // Origin is the authoritative browser provenance signal when present.
-    // A request with the exact configured Origin is safe even when a browser
-    // reports "same-site" (for example, behind a same-site deployment
-    // frontend). Never accept a sibling origin based on Fetch Metadata alone.
-    // If Origin is omitted, require the stronger "same-origin" metadata.
+    // When Origin is present it must exactly match one of the app's own
+    // origins. Fetch Metadata may be same-origin or same-site, but cannot
+    // override a mismatched Origin. If Origin is omitted, require same-origin.
     const hasTrustedProvenance = origin !== null
       ? hasTrustedOrigin &&
         (fetchSite === null || hasSameOriginFetchMetadata || hasSameSiteFetchMetadata)
