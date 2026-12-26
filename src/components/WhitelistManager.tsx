@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, ShieldCheck, UserPlus } from 'lucide-react';
 import type { PromotionWhitelist } from '@/types/domain';
-import { ARMY_RANKS, ARMY_UNITS, CURRENT_PROMOTION_CYCLE } from '@/lib/constants';
+import { ARMY_RANKS, ARMY_UNITS } from '@/lib/constants';
 import { StatusBadge } from '@/components/StatusBadge';
 
 interface WhitelistManagerProps {
@@ -13,7 +13,6 @@ interface WhitelistManagerProps {
 
 export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
   const [whitelists, setWhitelists] = useState<PromotionWhitelist[]>(initialWhitelists);
-  const [cycleName, setCycleName] = useState(CURRENT_PROMOTION_CYCLE);
   const [robloxNickname, setRobloxNickname] = useState('');
   const [discordUsername, setDiscordUsername] = useState('');
   const [discordId, setDiscordId] = useState('');
@@ -58,7 +57,6 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          cycleName,
           robloxNickname,
           discordUsername,
           discordId,
@@ -80,7 +78,7 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
       setDiscordId('');
       setNotes('');
       setSuccessMsg(
-        `${data.whitelist.robloxNickname} 대상자의 1차 제출 권한이 열렸습니다. (${
+        `${data.whitelist.robloxNickname} 대상자의 관리번호 ${data.whitelist.cycleName} 발급 및 1차 제출 권한이 열렸습니다. (${
           data.webhook?.sent
             ? '디스코드 웹훅 발송 완료'
             : data.webhook?.reason || '웹훅 백그라운드 전송 중'
@@ -129,20 +127,6 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
               <span>{successMsg}</span>
             </div>
           )}
-
-          <div>
-            <label htmlFor="wl-cycle" className="block text-xs font-semibold text-[#314038]">
-              심의 차수
-            </label>
-            <input
-              id="wl-cycle"
-              type="text"
-              required
-              value={cycleName}
-              onChange={(e) => setCycleName(e.target.value)}
-              className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
-            />
-          </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
