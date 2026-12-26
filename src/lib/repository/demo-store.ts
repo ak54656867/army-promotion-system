@@ -524,7 +524,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     const now = new Date().toISOString();
     const lastUnitNumber = state.whitelists
       .filter((w) => w.unitName === input.unitName)
-      .reduce((max, w) => Math.max(max, Number(w.cycleName.match(/-(\\d+)$/)?.[1] ?? 0)), 0);
+      .reduce((max, w) => Math.max(max, Number(w.cycleName.match(/-(\d+)$/)?.[1] ?? 0)), 0);
     const cycleName = `${input.unitName}-${String(lastUnitNumber + 1).padStart(4, '0')}`;
     const wlId = `wl-${randomUUID().slice(0, 8)}`;
     const appId = `app-${randomUUID().slice(0, 8)}`;
