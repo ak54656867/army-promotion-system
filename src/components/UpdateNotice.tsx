@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-14-security-hardening-v1';
+const CURRENT_UPDATE = '2026-12-26-unit-whitelist-numbering-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 26.',
+    version: '부대별 진급 심의 관리번호 자동 발급',
+    title: '진급 신청자별 고유 관리번호 발급 체계 도입',
+    category: '신규 기능 · 신청 관리 개선',
+    description: '화이트리스트 등록 시 심의 차수를 직접 입력하던 방식을 부대별 자동 관리번호 발급 방식으로 변경했습니다.',
+    details: [
+      '관리번호는 소속 부대별로 독립적으로 증가하며 소속부대-0001 형식으로 발급됩니다.',
+      '진급 신청자 한 명마다 고유 관리번호를 발급합니다.',
+      '동일 신청자의 재신청은 이전 번호를 재사용하지 않고 새로운 관리번호를 발급합니다.',
+      '기존 신청 내역, AI 평가 결과 및 탈락 기록은 보존됩니다.',
+      '발급된 관리번호는 재사용되지 않도록 관리합니다.',
+    ],
+    icon: Sparkles,
+  },
   {
     date: '2026. 12. 14.',
     version: '보안 점검 1차 보완',
