@@ -14,7 +14,6 @@ import type {
 } from '@/types/domain';
 
 export interface CreateWhitelistInput {
-  cycleName: string;
   robloxNickname: string;
   discordUsername: string;
   discordId: string;
