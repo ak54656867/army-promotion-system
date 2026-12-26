@@ -521,14 +521,11 @@ export class DemoPromotionRepository implements PromotionRepository {
     input: CreateWhitelistInput
   ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication }> {
     const state = getState();
-    const dup = state.whitelists.find(
-      (w) => w.cycleName === input.cycleName && w.discordId === input.discordId
-    );
-    if (dup) {
-      throw new Error('해당 심의 차수에 이미 등록된 디스코드 ID입니다.');
-    }
-
     const now = new Date().toISOString();
+    const lastUnitNumber = state.whitelists
+      .filter((w) => w.unitName === input.unitName)
+      .reduce((max, w) => Math.max(max, Number(w.cycleName.match(/-(\\d+)$/)?.[1] ?? 0)), 0);
+    const cycleName = `${input.unitName}-${String(lastUnitNumber + 1).padStart(4, '0')}`;
     const wlId = `wl-${randomUUID().slice(0, 8)}`;
     const appId = `app-${randomUUID().slice(0, 8)}`;
     const seq = String(state.applications.length + 1).padStart(3, '0');
@@ -536,7 +533,7 @@ export class DemoPromotionRepository implements PromotionRepository {
 
     const whitelist: PromotionWhitelist = {
       id: wlId,
-      cycleName: input.cycleName,
+      cycleName,
       robloxNickname: input.robloxNickname,
       discordUsername: input.discordUsername,
       discordId: input.discordId,
