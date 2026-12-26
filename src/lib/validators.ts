@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 export const createWhitelistSchema = z.object({
-  cycleName: z.string().trim().min(2, '심의 차수를 입력하세요.').max(100),
   robloxNickname: z.string().trim().min(2, '로블록스 닉네임을 입력하세요.').max(60),
   discordUsername: z.string().trim().min(2, '디스코드 닉네임을 입력하세요.').max(60),
   discordId: z
