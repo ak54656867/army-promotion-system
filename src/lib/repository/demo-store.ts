@@ -554,7 +554,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       id: appId,
       documentNumber: docNum,
       whitelistId: wlId,
-      cycleName: input.cycleName,
+      cycleName,
       status: 'WHITELISTED',
       robloxNickname: input.robloxNickname,
       discordUsername: input.discordUsername,
