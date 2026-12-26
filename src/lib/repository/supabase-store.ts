@@ -238,7 +238,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .insert({
         document_number: docNum,
         whitelist_id: wlRow.id,
-        cycle_name: input.cycleName,
+        cycle_name: cycleName,
         status: 'WHITELISTED',
         roblox_nickname: input.robloxNickname,
         discord_username: input.discordUsername,
