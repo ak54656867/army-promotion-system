@@ -202,10 +202,18 @@ export class SupabasePromotionRepository implements PromotionRepository {
     user: UserProfile,
     input: CreateWhitelistInput
   ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication }> {
+    const { data: generatedCycle, error: sequenceError } = await this.supabase.rpc('next_whitelist_cycle_name', {
+      p_unit_name: input.unitName,
+    });
+    if (sequenceError || typeof generatedCycle !== 'string') {
+      throw new Error(sequenceError?.message ?? '부대별 심의 관리번호 발급에 실패했습니다.');
+    }
+    const cycleName = generatedCycle;
+
     const { data: wlRow, error: wlErr } = await this.supabase
       .from('promotion_whitelists')
       .insert({
-        cycle_name: input.cycleName,
+        cycle_name: cycleName,
         roblox_nickname: input.robloxNickname,
         discord_username: input.discordUsername,
         discord_id: input.discordId,
@@ -252,9 +260,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'whitelist',
       targetId: wlRow.id,
       action: 'WHITELIST_REGISTERED',
-      summary: `${input.robloxNickname} (${input.currentRank}→${input.targetRank}, ${input.unitName}) 화이트리스트 등록`,
+      summary: `${input.robloxNickname} (${input.currentRank}→${input.targetRank}, ${input.unitName}) 화이트리스트 등록 · ${cycleName}`,
       beforeData: null,
-      afterData: { documentNumber: docNum, discordId: input.discordId },
+      afterData: { documentNumber: docNum, discordId: input.discordId, cycleName },
     });
 
     const whitelist = mapWhitelist(wlRow);
