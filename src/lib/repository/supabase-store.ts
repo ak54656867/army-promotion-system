@@ -498,8 +498,28 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetId: applicationId,
       action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
       summary: `${existing.documentNumber} ${isCorrection ? '1차 점수 정정' : '1차 평가 저장'} (${updated.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
-      beforeData: { status: existing.status, stage1Total: existing.stage1Total },
-      afterData: { status: updated.status, stage1Total: updated.stage1Total },
+      beforeData: {
+        status: existing.status,
+        disciplineRecordNotes: existing.disciplineRecordNotes,
+        scoreDiscipline: existing.scoreDiscipline,
+        scoreReason: existing.scoreReason,
+        scoreDutyHistory: existing.scoreDutyHistory,
+        scoreAchievements: existing.scoreAchievements,
+        commanderOpinionScore: existing.commanderOpinionScore,
+        stage1Total: existing.stage1Total,
+        stage1ReviewerComment: existing.stage1ReviewerComment,
+      },
+      afterData: {
+        status: updated.status,
+        disciplineRecordNotes: updated.disciplineRecordNotes,
+        scoreDiscipline: updated.scoreDiscipline,
+        scoreReason: updated.scoreReason,
+        scoreDutyHistory: updated.scoreDutyHistory,
+        scoreAchievements: updated.scoreAchievements,
+        commanderOpinionScore: updated.commanderOpinionScore,
+        stage1Total: updated.stage1Total,
+        stage1ReviewerComment: updated.stage1ReviewerComment,
+      },
     });
 
     return { application: updated, nextStatus };
