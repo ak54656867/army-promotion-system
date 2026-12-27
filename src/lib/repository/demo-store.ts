@@ -854,7 +854,7 @@ export class DemoPromotionRepository implements PromotionRepository {
         ).toFixed(1)),
         reviewFlags: [
           ...(app.stage1AiDraft.reviewFlags ?? []),
-          `처장·부장 점수 정정 기록: ${input.stage1ReviewerComment}`,
+          `심의관 점수 정정 기록: ${input.stage1ReviewerComment}`,
         ],
       };
     }
@@ -865,7 +865,9 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage1Total = calcStage1Total(app);
 
     const nextStatus: PromotionStatus = isCorrection
-      ? app.status
+      ? app.status === 'STAGE1_FAILED' && app.stage1Total >= STAGE1_PASS_CUTOFF
+        ? 'STAGE2_INTERVIEW_PENDING'
+        : app.status
       : input.finalizeStage1
         ? app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED'
         : 'STAGE1_REVIEWING';
@@ -879,7 +881,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       targetType: 'application',
       targetId: app.id,
       action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
-      summary: `${app.documentNumber} ${isCorrection ? '1차 AI 평가 점수 정정' : '1차 평가 저장'} (${app.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
+      summary: `${app.documentNumber} ${isCorrection ? '1차 AI 평가 점수 정정' : '1차 평가 저장'} (${app.stage1Total}/50점 · 변경 후 상태: ${nextStatus})`,
       beforeData: before,
       afterData: {
         status: app.status,
