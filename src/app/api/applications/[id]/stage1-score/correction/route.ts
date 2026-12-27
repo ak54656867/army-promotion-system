@@ -17,6 +17,8 @@ const correctionSchema = z.object({
 });
 
 const correctableStatuses = [
+  'STAGE1_SUBMITTED',
+  'STAGE1_REVIEWING',
   'STAGE1_FAILED',
   'STAGE2_FAILED',
   'STAGE2_INTERVIEW_PENDING',
@@ -52,6 +54,9 @@ export async function POST(
   const parsed = correctionSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.issues[0]?.message ?? '점수 정정 입력값을 확인하세요.' }, { status: 400 });
+  }
+  if (parsed.data.scoreDiscipline < 5 && !parsed.data.disciplineRecordNotes.trim()) {
+    return NextResponse.json({ error: '징계 점수를 5점 미만으로 정정하려면 공식 조회 결과를 징계 기록 메모에 입력하세요.' }, { status: 400 });
   }
 
   const { id } = await context.params;
