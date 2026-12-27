@@ -35,6 +35,7 @@ export const STATUS_LABELS: Record<PromotionStatus, string> = {
   STAGE1_SUBMITTED: '1차 서류 접수 완료',
   STAGE1_REVIEWING: '1차 심의 진행 중',
   STAGE1_FAILED: '1차 탈락 (35점 미만)',
+  STAGE2_FAILED: '2차 AI 평가 미통과',
   STAGE2_INTERVIEW_PENDING: '2차 구술 면접 대기',
   STAGE2_INTERVIEW_IN_PROGRESS: '2차 AI 면접 진행 중',
   STAGE2_REVIEW_PENDING: '2차 면접 채점 대기',
