@@ -817,6 +817,8 @@ export class DemoPromotionRepository implements PromotionRepository {
     };
 
     const postStage1Statuses: PromotionStatus[] = [
+      'STAGE1_SUBMITTED',
+      'STAGE1_REVIEWING',
       'STAGE1_FAILED',
       'STAGE2_FAILED',
       'STAGE2_INTERVIEW_PENDING',
@@ -835,6 +837,27 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.scoreAchievements = input.scoreAchievements;
     app.commanderOpinionScore = input.scoreCommanderOpinion;
     app.stage1ReviewerComment = input.stage1ReviewerComment;
+    if (isCorrection && app.stage1AiDraft) {
+      app.stage1AiDraft = {
+        ...app.stage1AiDraft,
+        suggestedScores: {
+          ...app.stage1AiDraft.suggestedScores,
+          discipline: input.scoreDiscipline,
+          reason: input.scoreReason,
+          dutyHistory: input.scoreDutyHistory,
+          achievements: input.scoreAchievements,
+          commanderOpinion: input.scoreCommanderOpinion,
+        },
+        suggestedTotal: Number((
+          input.scoreDiscipline + input.scoreReason + input.scoreDutyHistory +
+          input.scoreAchievements + input.scoreCommanderOpinion
+        ).toFixed(1)),
+        reviewFlags: [
+          ...(app.stage1AiDraft.reviewFlags ?? []),
+          `처장·부장 점수 정정 기록: ${input.stage1ReviewerComment}`,
+        ],
+      };
+    }
     if (!isCorrection) {
       app.stage1EvaluatedByName = user.displayName;
       app.stage1EvaluatedAt = now;
