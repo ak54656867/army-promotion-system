@@ -6,6 +6,7 @@ const STATUS_STYLES: Record<PromotionStatus, string> = {
   STAGE1_SUBMITTED: 'bg-sky-50 text-sky-800 border-sky-200',
   STAGE1_REVIEWING: 'bg-teal-50 text-teal-800 border-teal-200',
   STAGE1_FAILED: 'bg-rose-50 text-rose-800 border-rose-200',
+  STAGE2_FAILED: 'bg-rose-50 text-rose-800 border-rose-200',
   STAGE2_INTERVIEW_PENDING: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   STAGE2_INTERVIEW_IN_PROGRESS: 'bg-amber-50 text-amber-900 border-amber-200',
   STAGE2_REVIEW_PENDING: 'bg-cyan-50 text-cyan-800 border-cyan-200',
