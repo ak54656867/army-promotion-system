@@ -163,7 +163,7 @@ export function ApplicationDetailClient({
     ['STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(app.status);
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
   const isStage1ScoreLocked =
-    ['STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING'].includes(app.status) &&
+    ['STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(app.status) &&
     !isFinalDecider;
 
   const liveStage1Sum = Number(
