@@ -88,15 +88,17 @@ export async function POST(
 
   const { application, nextStatus } = await repo.saveStage1Score(user, id, parsed.data);
 
-  const eventTitle =
-    nextStatus === 'STAGE2_INTERVIEW_PENDING'
+  const eventTitle = isPostStage1Correction
+    ? '최종 인가 전 1차 AI 평가 점수 정정'
+    : nextStatus === 'STAGE2_INTERVIEW_PENDING'
       ? '1차 서류 심의 통과 (2차 AI 구술 면접 전환)'
       : nextStatus === 'STAGE1_FAILED'
         ? '1차 서류 심의 탈락 확정'
         : '1차 심의 점수 임시 저장';
 
-  const summaryNote =
-    nextStatus === 'STAGE2_INTERVIEW_PENDING'
+  const summaryNote = isPostStage1Correction
+    ? `최종 인가 전 1차 평가 점수가 ${application.stage1Total}/50점으로 정정되었습니다. 현재 심의 상태(${application.status})는 유지됩니다.`
+    : nextStatus === 'STAGE2_INTERVIEW_PENDING'
       ? `1차 평가 합계 ${application.stage1Total}/50점 (기준 ${STAGE1_PASS_CUTOFF}점 이상)으로 2차 웹 AI 구술 면접 응시 권한이 열렸습니다.`
       : nextStatus === 'STAGE1_FAILED'
         ? `1차 평가 합계 ${application.stage1Total}/50점 (기준 ${STAGE1_PASS_CUTOFF}점 미만)으로 1차 탈락 처리되었습니다.`
