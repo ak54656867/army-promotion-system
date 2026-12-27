@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { AuthenticatedShell } from '@/components/AuthenticatedShell';
 import { ReportsCenterClient } from '@/components/ReportsCenterClient';
-import { canReviewStage1Or2 } from '@/lib/constants';
+import { canMakeFinalDecision, canReviewStage1Or2 } from '@/lib/constants';
 import { getPromotionRepository } from '@/lib/repository';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +45,7 @@ export default async function ReportsPage() {
           }))
         );
 
-        return <ReportsCenterClient rows={rows} />;
+        return <ReportsCenterClient rows={rows} canEditScores={canMakeFinalDecision(user.role)} />;
       }}
     </AuthenticatedShell>
   );
