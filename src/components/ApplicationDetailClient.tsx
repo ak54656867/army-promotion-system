@@ -151,6 +151,7 @@ export function ApplicationDetailClient({
 
   // 최종 인가 state
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
+  const [cancelReason, setCancelReason] = useState('');
   const [copiedReport, setCopiedReport] = useState(false);
 
   const isUnitCommander =
@@ -382,6 +383,37 @@ export function ApplicationDetailClient({
       });
     } catch {
       setFeedback({ type: 'err', text: '최종 인가 처리 중 네트워크 오류가 발생했습니다.' });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleCancelFinalDecision() {
+    if (cancelReason.trim().length < 5) {
+      setFeedback({ type: 'err', text: '결정 취소 사유를 5자 이상 입력하세요.' });
+      return;
+    }
+    if (!window.confirm('기존 최종 인가/반려 결정을 취소하고 다시 최종 인가 대기로 되돌릴까요? 기존 결정은 감사기록에 보존됩니다.')) return;
+
+    setBusy('final');
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/applications/${app.id}/final-decision/cancel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: cancelReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: data.error || '최종 결정 취소 실패' });
+        return;
+      }
+      setApp(data.application);
+      setFinalComment('');
+      setCancelReason('');
+      setFeedback({ type: 'ok', text: '기존 최종 결정이 취소되어 최종 인가 대기 상태로 복구되었습니다. 기존 결정과 취소 사유는 감사기록에 보존됩니다.' });
+    } catch {
+      setFeedback({ type: 'err', text: '최종 결정 취소 중 네트워크 오류가 발생했습니다.' });
     } finally {
       setBusy(null);
     }
@@ -1169,6 +1201,38 @@ export function ApplicationDetailClient({
               </button>
             </div>
           </div>
+
+          {isFinalDecider && ['APPROVED', 'REJECTED'].includes(app.status) && (
+            <div className="no-print mt-4 space-y-3 rounded-md border border-rose-200 bg-rose-50 p-4">
+              <div>
+                <p className="text-xs font-bold text-rose-900">최종 결정 취소</p>
+                <p className="mt-1 text-xs leading-relaxed text-rose-800">
+                  잘못 처리한 인가·반려 결정을 취소하고 최종 인가 대기로 복구합니다. 기존 결정은 삭제하지 않고 감사기록에 보존합니다. 인가번호가 발급된 경우 해당 번호도 무효 처리됩니다.
+                </p>
+              </div>
+              <label htmlFor="final-decision-cancel-reason" className="block text-xs font-bold text-rose-900">
+                결정 취소 사유 *
+              </label>
+              <textarea
+                id="final-decision-cancel-reason"
+                rows={2}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="예: 심의 대상자를 잘못 확인하여 기존 인가 결정을 취소함"
+                className="w-full rounded-md border border-rose-200 bg-white px-3 py-2 text-sm outline-none focus:border-rose-500"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={busy === 'final' || cancelReason.trim().length < 5}
+                  onClick={handleCancelFinalDecision}
+                  className="rounded-md border border-rose-700 bg-white px-4 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {busy === 'final' ? '취소 처리 중...' : '최종 인가·반려 결정 취소'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {isFinalDecider &&
             app.status === 'FINAL_APPROVAL_PENDING' && (
