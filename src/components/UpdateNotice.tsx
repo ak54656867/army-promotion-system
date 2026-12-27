@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-27-applicant-score-state-isolation-v1';
+const CURRENT_UPDATE = '2026-12-27-stage1-correction-final-authorization-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 27.',
+    version: '1차 점수 정정 후 최종 인가 절차 보완',
+    title: '점수 정정만으로 1차 통과 처리되지 않도록 수정',
+    category: '중요 오류 수정 · 심의 절차 보안',
+    description: '1차 AI 평가 점수를 정정한 뒤에도 처장·부장의 최종 인가 또는 반려를 반드시 거치도록 상태 전환과 최종 점수 계산을 바로잡았습니다.',
+    details: [
+      'STAGE1_REVIEWING 상태에서 점수를 정정하면 심의 대기 상태를 유지하고, 정정된 점수가 최종 인가 화면에 반영됩니다.',
+      '기존 1차 미통과 건을 정정하면 자동으로 2차 면접을 열지 않고 STAGE1_REVIEWING으로 되돌려 처장·부장의 재인가를 요구합니다.',
+      '최종 인가 시 DB에 저장된 5개 정정 점수를 합산해 35점 통과 기준을 판정합니다.',
+      'AI 원본 평가와 정정 전후 값 및 정정 사유는 감사기록에 보존합니다.',
+      '35점 미만은 처장·부장이 불합격 권고를 인가해야 1차 미통과가 확정됩니다. 판정 반려는 심의 상태를 유지합니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 27.',
     version: '신청자별 1차 점수 정정 상태 분리',
