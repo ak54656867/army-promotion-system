@@ -35,7 +35,7 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
   const selectedApp = selected?.application ?? null;
   const canEditSelected = Boolean(
     canEditScores && selectedApp &&
-    ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selectedApp.status)
+    ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selectedApp.status)
   );
 
   function selectApplication(id: string, app: PromotionApplication) {
