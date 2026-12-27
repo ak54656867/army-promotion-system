@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-27-stage2-failed-score-correction-v3';
+const CURRENT_UPDATE = '2026-12-27-stage2-failed-score-correction-v4';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
@@ -19,6 +19,7 @@ const updates = [
       '2차 미통과 신청 건을 선택하면 처장·부장에게 AI 점수 수정 버튼과 5개 항목 입력란이 표시됩니다.',
       '점수 수정 API의 허용 상태 검사에 STAGE2_FAILED를 추가해 저장 요청이 상태 오류로 거부되지 않도록 했습니다.',
       '공통 PromotionStatus 타입 정의에도 STAGE2_FAILED를 추가해 화면·API·저장소가 동일한 상태값을 사용하도록 맞췄습니다.',
+      '상태 배지와 상태명 사전에도 2차 AI 평가 미통과 표시를 추가해 화면에서 상태가 빠지지 않도록 했습니다.',
       '기존 Supabase 프로젝트용 enum 추가 SQL과 신규 설치용 schema.sql에도 STAGE2_FAILED를 반영했습니다.',
       'Supabase 및 데모 저장소 모두 점수 정정 시 STAGE2_FAILED 상태를 그대로 유지합니다.',
       '정정 전후 점수와 정정 사유는 기존 감사 로그에 남으며, 면접 결과나 기존 신청 기록은 삭제하지 않습니다.',
