@@ -452,11 +452,21 @@ export class SupabasePromotionRepository implements PromotionRepository {
       ).toFixed(1)
     );
 
-    const nextStatus: PromotionStatus = input.finalizeStage1
-      ? computedTotal >= STAGE1_PASS_CUTOFF
-        ? 'STAGE2_INTERVIEW_PENDING'
-        : 'STAGE1_FAILED'
-      : 'STAGE1_REVIEWING';
+    const postStage1Statuses: PromotionStatus[] = [
+      'STAGE2_INTERVIEW_PENDING',
+      'STAGE2_INTERVIEW_IN_PROGRESS',
+      'STAGE2_REVIEW_PENDING',
+      'FINAL_APPROVAL_PENDING',
+    ];
+    // A score correction must never rewind or silently replace the current interview/approval state.
+    const isCorrection = postStage1Statuses.includes(existing.status);
+    const nextStatus: PromotionStatus = isCorrection
+      ? existing.status
+      : input.finalizeStage1
+        ? computedTotal >= STAGE1_PASS_CUTOFF
+          ? 'STAGE2_INTERVIEW_PENDING'
+          : 'STAGE1_FAILED'
+        : 'STAGE1_REVIEWING';
 
     const { data, error } = await this.supabase
       .from('promotion_applications')
@@ -485,8 +495,8 @@ export class SupabasePromotionRepository implements PromotionRepository {
       actorRole: user.role,
       targetType: 'application',
       targetId: applicationId,
-      action: input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
-      summary: `${existing.documentNumber} 1차 평가 저장 (${updated.stage1Total}/50점 → ${nextStatus})`,
+      action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
+      summary: `${existing.documentNumber} ${isCorrection ? '1차 점수 정정' : '1차 평가 저장'} (${updated.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
       beforeData: { status: existing.status, stage1Total: existing.stage1Total },
       afterData: { status: updated.status, stage1Total: updated.stage1Total },
     });
