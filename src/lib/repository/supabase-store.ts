@@ -453,6 +453,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
     );
 
     const postStage1Statuses: PromotionStatus[] = [
+      'STAGE1_FAILED',
       'STAGE2_INTERVIEW_PENDING',
       'STAGE2_INTERVIEW_IN_PROGRESS',
       'STAGE2_REVIEW_PENDING',
