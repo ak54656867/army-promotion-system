@@ -30,6 +30,7 @@ import {
 } from '@/lib/constants';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Stage1ScoreCorrection } from '@/components/Stage1ScoreCorrection';
 
 interface ApplicationDetailClientProps {
   user: UserProfile;
@@ -663,6 +664,10 @@ export function ApplicationDetailClient({
             </div>
           )}
         </section>
+      )}
+
+      {isBoardReviewer && app.stage1AiDraft && !['APPROVED', 'REJECTED'].includes(app.status) && (
+        <Stage1ScoreCorrection application={app} />
       )}
 
       {/* 2차 웹 AI 구술 면접 로그 & 심의관 점수 확정 */}
