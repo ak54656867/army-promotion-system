@@ -31,7 +31,11 @@ export default async function ReportsPage() {
         const allApps = await repo.listApplications(user);
         const reportable = allApps.filter((a) =>
           [
+            'STAGE1_SUBMITTED',
+            'STAGE1_REVIEWING',
             'STAGE1_FAILED',
+            'STAGE2_INTERVIEW_PENDING',
+            'STAGE2_INTERVIEW_IN_PROGRESS',
             'STAGE2_REVIEW_PENDING',
             'FINAL_APPROVAL_PENDING',
             'APPROVED',
