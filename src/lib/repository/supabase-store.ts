@@ -858,7 +858,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .update({
         status: 'FINAL_APPROVAL_PENDING',
         final_decision: null,
-        final_decision_comment: null,
+        final_decision_comment: '',
         final_decided_by: null,
         final_decided_by_name: null,
         final_decided_by_role: null,
