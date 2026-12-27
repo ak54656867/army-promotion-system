@@ -160,8 +160,11 @@ export function ApplicationDetailClient({
   const isFinalDecider = canMakeFinalDecision(user.role);
   const isStage1Correction =
     isFinalDecider &&
-    ['STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING'].includes(app.status);
+    ['STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING'].includes(app.status);
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
+  const isStage1ScoreLocked =
+    ['STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING'].includes(app.status) &&
+    !isFinalDecider;
 
   const liveStage1Sum = Number(
     (
@@ -816,6 +819,7 @@ export function ApplicationDetailClient({
                 id="discipline-notes"
                 type="text"
                 value={disciplineNotes}
+                disabled={isStage1ScoreLocked}
                 onChange={(e) => setDisciplineNotes(e.target.value)}
                 placeholder="예: 인사기록 조회 결과 무징계 (만점 5점 부여)"
                 className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
@@ -852,6 +856,7 @@ export function ApplicationDetailClient({
                             type="number"
                             step="0.5"
                             min={0}
+                            disabled={isStage1ScoreLocked}
                             max={row.max}
                             value={
                               row.key === 'discipline'
@@ -889,6 +894,7 @@ export function ApplicationDetailClient({
                 id="stage1-comment"
                 rows={2}
                 value={stage1Comment}
+                disabled={isStage1ScoreLocked}
                 onChange={(e) => setStage1Comment(e.target.value)}
                 placeholder="1차 채점 근거 및 2차 진출/탈락 소견을 입력하세요."
                 className="mt-1 w-full rounded-md border border-[#d4dbd2] px-3 py-2 text-sm outline-none focus:border-[#1c3127]"
@@ -924,6 +930,8 @@ export function ApplicationDetailClient({
                   >
                     {busy === 'stage1' ? '점수 정정 저장 중...' : '1차 점수 정정 저장'}
                   </button>
+                ) : isStage1ScoreLocked ? (
+                  <p className="text-xs font-semibold text-[#6c7a72]">기존 1차 평가 결과입니다. 점수 정정은 인사심의처장 또는 인사참모부장만 할 수 있습니다.</p>
                 ) : (
                   <>
                     <button
