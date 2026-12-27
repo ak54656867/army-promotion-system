@@ -12,12 +12,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      NEXT_PUBLIC_APP_URL: https://example.invalid
+      NEXT_PUBLIC_APP_URL: https://roka-personnel-command.kimroka.workers.dev
       NEXT_PUBLIC_DEMO_MODE: "false"
-      NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
-      SUPABASE_SERVICE_ROLE_KEY: ci-placeholder-service-role-key
-      APP_SESSION_SECRET: ci-only-build-secret-with-more-than-32-characters
+      NEXT_PUBLIC_SUPABASE_URL: https://ujbhszoiptjxsidvklvb.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-build-placeholder
+      SUPABASE_ANON_KEY: ci-build-placeholder
+      SUPABASE_SERVICE_ROLE_KEY: ci-build-placeholder
+      APP_SESSION_SECRET: ci-build-only-secret-value-at-least-32-characters-long
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,4 +26,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Build Next.js application
+        run: npm run build
+      - name: Build Cloudflare Workers bundle
+        run: npx opennextjs-cloudflare build

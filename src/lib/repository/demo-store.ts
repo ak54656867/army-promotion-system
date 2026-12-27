@@ -806,13 +806,29 @@ export class DemoPromotionRepository implements PromotionRepository {
 
     const before = {
       status: app.status,
+      disciplineRecordNotes: app.disciplineRecordNotes,
       scoreDiscipline: app.scoreDiscipline,
       scoreReason: app.scoreReason,
       scoreDutyHistory: app.scoreDutyHistory,
       scoreAchievements: app.scoreAchievements,
+      commanderOpinionScore: app.commanderOpinionScore,
       stage1Total: app.stage1Total,
+      stage1ReviewerComment: app.stage1ReviewerComment,
+      stage1AiDraft: app.stage1AiDraft,
     };
 
+    const postStage1Statuses: PromotionStatus[] = [
+      'STAGE1_REVIEWING',
+      'STAGE1_FAILED',
+      'STAGE2_FAILED',
+      'STAGE2_INTERVIEW_PENDING',
+      'STAGE2_INTERVIEW_IN_PROGRESS',
+      'STAGE2_REVIEW_PENDING',
+      'FINAL_APPROVAL_PENDING',
+      'APPROVED',
+      'REJECTED',
+    ];
+    const isCorrection = postStage1Statuses.includes(app.status);
     const now = new Date().toISOString();
     app.disciplineRecordNotes = input.disciplineRecordNotes;
     app.scoreDiscipline = input.scoreDiscipline;
@@ -821,15 +837,38 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.scoreAchievements = input.scoreAchievements;
     app.commanderOpinionScore = input.scoreCommanderOpinion;
     app.stage1ReviewerComment = input.stage1ReviewerComment;
-    app.stage1EvaluatedByName = user.displayName;
-    app.stage1EvaluatedAt = now;
+    if (isCorrection && app.stage1AiDraft) {
+      app.stage1AiDraft = {
+        ...app.stage1AiDraft,
+        suggestedScores: {
+          ...app.stage1AiDraft.suggestedScores,
+          discipline: input.scoreDiscipline,
+          reason: input.scoreReason,
+          dutyHistory: input.scoreDutyHistory,
+          achievements: input.scoreAchievements,
+          commanderOpinion: input.scoreCommanderOpinion,
+        },
+        suggestedTotal: Number((
+          input.scoreDiscipline + input.scoreReason + input.scoreDutyHistory +
+          input.scoreAchievements + input.scoreCommanderOpinion
+        ).toFixed(1)),
+        reviewFlags: [
+          ...(app.stage1AiDraft.reviewFlags ?? []),
+          `처장·부장 점수 정정 기록: ${input.stage1ReviewerComment}`,
+        ],
+      };
+    }
+    if (!isCorrection) {
+      app.stage1EvaluatedByName = user.displayName;
+      app.stage1EvaluatedAt = now;
+    }
     app.stage1Total = calcStage1Total(app);
 
-    let nextStatus: PromotionStatus = 'STAGE1_REVIEWING';
-    if (input.finalizeStage1) {
-      nextStatus =
-        app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED';
-    }
+    const nextStatus: PromotionStatus = isCorrection
+      ? app.status
+      : input.finalizeStage1
+        ? app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED'
+        : 'STAGE1_REVIEWING';
     app.status = nextStatus;
     app.updatedAt = now;
 
@@ -839,17 +878,20 @@ export class DemoPromotionRepository implements PromotionRepository {
       actorRole: user.role,
       targetType: 'application',
       targetId: app.id,
-      action: input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
-      summary: `${app.documentNumber} 1차 평가 저장 (${app.stage1Total}/50점 → ${nextStatus})`,
+      action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
+      summary: `${app.documentNumber} ${isCorrection ? '1차 AI 평가 점수 정정' : '1차 평가 저장'} (${app.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
       beforeData: before,
       afterData: {
         status: app.status,
+        disciplineRecordNotes: app.disciplineRecordNotes,
         scoreDiscipline: app.scoreDiscipline,
         scoreReason: app.scoreReason,
         scoreDutyHistory: app.scoreDutyHistory,
         scoreAchievements: app.scoreAchievements,
         commanderOpinionScore: app.commanderOpinionScore,
         stage1Total: app.stage1Total,
+        stage1ReviewerComment: app.stage1ReviewerComment,
+        stage1AiDraft: app.stage1AiDraft,
       },
     });
 

@@ -34,6 +34,8 @@ export default async function ReportsPage() {
             'STAGE1_REVIEWING',
             'STAGE1_SUBMITTED',
             'STAGE1_FAILED',
+            'STAGE2_INTERVIEW_PENDING',
+            'STAGE2_INTERVIEW_IN_PROGRESS',
             'STAGE2_REVIEW_PENDING',
             'STAGE2_FAILED',
             'FINAL_APPROVAL_PENDING',

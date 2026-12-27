@@ -1,0 +1,106 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { getCurrentUser } from '@/lib/auth';
+import { canMakeFinalDecision, ROLE_LABELS } from '@/lib/constants';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
+import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
+import { getPromotionRepository } from '@/lib/repository';
+
+const correctionSchema = z.object({
+  disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
+  scoreDiscipline: z.number().min(0).max(5).multipleOf(0.5),
+  scoreReason: z.number().min(0).max(10).multipleOf(0.5),
+  scoreDutyHistory: z.number().min(0).max(10).multipleOf(0.5),
+  scoreAchievements: z.number().min(0).max(15).multipleOf(0.5),
+  scoreCommanderOpinion: z.number().min(0).max(10).multipleOf(0.5),
+  reason: z.string().trim().min(5, '점수 정정 사유를 5자 이상 입력하세요.').max(2000),
+});
+
+const correctableStatuses = [
+  'STAGE1_REVIEWING',
+  'STAGE1_FAILED',
+  'STAGE2_FAILED',
+  'STAGE2_INTERVIEW_PENDING',
+  'STAGE2_INTERVIEW_IN_PROGRESS',
+  'STAGE2_REVIEW_PENDING',
+  'FINAL_APPROVAL_PENDING',
+  'APPROVED',
+  'REJECTED',
+] as const;
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  }
+  if (!canMakeFinalDecision(user.role)) {
+    return NextResponse.json({ error: '점수 정정은 인사심의처장 또는 인사참모부장만 할 수 있습니다.' }, { status: 403 });
+  }
+
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', `score-correction:${user.id}`);
+  if (!rate.allowed) {
+    const status = rate.reason === 'limited' ? 429 : 503;
+    return NextResponse.json(
+      { error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다. 관리자에게 문의하세요.' },
+      { status, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } },
+    );
+  }
+
+  const body = await request.json().catch(() => null);
+  const parsed = correctionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.issues[0]?.message ?? '점수 정정 입력값을 확인하세요.' }, { status: 400 });
+  }
+  if (parsed.data.scoreDiscipline < 5 && !parsed.data.disciplineRecordNotes.trim()) {
+    return NextResponse.json({ error: '징계 점수를 5점 미만으로 정정하려면 공식 조회 결과를 징계 기록 메모에 입력하세요.' }, { status: 400 });
+  }
+
+  const { id } = await context.params;
+  const repo = getPromotionRepository();
+  const existing = await repo.getApplicationById(id);
+  if (!existing) {
+    return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
+  }
+  if (!correctableStatuses.includes(existing.status as (typeof correctableStatuses)[number])) {
+    return NextResponse.json({ error: '1차 평가가 완료된 심의 건만 점수를 정정할 수 있습니다.' }, { status: 409 });
+  }
+  if (existing.status === 'STAGE1_REVIEWING' && !existing.stage1AiDraft) {
+    return NextResponse.json({ error: 'AI 1차 평가가 생성된 이후에만 점수를 정정할 수 있습니다.' }, { status: 409 });
+  }
+
+  try {
+    const { application } = await repo.saveStage1Score(user, id, {
+      disciplineRecordNotes: parsed.data.disciplineRecordNotes,
+      scoreDiscipline: parsed.data.scoreDiscipline,
+      scoreReason: parsed.data.scoreReason,
+      scoreDutyHistory: parsed.data.scoreDutyHistory,
+      scoreAchievements: parsed.data.scoreAchievements,
+      scoreCommanderOpinion: parsed.data.scoreCommanderOpinion,
+      stage1ReviewerComment: parsed.data.reason,
+      finalizeStage1: false,
+    });
+
+    scheduleDiscordPromotionWebhook({
+      eventTitle: '처장·부장 권한으로 1차 AI 평가 점수 정정',
+      applicationId: application.id,
+      documentNumber: application.documentNumber,
+      applicantRoblox: application.robloxNickname,
+      applicantDiscord: application.discordUsername,
+      unitName: application.unitName,
+      currentRank: application.currentRank,
+      targetRank: application.targetRank,
+      status: application.status,
+      actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
+      summaryNote: `1차 점수가 ${application.stage1Total}/50점으로 정정되었습니다. 심의 상태는 ${application.status}로 유지됩니다. 정정 사유: ${parsed.data.reason}`,
+      useFinalChannel: true,
+    });
+
+    return NextResponse.json({ application });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '점수 정정 중 오류가 발생했습니다.';
+    return NextResponse.json({ error: message }, { status: 409 });
+  }
+}
