@@ -587,7 +587,6 @@ export class SupabasePromotionRepository implements PromotionRepository {
         score_duty_history: input.scoreDutyHistory,
         score_achievements: input.scoreAchievements,
         commander_opinion_score: input.scoreCommanderOpinion,
-        stage1_total: computedTotal,
         stage1_reviewer_comment: input.stage1ReviewerComment,
         ...(isCorrection ? {} : {
           stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
