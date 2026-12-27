@@ -458,6 +458,8 @@ export class SupabasePromotionRepository implements PromotionRepository {
       'STAGE2_INTERVIEW_IN_PROGRESS',
       'STAGE2_REVIEW_PENDING',
       'FINAL_APPROVAL_PENDING',
+      'APPROVED',
+      'REJECTED',
     ];
     // A score correction must never rewind or silently replace the current interview/approval state.
     const isCorrection = postStage1Statuses.includes(existing.status);
