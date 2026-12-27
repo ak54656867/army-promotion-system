@@ -29,6 +29,7 @@ begin
       'STAGE1_SUBMITTED',             -- 1차 서류 제출 완료
       'STAGE1_REVIEWING',             -- 1차 검토 및 지휘관 의견/채점 진행 중
       'STAGE1_FAILED',                -- 1차 탈락 (35점 미만)
+      'STAGE2_FAILED',                 -- 2차 AI 평가 미통과
       'STAGE2_INTERVIEW_PENDING',     -- 1차 통과 / 2차 AI 구술 면접 대기
       'STAGE2_INTERVIEW_IN_PROGRESS', -- 2차 AI 구술 면접 진행 중
       'STAGE2_REVIEW_PENDING',        -- 2차 면접 종료 / 심의관 최종 채점 대기
