@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import {
   canReviewStage1Or2,
+  canMakeFinalDecision,
   ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
 } from '@/lib/constants';
@@ -33,10 +34,29 @@ export async function POST(
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
 
-  if (existing.status !== 'STAGE1_SUBMITTED' && existing.status !== 'STAGE1_REVIEWING') {
+  const postStage1Statuses = [
+    'STAGE2_INTERVIEW_PENDING',
+    'STAGE2_INTERVIEW_IN_PROGRESS',
+    'STAGE2_REVIEW_PENDING',
+    'FINAL_APPROVAL_PENDING',
+  ];
+  const isPostStage1Correction = postStage1Statuses.includes(existing.status);
+  const canCorrectCompletedScore = canMakeFinalDecision(user.role);
+
+  if (
+    !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING', 'STAGE1_FAILED'].includes(existing.status) &&
+    !(isPostStage1Correction && canCorrectCompletedScore)
+  ) {
     return NextResponse.json(
-      { error: '1차 심의 접수 또는 심의 진행 상태인 건만 채점할 수 있습니다.' },
+      { error: '현재 상태에서는 1차 점수를 수정할 수 없습니다. 2차 진행 또는 최종 인가 대기 건의 점수 정정은 처장·부장만 가능합니다.' },
       { status: 409 }
+    );
+  }
+
+  if (isPostStage1Correction && !canCorrectCompletedScore) {
+    return NextResponse.json(
+      { error: '2차 진행 또는 최종 인가 대기 건의 1차 점수 정정은 처장·부장만 가능합니다.' },
+      { status: 403 }
     );
   }
 
