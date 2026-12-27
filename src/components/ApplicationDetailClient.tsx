@@ -45,6 +45,12 @@ export function ApplicationDetailClient({
 }: ApplicationDetailClientProps) {
   const [app, setApp] = useState<PromotionApplication>(initialApplication);
   const [interview, setInterview] = useState<InterviewSession | null>(initialInterview);
+
+  // Dynamic application routes can reuse this client component; reset the record when the applicant changes.
+  useEffect(() => {
+    setApp(initialApplication);
+    setInterview(initialInterview);
+  }, [initialApplication.id, initialInterview]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -667,7 +673,7 @@ export function ApplicationDetailClient({
       )}
 
       {isBoardReviewer && app.stage1AiDraft && !['APPROVED', 'REJECTED'].includes(app.status) && (
-        <Stage1ScoreCorrection application={app} />
+        <Stage1ScoreCorrection key={app.id} application={app} />
       )}
 
       {/* 2차 웹 AI 구술 면접 로그 & 심의관 점수 확정 */}
