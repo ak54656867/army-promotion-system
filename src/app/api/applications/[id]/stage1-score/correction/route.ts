@@ -17,7 +17,6 @@ const correctionSchema = z.object({
 });
 
 const correctableStatuses = [
-  'STAGE1_SUBMITTED',
   'STAGE1_REVIEWING',
   'STAGE1_FAILED',
   'STAGE2_FAILED',
@@ -67,6 +66,9 @@ export async function POST(
   }
   if (!correctableStatuses.includes(existing.status as (typeof correctableStatuses)[number])) {
     return NextResponse.json({ error: '1차 평가가 완료된 심의 건만 점수를 정정할 수 있습니다.' }, { status: 409 });
+  }
+  if (existing.status === 'STAGE1_REVIEWING' && !existing.stage1AiDraft) {
+    return NextResponse.json({ error: 'AI 1차 평가가 생성된 이후에만 점수를 정정할 수 있습니다.' }, { status: 409 });
   }
 
   try {
