@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
-import { canMakeFinalDecision, ROLE_LABELS } from '@/lib/constants';
+import { canMakeFinalDecision, canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
@@ -17,6 +17,7 @@ const correctionSchema = z.object({
 });
 
 const correctableStatuses = [
+  'STAGE1_SUBMITTED',
   'STAGE1_REVIEWING',
   'STAGE1_FAILED',
   'STAGE2_FAILED',
@@ -36,8 +37,8 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
-  if (!canMakeFinalDecision(user.role)) {
-    return NextResponse.json({ error: '점수 정정은 인사심의처장 또는 인사참모부장만 할 수 있습니다.' }, { status: 403 });
+  if (!canReviewStage1Or2(user.role)) {
+    return NextResponse.json({ error: '점수 정정은 인사심의담당관 이상 심의 권한자만 할 수 있습니다.' }, { status: 403 });
   }
 
   const rate = await consumeRateLimit('AUTH_RATE_LIMITER', `score-correction:${user.id}`);
@@ -64,10 +65,13 @@ export async function POST(
   if (!existing) {
     return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
   }
+  if (['APPROVED', 'REJECTED'].includes(existing.status) && !canMakeFinalDecision(user.role)) {
+    return NextResponse.json({ error: '최종 인가 또는 반려가 완료된 건은 처장·부장만 점수를 정정할 수 있습니다.' }, { status: 403 });
+  }
   if (!correctableStatuses.includes(existing.status as (typeof correctableStatuses)[number])) {
     return NextResponse.json({ error: '1차 평가가 완료된 심의 건만 점수를 정정할 수 있습니다.' }, { status: 409 });
   }
-  if (existing.status === 'STAGE1_REVIEWING' && !existing.stage1AiDraft) {
+  if (!existing.stage1AiDraft) {
     return NextResponse.json({ error: 'AI 1차 평가가 생성된 이후에만 점수를 정정할 수 있습니다.' }, { status: 409 });
   }
 
@@ -84,7 +88,7 @@ export async function POST(
     });
 
     scheduleDiscordPromotionWebhook({
-      eventTitle: '처장·부장 권한으로 1차 AI 평가 점수 정정',
+      eventTitle: '심의관 점수 정정',
       applicationId: application.id,
       documentNumber: application.documentNumber,
       applicantRoblox: application.robloxNickname,
@@ -94,7 +98,7 @@ export async function POST(
       targetRank: application.targetRank,
       status: application.status,
       actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-      summaryNote: `1차 점수가 ${application.stage1Total}/50점으로 정정되었습니다. 심의 상태는 ${application.status}로 유지됩니다. 정정 사유: ${parsed.data.reason}`,
+      summaryNote: `1차 점수가 ${application.stage1Total}/50점으로 정정되었습니다. 변경 후 상태: ${application.status}. 정정 사유: ${parsed.data.reason}`,
       useFinalChannel: true,
     });
 
