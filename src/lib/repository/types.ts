@@ -131,6 +131,11 @@ export interface PromotionRepository {
     decision: 'APPROVED' | 'REJECTED',
     comment: string
   ): Promise<PromotionApplication>;
+  cancelFinalDecision(
+    user: UserProfile,
+    applicationId: string,
+    reason: string
+  ): Promise<PromotionApplication>;
 
   listAuditLogs(limit?: number): Promise<AuditLog[]>;
   appendAuditLog(entry: Omit<AuditLog, 'id' | 'createdAt'>): Promise<AuditLog>;
