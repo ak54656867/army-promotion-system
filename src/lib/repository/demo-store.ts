@@ -777,8 +777,22 @@ export class DemoPromotionRepository implements PromotionRepository {
     const beforeStatus = app.status;
     // AI 불합격 권고는 처장·부장이 인가하기 전까지 확정하지 않습니다.
     // 판정 반려 시에는 재평가할 수 있도록 1차 심의 상태를 유지합니다.
+    const hasReviewerCorrection = (app.stage1AiDraft.reviewFlags ?? []).some((flag) =>
+      flag.startsWith('심의관 점수 정정 기록:')
+    );
+    const correctedTotal = Number((
+      Number(app.scoreDiscipline ?? app.stage1AiDraft.suggestedScores.discipline ?? 0) +
+      Number(app.scoreReason ?? app.stage1AiDraft.suggestedScores.reason ?? 0) +
+      Number(app.scoreDutyHistory ?? app.stage1AiDraft.suggestedScores.dutyHistory ?? 0) +
+      Number(app.scoreAchievements ?? app.stage1AiDraft.suggestedScores.achievements ?? 0) +
+      Number(app.commanderOpinionScore ?? app.stage1AiDraft.suggestedScores.commanderOpinion ?? 0)
+    ).toFixed(1));
+    if (hasReviewerCorrection) {
+      app.stage1AiDraft = { ...app.stage1AiDraft, suggestedTotal: correctedTotal };
+      app.stage1Total = correctedTotal;
+    }
     app.status = authorize
-      ? (app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
+      ? (correctedTotal >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
       : 'STAGE1_REVIEWING';
     app.updatedAt = new Date().toISOString();
     await this.appendAuditLog({
@@ -866,8 +880,8 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage1Total = calcStage1Total(app);
 
     const nextStatus: PromotionStatus = isCorrection
-      ? app.status === 'STAGE1_FAILED' && app.stage1Total >= STAGE1_PASS_CUTOFF
-        ? 'STAGE2_INTERVIEW_PENDING'
+      ? app.status === 'STAGE1_FAILED'
+        ? 'STAGE1_REVIEWING'
         : app.status
       : input.finalizeStage1
         ? app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED'
