@@ -30,10 +30,10 @@ export function Stage1ScoreCorrection({ application }: { application: PromotionA
       setFeedback('모든 항목에 올바른 점수를 입력하세요.');
       return;
     }
-    const unlocksStage2 = application.status === 'STAGE1_FAILED' && total >= 35;
-    const confirmMessage = unlocksStage2
-      ? '정정 점수가 35점 이상입니다. 저장하면 1차 미통과 상태가 해제되고 2차 면접 대기로 전환됩니다. 계속할까요?'
-      : '1차 AI 평가 점수를 정정할까요? 최종 인가 전 심의 단계는 유지되며 변경 내역은 감사기록에 남습니다.';
+    const reopensFinalReview = application.status === 'STAGE1_FAILED';
+    const confirmMessage = reopensFinalReview
+      ? '1차 미통과 건의 점수를 정정합니다. 저장 후에도 자동 통과되지 않으며, 처장·부장이 정정된 점수를 다시 최종 인가해야 2차 면접 대기로 전환됩니다. 계속할까요?'
+      : '1차 AI 평가 점수를 정정할까요? 정정 후에도 현재 심의 상태를 유지하며, 35점 이상이어도 처장·부장의 최종 인가 전에는 2차 면접으로 전환되지 않습니다.';
     if (!window.confirm(confirmMessage)) return;
 
     setBusy(true);
@@ -68,7 +68,7 @@ export function Stage1ScoreCorrection({ application }: { application: PromotionA
         <div>
           <h2 className="text-base font-bold text-[#17201c]">1차 AI 평가 점수 정정</h2>
           <p className="mt-1 text-xs leading-5 text-[#54625a]">
-            인사심의담당관·처장·부장 권한입니다. AI 평가의 변경 전 내용과 정정 점수·사유를 감사기록에 남깁니다. 1차 미통과 건을 35점 이상으로 정정하면 2차 면접 대기로 전환됩니다.
+            인사심의담당관·처장·부장 권한입니다. AI 원본 평가와 정정 전후 점수·사유를 감사기록에 보존합니다. 점수 정정만으로 합격·탈락이 확정되지 않으며, 35점 이상이어도 처장·부장의 최종 인가가 있어야 2차 면접 대기로 전환됩니다.
           </p>
         </div>
         <span className="rounded bg-white px-3 py-1.5 text-sm font-bold text-[#1c3127]">정정 예정 합계 {total.toFixed(1)} / 50점</span>
@@ -98,7 +98,7 @@ export function Stage1ScoreCorrection({ application }: { application: PromotionA
       </label>
       {feedback && <p className="text-xs font-semibold text-rose-700">{feedback}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-[#54625a]">현재 심의 상태: <strong>{application.status}</strong>{application.status === 'STAGE1_FAILED' && total >= 35 ? ' · 저장 시 2차 면접 대기로 전환' : ''}</p>
+        <p className="text-xs text-[#54625a]">현재 심의 상태: <strong>{application.status}</strong>{application.status === 'STAGE1_FAILED' ? ' · 저장 후 처장·부장 재인가 대기' : ' · 점수 정정 후에도 최종 인가 필요'}</p>
         <button type="button" disabled={busy} onClick={saveCorrection} className="rounded bg-[#1c3127] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50">
           {busy ? '저장 중…' : '점수 정정 저장'}
         </button>
