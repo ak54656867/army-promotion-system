@@ -1085,6 +1085,51 @@ export class DemoPromotionRepository implements PromotionRepository {
     return { ...app };
   }
 
+  async cancelFinalDecision(
+    user: UserProfile,
+    applicationId: string,
+    reason: string
+  ): Promise<PromotionApplication> {
+    const state = getState();
+    const app = state.applications.find((a) => a.id === applicationId);
+    if (!app) throw new Error('신청서를 찾을 수 없습니다.');
+    if (!['APPROVED', 'REJECTED'].includes(app.status)) {
+      throw new Error('이미 최종 인가 또는 반려된 신청서만 결정을 취소할 수 있습니다.');
+    }
+
+    const before = {
+      status: app.status,
+      finalDecision: app.finalDecision,
+      finalDecisionComment: app.finalDecisionComment,
+      approvalSerial: app.approvalSerial,
+      finalDecidedAt: app.finalDecidedAt,
+    };
+    const previousDecision = app.finalDecision;
+    const now = new Date().toISOString();
+    app.status = 'FINAL_APPROVAL_PENDING';
+    app.finalDecision = null;
+    app.finalDecisionComment = '';
+    app.finalDecidedByName = '';
+    app.finalDecidedByRole = null;
+    app.finalDecidedAt = null;
+    app.approvalSerial = null;
+    app.updatedAt = now;
+
+    await this.appendAuditLog({
+      actorId: user.id,
+      actorName: user.displayName,
+      actorRole: user.role,
+      targetType: 'final_decision',
+      targetId: app.id,
+      action: 'FINAL_DECISION_CANCELLED',
+      summary: `${app.documentNumber} 최종 ${previousDecision === 'APPROVED' ? '인가' : '반려'} 결정 취소: ${reason}`,
+      beforeData: before,
+      afterData: { status: app.status, cancellationReason: reason },
+    });
+
+    return { ...app };
+  }
+
   async listAuditLogs(limit = 100): Promise<AuditLog[]> {
     const state = getState();
     return [...state.auditLogs]
