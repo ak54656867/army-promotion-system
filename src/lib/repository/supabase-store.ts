@@ -448,7 +448,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         input.scoreReason +
         input.scoreDutyHistory +
         input.scoreAchievements +
-        (existing.commanderOpinionScore ?? 0)
+        (input.commanderOpinionScore ?? existing.commanderOpinionScore ?? 0)
       ).toFixed(1)
     );
 
@@ -479,6 +479,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         score_reason: input.scoreReason,
         score_duty_history: input.scoreDutyHistory,
         score_achievements: input.scoreAchievements,
+        commander_opinion_score: input.commanderOpinionScore ?? existing.commanderOpinionScore,
         stage1_reviewer_comment: input.stage1ReviewerComment,
         stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
         stage1_evaluated_by_name: user.displayName,
