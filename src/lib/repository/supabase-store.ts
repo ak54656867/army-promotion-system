@@ -559,6 +559,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
     );
 
     const postStage1Statuses: PromotionStatus[] = [
+      'STAGE1_SUBMITTED',
       'STAGE1_REVIEWING',
       'STAGE1_FAILED',
       'STAGE2_FAILED',
@@ -571,7 +572,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
     ];
     const isCorrection = postStage1Statuses.includes(existing.status);
     const nextStatus: PromotionStatus = isCorrection
-      ? existing.status
+      ? existing.status === 'STAGE1_FAILED' && computedTotal >= STAGE1_PASS_CUTOFF
+        ? 'STAGE2_INTERVIEW_PENDING'
+        : existing.status
       : input.finalizeStage1
         ? computedTotal >= STAGE1_PASS_CUTOFF
           ? 'STAGE2_INTERVIEW_PENDING'
@@ -592,7 +595,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
           suggestedTotal: computedTotal,
           reviewFlags: [
             ...(existing.stage1AiDraft.reviewFlags ?? []),
-            `처장·부장 점수 정정 기록: ${input.stage1ReviewerComment}`,
+            `심의관 점수 정정 기록: ${input.stage1ReviewerComment}`,
           ],
         }
       : null;
@@ -633,7 +636,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'application',
       targetId: applicationId,
       action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
-      summary: `${existing.documentNumber} ${isCorrection ? '1차 AI 평가 점수 정정' : '1차 평가 저장'} (${updated.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
+      summary: `${existing.documentNumber} ${isCorrection ? '1차 AI 평가 점수 정정' : '1차 평가 저장'} (${updated.stage1Total}/50점 · 변경 후 상태: ${nextStatus})`,
       beforeData: {
         status: existing.status,
         disciplineRecordNotes: existing.disciplineRecordNotes,
