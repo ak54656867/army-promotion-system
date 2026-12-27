@@ -769,7 +769,10 @@ export class DemoPromotionRepository implements PromotionRepository {
       scoreReason: app.scoreReason,
       scoreDutyHistory: app.scoreDutyHistory,
       scoreAchievements: app.scoreAchievements,
+      commanderOpinionScore: app.commanderOpinionScore,
       stage1Total: app.stage1Total,
+      disciplineRecordNotes: app.disciplineRecordNotes,
+      stage1ReviewerComment: app.stage1ReviewerComment,
     };
 
     const now = new Date().toISOString();
@@ -816,6 +819,8 @@ export class DemoPromotionRepository implements PromotionRepository {
         scoreAchievements: app.scoreAchievements,
         commanderOpinionScore: app.commanderOpinionScore,
         stage1Total: app.stage1Total,
+        disciplineRecordNotes: app.disciplineRecordNotes,
+        stage1ReviewerComment: app.stage1ReviewerComment,
       },
     });
 
