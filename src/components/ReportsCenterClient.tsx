@@ -24,6 +24,7 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
   const [scoreReason, setScoreReason] = useState(String(rows[0]?.application.scoreReason ?? 0));
   const [scoreDutyHistory, setScoreDutyHistory] = useState(String(rows[0]?.application.scoreDutyHistory ?? 0));
   const [scoreAchievements, setScoreAchievements] = useState(String(rows[0]?.application.scoreAchievements ?? 0));
+  const [commanderOpinionScore, setCommanderOpinionScore] = useState(String(rows[0]?.application.commanderOpinionScore ?? 0));
   const [stage1Comment, setStage1Comment] = useState(rows[0]?.application.stage1ReviewerComment ?? '');
   const [overrides, setOverrides] = useState<Record<string, PromotionApplication>>({});
 
@@ -34,7 +35,7 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
   const selectedApp = selected?.application ?? null;
   const canEditSelected = Boolean(
     canEditScores && selectedApp &&
-    ['STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selectedApp.status)
+    ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selectedApp.status)
   );
 
   function selectApplication(id: string, app: PromotionApplication) {
@@ -47,13 +48,14 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
     setScoreReason(String(app.scoreReason ?? 0));
     setScoreDutyHistory(String(app.scoreDutyHistory ?? 0));
     setScoreAchievements(String(app.scoreAchievements ?? 0));
+    setCommanderOpinionScore(String(app.commanderOpinionScore ?? 0));
     setStage1Comment(app.stage1ReviewerComment ?? '');
   }
 
   async function saveStage1Correction() {
     if (!selectedApp) return;
-    if ([scoreDiscipline, scoreReason, scoreDutyHistory, scoreAchievements].some((v) => v.trim() === '') || stage1Comment.trim().length < 5) {
-      setScoreError('4개 항목의 점수와 정정 사유를 입력하세요.');
+    if ([scoreDiscipline, scoreReason, scoreDutyHistory, scoreAchievements, commanderOpinionScore].some((v) => v.trim() === '') || stage1Comment.trim().length < 5) {
+      setScoreError('5개 항목의 점수와 정정 사유를 입력하세요.');
       return;
     }
     setSavingScores(true);
@@ -69,6 +71,7 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
           scoreReason: Number(scoreReason),
           scoreDutyHistory: Number(scoreDutyHistory),
           scoreAchievements: Number(scoreAchievements),
+          commanderOpinionScore: Number(commanderOpinionScore),
           stage1ReviewerComment: stage1Comment,
           finalizeStage1: false,
         }),
@@ -244,6 +247,9 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
                       <label className="text-xs font-semibold text-[#314038]">전입 후 업무 성과 (0~15점)
                         <input type="number" min="0" max="15" step="0.5" value={scoreAchievements} onChange={(e) => setScoreAchievements(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
                       </label>
+                      <label className="text-xs font-semibold text-[#314038]">지휘관 종합 의견 (0~10점)
+                        <input type="number" min="0" max="10" step="0.5" value={commanderOpinionScore} onChange={(e) => setCommanderOpinionScore(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
+                      </label>
                     </div>
                     <label className="block text-xs font-semibold text-[#314038]">징계 기록 확인 메모
                       <input value={disciplineNotes} onChange={(e) => setDisciplineNotes(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
@@ -252,7 +258,7 @@ export function ReportsCenterClient({ rows, canEditScores }: { rows: ReportRow[]
                       <textarea rows={3} value={stage1Comment} onChange={(e) => setStage1Comment(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 text-sm" />
                     </label>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-[#1c3127]">정정 후 합계: {(Number(scoreDiscipline || 0) + Number(scoreReason || 0) + Number(scoreDutyHistory || 0) + Number(scoreAchievements || 0) + (selectedApp.commanderOpinionScore ?? 0)).toFixed(1)} / 50점</p>
+                      <p className="text-xs font-bold text-[#1c3127]">정정 후 합계: {(Number(scoreDiscipline || 0) + Number(scoreReason || 0) + Number(scoreDutyHistory || 0) + Number(scoreAchievements || 0) + Number(commanderOpinionScore || 0)).toFixed(1)} / 50점</p>
                       <button type="button" disabled={savingScores} onClick={saveStage1Correction} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{savingScores ? '저장 중...' : '수정한 AI 점수 저장'}</button>
                     </div>
                     {scoreError && <p className="text-xs font-semibold text-rose-700">{scoreError}</p>}
