@@ -781,6 +781,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.scoreReason = input.scoreReason;
     app.scoreDutyHistory = input.scoreDutyHistory;
     app.scoreAchievements = input.scoreAchievements;
+    app.commanderOpinionScore = input.commanderOpinionScore ?? app.commanderOpinionScore;
     app.stage1ReviewerComment = input.stage1ReviewerComment;
     app.stage1EvaluatedByName = user.displayName;
     app.stage1EvaluatedAt = now;
