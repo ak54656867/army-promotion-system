@@ -277,7 +277,7 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
             </section>
           )}
 
-          {selected && ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
+          {selected && ['STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
             <Stage1ScoreCorrection application={selected.application} />
           )}
 
