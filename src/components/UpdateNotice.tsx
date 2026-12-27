@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-27-authorized-stage1-score-correction-v1';
+const CURRENT_UPDATE = '2026-12-27-applicant-score-state-isolation-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 27.',
+    version: '신청자별 1차 점수 정정 상태 분리',
+    title: '다른 신청자의 점수 정정 화면에 이전 점수가 남는 문제 수정',
+    category: '오류 수정 · 화면 상태 초기화',
+    description: '한 신청자의 1차 AI 점수 정정 화면에서 입력한 점수가 다른 신청자의 심의철로 이동했을 때 그대로 표시될 수 있던 문제를 수정했습니다.',
+    details: [
+      '신청서 상세 화면에서 다른 신청자로 이동하면 신청서 및 면접 데이터가 새 신청자 기준으로 갱신됩니다.',
+      '1차 점수 정정 입력 폼을 신청자별로 분리해 이전 신청자의 35점 등 입력값이 다음 신청자에게 이어지지 않도록 했습니다.',
+      '각 신청자의 기존 저장 점수와 AI 원본 평가 결과는 서로 독립적으로 표시됩니다.',
+      '기존 점수 저장·정정 사유·감사기록·권한 및 최종 인가 절차는 변경하지 않았습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 27.',
     version: '처장·부장 전용 1차 AI 점수 정정',
