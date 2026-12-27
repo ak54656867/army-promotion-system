@@ -559,6 +559,8 @@ export class SupabasePromotionRepository implements PromotionRepository {
     );
 
     const postStage1Statuses: PromotionStatus[] = [
+      'STAGE1_SUBMITTED',
+      'STAGE1_REVIEWING',
       'STAGE1_FAILED',
       'STAGE2_FAILED',
       'STAGE2_INTERVIEW_PENDING',
@@ -577,6 +579,24 @@ export class SupabasePromotionRepository implements PromotionRepository {
           : 'STAGE1_FAILED'
         : 'STAGE1_REVIEWING';
     const now = new Date().toISOString();
+    const correctedAiDraft = existing.stage1AiDraft
+      ? {
+          ...existing.stage1AiDraft,
+          suggestedScores: {
+            ...existing.stage1AiDraft.suggestedScores,
+            discipline: input.scoreDiscipline,
+            reason: input.scoreReason,
+            dutyHistory: input.scoreDutyHistory,
+            achievements: input.scoreAchievements,
+            commanderOpinion: input.scoreCommanderOpinion,
+          },
+          suggestedTotal: computedTotal,
+          reviewFlags: [
+            ...(existing.stage1AiDraft.reviewFlags ?? []),
+            `처장·부장 점수 정정 기록: ${input.stage1ReviewerComment}`,
+          ],
+        }
+      : null;
 
     const { data, error } = await this.supabase
       .from('promotion_applications')
@@ -587,6 +607,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         score_duty_history: input.scoreDutyHistory,
         score_achievements: input.scoreAchievements,
         commander_opinion_score: input.scoreCommanderOpinion,
+        ...(isCorrection && correctedAiDraft ? { stage1_ai_draft: correctedAiDraft } : {}),
         stage1_reviewer_comment: input.stage1ReviewerComment,
         ...(isCorrection ? {} : {
           stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
@@ -624,6 +645,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         commanderOpinionScore: existing.commanderOpinionScore,
         stage1Total: existing.stage1Total,
         stage1ReviewerComment: existing.stage1ReviewerComment,
+        stage1AiDraft: existing.stage1AiDraft,
       },
       afterData: {
         status: updated.status,
@@ -635,6 +657,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         commanderOpinionScore: updated.commanderOpinionScore,
         stage1Total: updated.stage1Total,
         stage1ReviewerComment: updated.stage1ReviewerComment,
+        stage1AiDraft: correctedAiDraft,
       },
     });
 
