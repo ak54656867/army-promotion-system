@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-27-final-approval-score-correction-v1';
+const CURRENT_UPDATE = '2026-12-27-stage2-failed-score-correction-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 27.',
+    version: '2차 미통과 신청 건 점수 정정 누락 수정',
+    title: 'STAGE2_FAILED 상태의 1차 점수 수정 지원',
+    category: '오류 수정 · 점수 정정 범위 확대',
+    description: '2차 AI 구술 면접에서 미통과로 기록된 신청 건이 최종 인가 센터의 점수 정정 대상에서 누락되던 문제를 수정했습니다. 2차 미통과 기록도 처장·부장이 1차 평가 점수를 정정할 수 있습니다.',
+    details: [
+      '최종 인가 · 육본 인사보고 센터의 신청 목록에 STAGE2_FAILED 상태를 포함했습니다.',
+      '2차 미통과 신청 건을 선택하면 처장·부장에게 AI 점수 수정 버튼과 5개 항목 입력란이 표시됩니다.',
+      '점수 수정 API의 허용 상태 검사에 STAGE2_FAILED를 추가해 저장 요청이 상태 오류로 거부되지 않도록 했습니다.',
+      'Supabase 및 데모 저장소 모두 점수 정정 시 STAGE2_FAILED 상태를 그대로 유지합니다.',
+      '정정 전후 점수와 정정 사유는 기존 감사 로그에 남으며, 면접 결과나 기존 신청 기록은 삭제하지 않습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 27.',
     version: '최종 인가 센터 AI 점수 정정 기능',
