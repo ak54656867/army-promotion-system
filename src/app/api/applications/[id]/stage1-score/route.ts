@@ -35,6 +35,7 @@ export async function POST(
   }
 
   const postStage1Statuses = [
+    'STAGE1_FAILED',
     'STAGE2_INTERVIEW_PENDING',
     'STAGE2_INTERVIEW_IN_PROGRESS',
     'STAGE2_REVIEW_PENDING',
