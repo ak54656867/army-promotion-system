@@ -40,6 +40,8 @@ export async function POST(
     'STAGE2_INTERVIEW_IN_PROGRESS',
     'STAGE2_REVIEW_PENDING',
     'FINAL_APPROVAL_PENDING',
+    'APPROVED',
+    'REJECTED',
   ];
   const isPostStage1Correction = postStage1Statuses.includes(existing.status);
   const canCorrectCompletedScore = canMakeFinalDecision(user.role);
