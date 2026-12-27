@@ -77,3 +77,7 @@ export const finalDecisionSchema = z.object({
   decision: z.enum(['APPROVED', 'REJECTED']),
   comment: z.string().trim().min(5, '최종 인가/반려 사유를 입력하세요.').max(2000),
 });
+
+export const cancelFinalDecisionSchema = z.object({
+  reason: z.string().trim().min(5, '결정 취소 사유를 5자 이상 입력하세요.').max(1000),
+});
