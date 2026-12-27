@@ -783,8 +783,15 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage1EvaluatedAt = now;
     app.stage1Total = calcStage1Total(app);
 
-    let nextStatus: PromotionStatus = 'STAGE1_REVIEWING';
-    if (input.finalizeStage1) {
+    const postStage1Statuses: PromotionStatus[] = [
+      'STAGE2_INTERVIEW_PENDING',
+      'STAGE2_INTERVIEW_IN_PROGRESS',
+      'STAGE2_REVIEW_PENDING',
+      'FINAL_APPROVAL_PENDING',
+    ];
+    const isCorrection = postStage1Statuses.includes(app.status);
+    let nextStatus: PromotionStatus = isCorrection ? app.status : 'STAGE1_REVIEWING';
+    if (!isCorrection && input.finalizeStage1) {
       nextStatus =
         app.stage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED';
     }
@@ -797,8 +804,8 @@ export class DemoPromotionRepository implements PromotionRepository {
       actorRole: user.role,
       targetType: 'application',
       targetId: app.id,
-      action: input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
-      summary: `${app.documentNumber} 1차 평가 저장 (${app.stage1Total}/50점 → ${nextStatus})`,
+      action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
+      summary: `${app.documentNumber} ${isCorrection ? '1차 점수 정정' : '1차 평가 저장'} (${app.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
       beforeData: before,
       afterData: {
         status: app.status,
