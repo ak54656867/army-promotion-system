@@ -842,6 +842,60 @@ export class SupabasePromotionRepository implements PromotionRepository {
     return mapApplication(data);
   }
 
+  async cancelFinalDecision(
+    user: UserProfile,
+    applicationId: string,
+    reason: string
+  ): Promise<PromotionApplication> {
+    const existing = await this.getApplicationById(applicationId);
+    if (!existing) throw new Error('신청서를 찾을 수 없습니다.');
+    if (!['APPROVED', 'REJECTED'].includes(existing.status)) {
+      throw new Error('이미 최종 인가 또는 반려된 신청서만 결정을 취소할 수 있습니다.');
+    }
+
+    const { data, error } = await this.supabase
+      .from('promotion_applications')
+      .update({
+        status: 'FINAL_APPROVAL_PENDING',
+        final_decision: null,
+        final_decision_comment: null,
+        final_decided_by: null,
+        final_decided_by_name: null,
+        final_decided_by_role: null,
+        final_decided_at: null,
+        approval_serial: null,
+      })
+      .eq('id', applicationId)
+      .in('status', ['APPROVED', 'REJECTED'])
+      .select('*')
+      .single();
+
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('다른 관리자가 먼저 변경했거나 취소할 수 없는 상태입니다.');
+      throw new Error(error.message);
+    }
+
+    await this.appendAuditLog({
+      actorId: user.id.startsWith('demo-') ? null : user.id,
+      actorName: user.displayName,
+      actorRole: user.role,
+      targetType: 'final_decision',
+      targetId: applicationId,
+      action: 'FINAL_DECISION_CANCELLED',
+      summary: `${existing.documentNumber} 최종 ${existing.finalDecision === 'APPROVED' ? '인가' : '반려'} 결정 취소: ${reason}`,
+      beforeData: {
+        status: existing.status,
+        finalDecision: existing.finalDecision,
+        finalDecisionComment: existing.finalDecisionComment,
+        approvalSerial: existing.approvalSerial,
+        finalDecidedAt: existing.finalDecidedAt,
+      },
+      afterData: { status: 'FINAL_APPROVAL_PENDING', cancellationReason: reason },
+    });
+
+    return mapApplication(data);
+  }
+
   async listAuditLogs(limit = 100): Promise<AuditLog[]> {
     const { data, error } = await this.supabase
       .from('audit_logs')
