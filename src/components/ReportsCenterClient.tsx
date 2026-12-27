@@ -6,6 +6,7 @@ import { Copy, Download, FileSpreadsheet, Printer } from 'lucide-react';
 import type { InterviewSession, PromotionApplication } from '@/types/domain';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
+import { Stage1ScoreCorrection } from '@/components/Stage1ScoreCorrection';
 
 interface ReportRow {
   application: PromotionApplication;
@@ -274,6 +275,10 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                 </button>
               </div>
             </section>
+          )}
+
+          {selected && ['STAGE1_FAILED', 'STAGE2_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
+            <Stage1ScoreCorrection application={selected.application} />
           )}
 
           <section className="rounded-lg border border-[#dce1da] bg-white p-5 xl:col-span-7">
