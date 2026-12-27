@@ -792,6 +792,8 @@ export class DemoPromotionRepository implements PromotionRepository {
       'STAGE2_INTERVIEW_IN_PROGRESS',
       'STAGE2_REVIEW_PENDING',
       'FINAL_APPROVAL_PENDING',
+      'APPROVED',
+      'REJECTED',
     ];
     const isCorrection = postStage1Statuses.includes(app.status);
     let nextStatus: PromotionStatus = isCorrection ? app.status : 'STAGE1_REVIEWING';
