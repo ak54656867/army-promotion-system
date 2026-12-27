@@ -814,6 +814,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       commanderOpinionScore: app.commanderOpinionScore,
       stage1Total: app.stage1Total,
       stage1ReviewerComment: app.stage1ReviewerComment,
+      stage1AiDraft: app.stage1AiDraft,
     };
 
     const postStage1Statuses: PromotionStatus[] = [
@@ -890,6 +891,7 @@ export class DemoPromotionRepository implements PromotionRepository {
         commanderOpinionScore: app.commanderOpinionScore,
         stage1Total: app.stage1Total,
         stage1ReviewerComment: app.stage1ReviewerComment,
+        stage1AiDraft: app.stage1AiDraft,
       },
     });
 
