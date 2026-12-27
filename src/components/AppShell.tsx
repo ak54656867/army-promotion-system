@@ -24,6 +24,7 @@ import {
   ROLE_LABELS,
 } from '@/lib/constants';
 import { RoleBadge } from '@/components/RoleBadge';
+import { UpdateNotice } from '@/components/UpdateNotice';
 
 interface AppShellProps {
   user: UserProfile;
@@ -174,6 +175,7 @@ export function AppShell({
                 </select>
               </div>
             )}
+            <UpdateNotice />
             <button type="button" onClick={handleSignOut} className="inline-flex items-center gap-1.5 rounded border border-[#496052] px-3 py-2 text-xs font-semibold text-[#e4ebe6] hover:bg-[#294235]">
               <LogOut className="h-3.5 w-3.5" /> 로그아웃
             </button>
