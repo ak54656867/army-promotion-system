@@ -493,22 +493,31 @@ export class SupabasePromotionRepository implements PromotionRepository {
     if (!existing || !['STAGE1_REVIEWING', 'STAGE1_SUBMITTED'].includes(existing.status) || !existing.stage1AiDraft) {
       throw new Error('AI 1차 평가가 완료되어 인가 대기 중인 신청서만 처리할 수 있습니다.');
     }
-    const disciplineMissing = !existing.disciplineRecordNotes.trim();
-    const previousDiscipline = Number(existing.stage1AiDraft.suggestedScores.discipline ?? 0);
-    const adjustedDraft = disciplineMissing
-      ? {
-          ...existing.stage1AiDraft,
-          suggestedScores: { ...existing.stage1AiDraft.suggestedScores, discipline: 5 },
-          suggestedTotal: Number((existing.stage1AiDraft.suggestedTotal + 5 - previousDiscipline).toFixed(1)),
-          disciplineReviewHold: false,
-          rationale: {
-            ...existing.stage1AiDraft.rationale,
-            discipline: '징계 사항이 기재되지 않아 별도 감점 없이 5점 만점을 부여했습니다. 미기재 자체를 징계 사실로 보지 않습니다.',
-          },
-          reviewFlags: (existing.stage1AiDraft.reviewFlags ?? []).filter((flag) => !flag.includes('징계 기록 미입력')),
-        }
-      : existing.stage1AiDraft;
-    const finalStage1Total = Number((adjustedDraft.suggestedTotal ?? existing.stage1Total).toFixed(1));
+    const hasReviewerCorrection = (existing.stage1AiDraft.reviewFlags ?? []).some((flag) =>
+      flag.startsWith('심의관 점수 정정 기록:')
+    );
+    const disciplineMissing = !existing.disciplineRecordNotes.trim() && !hasReviewerCorrection;
+    const approvedScores = {
+      discipline: disciplineMissing ? 5 : Number(existing.scoreDiscipline ?? existing.stage1AiDraft.suggestedScores.discipline ?? 0),
+      reason: Number(existing.scoreReason ?? existing.stage1AiDraft.suggestedScores.reason ?? 0),
+      dutyHistory: Number(existing.scoreDutyHistory ?? existing.stage1AiDraft.suggestedScores.dutyHistory ?? 0),
+      achievements: Number(existing.scoreAchievements ?? existing.stage1AiDraft.suggestedScores.achievements ?? 0),
+      commanderOpinion: Number(existing.commanderOpinionScore ?? existing.stage1AiDraft.suggestedScores.commanderOpinion ?? 0),
+    };
+    const finalStage1Total = Number(Object.values(approvedScores).reduce((sum, score) => sum + score, 0).toFixed(1));
+    const adjustedDraft = {
+      ...existing.stage1AiDraft,
+      suggestedScores: approvedScores,
+      suggestedTotal: finalStage1Total,
+      ...(disciplineMissing ? {
+        disciplineReviewHold: false,
+        rationale: {
+          ...existing.stage1AiDraft.rationale,
+          discipline: '징계 사항이 기재되지 않아 별도 감점 없이 5점 만점을 부여했습니다. 미기재 자체를 징계 사실로 보지 않습니다.',
+        },
+        reviewFlags: (existing.stage1AiDraft.reviewFlags ?? []).filter((flag) => !flag.includes('징계 기록 미입력')),
+      } : {}),
+    };
     // AI 불합격 권고도 사람의 결재 전에는 탈락으로 확정하지 않습니다.
     // 판정 반려는 신청서를 심의 진행 상태에 남겨 재평가할 수 있게 합니다.
     const nextStatus = authorize
@@ -572,8 +581,8 @@ export class SupabasePromotionRepository implements PromotionRepository {
     ];
     const isCorrection = postStage1Statuses.includes(existing.status);
     const nextStatus: PromotionStatus = isCorrection
-      ? existing.status === 'STAGE1_FAILED' && computedTotal >= STAGE1_PASS_CUTOFF
-        ? 'STAGE2_INTERVIEW_PENDING'
+      ? existing.status === 'STAGE1_FAILED'
+        ? 'STAGE1_REVIEWING'
         : existing.status
       : input.finalizeStage1
         ? computedTotal >= STAGE1_PASS_CUTOFF
