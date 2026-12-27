@@ -52,6 +52,7 @@ export const stage1ScoreSchema = z.object({
   scoreReason: z.coerce.number().min(0).max(10),
   scoreDutyHistory: z.coerce.number().min(0).max(10),
   scoreAchievements: z.coerce.number().min(0).max(15),
+  commanderOpinionScore: z.coerce.number().min(0).max(10).optional(),
   stage1ReviewerComment: z.string().trim().min(5, '심의관 종합 검토 의견을 입력하세요.').max(2000),
   finalizeStage1: z.boolean().optional().default(true),
 });
