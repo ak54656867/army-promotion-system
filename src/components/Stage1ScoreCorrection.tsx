@@ -64,7 +64,7 @@ export function Stage1ScoreCorrection({ application }: { application: PromotionA
         <div>
           <h2 className="text-base font-bold text-[#17201c]">1차 AI 평가 점수 정정</h2>
           <p className="mt-1 text-xs leading-5 text-[#54625a]">
-            처장·부장 전용입니다. AI 원본 평가 기록은 보존하고 정정 점수와 사유를 별도 감사기록에 남깁니다. 현재 심의 상태와 2차 면접 기록은 변경하지 않습니다.
+            처장·부장 전용입니다. AI 원본 평가 내용은 감사기록에 보존하고, 정정 점수와 사유를 변경 이력으로 별도 기록합니다. 현재 심의 상태와 2차 면접 기록은 변경하지 않습니다.
           </p>
         </div>
         <span className="rounded bg-white px-3 py-1.5 text-sm font-bold text-[#1c3127]">정정 예정 합계 {total.toFixed(1)} / 50점</span>
