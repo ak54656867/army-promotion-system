@@ -558,11 +558,25 @@ export class SupabasePromotionRepository implements PromotionRepository {
       ).toFixed(1)
     );
 
-    const nextStatus: PromotionStatus = input.finalizeStage1
-      ? computedTotal >= STAGE1_PASS_CUTOFF
-        ? 'STAGE2_INTERVIEW_PENDING'
-        : 'STAGE1_FAILED'
-      : 'STAGE1_REVIEWING';
+    const postStage1Statuses: PromotionStatus[] = [
+      'STAGE1_FAILED',
+      'STAGE2_FAILED',
+      'STAGE2_INTERVIEW_PENDING',
+      'STAGE2_INTERVIEW_IN_PROGRESS',
+      'STAGE2_REVIEW_PENDING',
+      'FINAL_APPROVAL_PENDING',
+      'APPROVED',
+      'REJECTED',
+    ];
+    const isCorrection = postStage1Statuses.includes(existing.status);
+    const nextStatus: PromotionStatus = isCorrection
+      ? existing.status
+      : input.finalizeStage1
+        ? computedTotal >= STAGE1_PASS_CUTOFF
+          ? 'STAGE2_INTERVIEW_PENDING'
+          : 'STAGE1_FAILED'
+        : 'STAGE1_REVIEWING';
+    const now = new Date().toISOString();
 
     const { data, error } = await this.supabase
       .from('promotion_applications')
@@ -573,17 +587,24 @@ export class SupabasePromotionRepository implements PromotionRepository {
         score_duty_history: input.scoreDutyHistory,
         score_achievements: input.scoreAchievements,
         commander_opinion_score: input.scoreCommanderOpinion,
+        stage1_total: computedTotal,
         stage1_reviewer_comment: input.stage1ReviewerComment,
-        stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
-        stage1_evaluated_by_name: user.displayName,
-        stage1_evaluated_at: new Date().toISOString(),
+        ...(isCorrection ? {} : {
+          stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
+          stage1_evaluated_by_name: user.displayName,
+          stage1_evaluated_at: now,
+        }),
         status: nextStatus,
       })
       .eq('id', applicationId)
+      .eq('status', existing.status)
       .select('*')
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) {
+      if (error.code === 'PGRST116') throw new Error('신청 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.');
+      throw new Error(error.message);
+    }
     const updated = mapApplication(data);
 
     await this.appendAuditLog({
@@ -592,10 +613,30 @@ export class SupabasePromotionRepository implements PromotionRepository {
       actorRole: user.role,
       targetType: 'application',
       targetId: applicationId,
-      action: input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
-      summary: `${existing.documentNumber} 1차 평가 저장 (${updated.stage1Total}/50점 → ${nextStatus})`,
-      beforeData: { status: existing.status, stage1Total: existing.stage1Total },
-      afterData: { status: updated.status, stage1Total: updated.stage1Total },
+      action: isCorrection ? 'STAGE1_SCORE_CORRECTED' : input.finalizeStage1 ? 'STAGE1_EVALUATION_FINALIZED' : 'STAGE1_SCORE_SAVED',
+      summary: `${existing.documentNumber} ${isCorrection ? '1차 AI 평가 점수 정정' : '1차 평가 저장'} (${updated.stage1Total}/50점 · 상태 유지: ${nextStatus})`,
+      beforeData: {
+        status: existing.status,
+        disciplineRecordNotes: existing.disciplineRecordNotes,
+        scoreDiscipline: existing.scoreDiscipline,
+        scoreReason: existing.scoreReason,
+        scoreDutyHistory: existing.scoreDutyHistory,
+        scoreAchievements: existing.scoreAchievements,
+        commanderOpinionScore: existing.commanderOpinionScore,
+        stage1Total: existing.stage1Total,
+        stage1ReviewerComment: existing.stage1ReviewerComment,
+      },
+      afterData: {
+        status: updated.status,
+        disciplineRecordNotes: updated.disciplineRecordNotes,
+        scoreDiscipline: updated.scoreDiscipline,
+        scoreReason: updated.scoreReason,
+        scoreDutyHistory: updated.scoreDutyHistory,
+        scoreAchievements: updated.scoreAchievements,
+        commanderOpinionScore: updated.commanderOpinionScore,
+        stage1Total: updated.stage1Total,
+        stage1ReviewerComment: updated.stage1ReviewerComment,
+      },
     });
 
     return { application: updated, nextStatus };
