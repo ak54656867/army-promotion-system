@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-26-unit-whitelist-numbering-v1';
+const CURRENT_UPDATE = '2026-12-27-authorized-stage1-score-correction-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 27.',
+    version: '처장·부장 전용 1차 AI 점수 정정',
+    title: '최종 인가 센터에서 1차 평가 점수 정정 가능',
+    category: '권한 기능 추가 · 감사기록 보강',
+    description: '최종 인가 센터에서 인사심의처장·인사참모부장이 1차 AI 평가의 세부 점수를 정정할 수 있도록 개선했습니다.',
+    details: [
+      '점수 정정은 처장·부장 권한으로만 가능하며 별도 정정 사유를 필수 입력해야 합니다.',
+      '정정 시 현재 심의 단계와 2차 면접 기록은 변경하지 않습니다.',
+      'AI가 생성한 원본 평가 초안은 보존하고 정정 전후 점수 및 사유를 감사기록에 남깁니다.',
+      '정정 요청은 별도 보호 API와 Cloudflare 요청 제한을 거칩니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 26.',
     version: '부대별 진급 심의 관리번호 자동 발급',
