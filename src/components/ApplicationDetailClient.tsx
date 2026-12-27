@@ -157,6 +157,9 @@ export function ApplicationDetailClient({
     canWriteCommanderOpinion(user.role) && user.unitName === app.unitName;
   const isBoardReviewer = canReviewStage1Or2(user.role);
   const isFinalDecider = canMakeFinalDecision(user.role);
+  const isStage1Correction =
+    isFinalDecider &&
+    ['STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING'].includes(app.status);
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
 
   const liveStage1Sum = Number(
@@ -709,7 +712,7 @@ export function ApplicationDetailClient({
                 1차 서류 심의 채점표 (50점 만점 · {STAGE1_PASS_CUTOFF}점 이상 2차 진출)
               </h2>
               <p className="mt-0.5 text-xs text-[#54625a]">
-                심의관 기준표 수동 채점 및 모듈화 AI 가채점(초안 생성 후 심의관 컨펌) 지원
+                AI 1차 평가 결과를 확인하는 영역입니다. 처장·부장은 최종 인가 전에 점수를 정정할 수 있으며, 정정해도 현재 심의 단계는 유지됩니다.
               </p>
             </div>
 
@@ -880,22 +883,35 @@ export function ApplicationDetailClient({
               </div>
 
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy === 'stage1'}
-                  onClick={() => handleStage1Save(false)}
-                  className="rounded-md border border-[#cfd7ce] bg-white px-3.5 py-2 text-xs font-semibold text-[#1c3127] hover:bg-[#eef2ed]"
-                >
-                  중간 임시 저장
-                </button>
-                <button
-                  type="button"
-                  disabled={busy === 'stage1'}
-                  onClick={() => handleStage1Save(true)}
-                  className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c]"
-                >
-                  1차 평가 확정 및 상태 전환
-                </button>
+                {isStage1Correction ? (
+                  <button
+                    type="button"
+                    disabled={busy === 'stage1'}
+                    onClick={() => handleStage1Save(false)}
+                    className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c] disabled:opacity-50"
+                  >
+                    {busy === 'stage1' ? '점수 정정 저장 중...' : '1차 점수 정정 저장'}
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={busy === 'stage1'}
+                      onClick={() => handleStage1Save(false)}
+                      className="rounded-md border border-[#cfd7ce] bg-white px-3.5 py-2 text-xs font-semibold text-[#1c3127] hover:bg-[#eef2ed]"
+                    >
+                      중간 임시 저장
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy === 'stage1'}
+                      onClick={() => handleStage1Save(true)}
+                      className="rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c]"
+                    >
+                      1차 평가 확정 및 상태 전환
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
