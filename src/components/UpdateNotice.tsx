@@ -4,10 +4,27 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-27-stage1-correction-final-authorization-v2';
+const CURRENT_UPDATE = '2026-12-29-promotion-cutoffs-35-30-75-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 29.',
+    version: '진급 심사 합격 기준 변경',
+    title: '1차 35점 · 2차 30점 · 최종 합산 75점 기준 적용',
+    category: '중요 제도 변경 · 진급 심사 기준',
+    description: '진급 심사의 단계별 최소 점수와 최종 합산 커트라인을 변경했습니다. 최종 진급 인가를 받으려면 아래 세 가지 조건을 모두 충족해야 합니다.',
+    details: [
+      '1차 서류심사: 50점 만점 중 35점 이상이어야 합니다.',
+      '2차 AI 구술 면접: 50점 만점 중 30점 이상이어야 합니다.',
+      '최종 종합점수: 1차와 2차 점수 합계 100점 만점 중 75점 이상이어야 합니다.',
+      '세 조건 중 하나라도 충족하지 못하면 최종 진급 인가가 제한되며, 최종 결재 단계에서 인가할 수 없습니다.',
+      '2차 점수가 30점 미만이면 2차 미통과로 분류하고, 30점 이상이면 최종 인가 대기 절차로 진행합니다.',
+      '변경된 기준은 서버의 최종 인가 검증과 Supabase·데모 저장소 처리에 동일하게 적용됩니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2026. 12. 27.',
     version: '1차 점수 정정 후 최종 인가 절차 보완',
