@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
-import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF } from '@/lib/constants';
+import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { finalDecisionSchema } from '@/lib/validators';
@@ -47,7 +47,7 @@ export async function POST(
   const meetsPromotionCutoff =
     stage1Score >= STAGE1_PASS_CUTOFF &&
     stage2Score >= STAGE2_PASS_CUTOFF &&
-    totalScore >= 70;
+    totalScore >= TOTAL_PASS_CUTOFF;
 
   const body = await request.json().catch(() => null);
   const parsed = finalDecisionSchema.safeParse(body);
@@ -75,7 +75,7 @@ export async function POST(
 
   if (parsed.data.decision === 'APPROVED' && !meetsPromotionCutoff) {
     return NextResponse.json(
-      { error: `진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점(기준 ${STAGE1_PASS_CUTOFF}), 2차 ${stage2Score}/50점(기준 ${STAGE2_PASS_CUTOFF}), 총점 ${totalScore}/100점(기준 70점)입니다. 최종 인가할 수 없으며 반려만 가능합니다.` },
+      { error: `진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점(기준 ${STAGE1_PASS_CUTOFF}), 2차 ${stage2Score}/50점(기준 ${STAGE2_PASS_CUTOFF}), 총점 ${totalScore}/100점(기준 ${TOTAL_PASS_CUTOFF}점)입니다. 최종 인가할 수 없으며 반려만 가능합니다.` },
       { status: 409 }
     );
   }
