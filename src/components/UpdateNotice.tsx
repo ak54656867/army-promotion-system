@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-29-promotion-cutoffs-35-30-70-v1';
+const CURRENT_UPDATE = '2026-12-29-legacy-approval-cutoff-check-35-30-70-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 29.',
+    version: '기존 승인 기록의 진급 기준 판정 오류 수정',
+    title: '기존 인가 정정 판정에도 현재 35·30·70점 기준 적용',
+    category: '중요 오류 수정 · 최종 인가 정정',
+    description: '이미 승인된 기록의 기준 미달 여부를 검사할 때 과거 2차 40점 기준이 남아 있던 오류를 수정했습니다.',
+    details: [
+      '기존 승인 기록의 정정 대상 판정도 현재 기준 상수(1차 35점, 2차 30점, 총점 70점)를 사용합니다.',
+      '1차·2차·총점이 모두 현재 기준을 충족하면 기존 인가 취소 및 반려 안내가 표시되지 않습니다.',
+      '최종 인가 화면의 안내 문구도 실제 적용 중인 기준값을 사용하도록 변경했습니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2026. 12. 29.',
     version: '진급 심사 합격 기준 변경',

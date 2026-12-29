@@ -7,6 +7,7 @@ import type { InterviewSession, PromotionApplication } from '@/types/domain';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Stage1ScoreCorrection } from '@/components/Stage1ScoreCorrection';
+import { STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 
 interface ReportRow {
   application: PromotionApplication;
@@ -216,17 +217,17 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
             selected.application.status === 'APPROVED' &&
             selected.application.finalDecision === 'APPROVED' &&
             (
-              Number(selected.application.stage1Total || selected.application.stage1AiDraft?.suggestedTotal || 0) < 35 ||
-              Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0) < 40 ||
-              Number(selected.application.stage1Total || selected.application.stage1AiDraft?.suggestedTotal || 0) +
-                Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0) < 70
+              Number(selected.application.stage1Total ?? selected.application.stage1AiDraft?.suggestedTotal ?? 0) < STAGE1_PASS_CUTOFF ||
+              Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0) < STAGE2_PASS_CUTOFF ||
+              Number(selected.application.stage1Total ?? selected.application.stage1AiDraft?.suggestedTotal ?? 0) +
+                Number(selected.application.stage2FinalScore ?? selected.interview?.aiDraftScore ?? 0) < TOTAL_PASS_CUTOFF
             )
           ) && (
             <section className="space-y-3 rounded-lg border border-rose-300 bg-rose-50 p-5 xl:col-span-12">
               <div>
                 <h2 className="text-base font-bold text-rose-900">기존 인가 오류 · 점수 기준 미달</h2>
                 <p className="mt-1 text-sm leading-6 text-rose-800">
-                  이 기록은 이미 승인 처리되어 있으나 진급 기준(1차 35점, 2차 40점, 총점 70점)을 충족하지 못했습니다.
+                  이 기록은 이미 승인 처리되어 있으나 현재 진급 기준(1차 {STAGE1_PASS_CUTOFF}점, 2차 {STAGE2_PASS_CUTOFF}점, 총점 {TOTAL_PASS_CUTOFF}점)을 충족하지 못한 경우에만 정정 대상입니다.
                   잘못 발급된 인가를 정정하려면 아래 사유를 입력하고 반려 처리하세요.
                 </p>
               </div>
