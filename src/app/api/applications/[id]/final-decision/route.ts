@@ -115,6 +115,7 @@ export async function POST(
         : '최종 진급 심의 반려 처리',
     applicationId: updated.id,
     documentNumber: updated.documentNumber,
+    approvalSerial: updated.approvalSerial,
     applicantRoblox: updated.robloxNickname,
     applicantDiscord: updated.discordUsername,
     unitName: updated.unitName,
