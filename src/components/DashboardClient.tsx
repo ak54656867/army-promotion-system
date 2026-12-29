@@ -54,19 +54,28 @@ export function DashboardClient({ user, applications }: DashboardClientProps) {
   }, [applications]);
 
   const filteredApps = useMemo(() => {
-    return applications.filter((app) => {
-      const matchesStatus = statusFilter === 'ALL' || app.status === statusFilter;
-      const q = searchQuery.trim().toLowerCase();
-      if (!q) return matchesStatus;
-      return (
-        matchesStatus &&
-        (app.documentNumber.toLowerCase().includes(q) ||
-          app.robloxNickname.toLowerCase().includes(q) ||
-          app.discordUsername.toLowerCase().includes(q) ||
-          app.unitName.toLowerCase().includes(q) ||
-          app.targetRank.toLowerCase().includes(q))
-      );
-    });
+    return applications
+      .filter((app) => {
+        const matchesStatus = statusFilter === 'ALL' || app.status === statusFilter;
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return matchesStatus;
+        return (
+          matchesStatus &&
+          (app.documentNumber.toLowerCase().includes(q) ||
+            app.robloxNickname.toLowerCase().includes(q) ||
+            app.discordUsername.toLowerCase().includes(q) ||
+            app.unitName.toLowerCase().includes(q) ||
+            app.targetRank.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        // 문서번호의 연도와 일련번호를 기준으로 최신 번호가 위에 오도록 정렬합니다.
+        const parseDocumentNumber = (value: string) => {
+          const match = value.match(/ROKA-HR-(\d+)-(\d+)$/i);
+          return match ? Number(match[1]) * 1_000_000 + Number(match[2]) : -1;
+        };
+        return parseDocumentNumber(b.documentNumber) - parseDocumentNumber(a.documentNumber);
+      });
   }, [applications, searchQuery, statusFilter]);
 
   // 신청자 본인에게 열린 즉시 수행 작업 계산
