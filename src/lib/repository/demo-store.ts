@@ -13,10 +13,6 @@ import type {
   UserProfile,
 } from '@/types/domain';
 import { CURRENT_PROMOTION_CYCLE, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
-function getKoreaYear(date: Date): number {
-  return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(date));
-}
-
 import type {
   CommanderOpinionInput,
   CreateWhitelistInput,
@@ -24,6 +20,11 @@ import type {
   Stage1ScoreInput,
   SubmitApplicationInput,
 } from '@/lib/repository/types';
+
+function getKoreaYear(date: Date): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(date));
+}
+
 
 interface DemoDatabaseState {
   whitelists: PromotionWhitelist[];
