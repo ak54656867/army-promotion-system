@@ -13,6 +13,10 @@ import type {
   UserProfile,
 } from '@/types/domain';
 import { CURRENT_PROMOTION_CYCLE, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
+function getKoreaYear(date: Date): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(date));
+}
+
 import type {
   CommanderOpinionInput,
   CreateWhitelistInput,
@@ -528,7 +532,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     const cycleName = `${input.unitName}-${String(lastUnitNumber + 1).padStart(4, '0')}`;
     const wlId = `wl-${randomUUID().slice(0, 8)}`;
     const appId = `app-${randomUUID().slice(0, 8)}`;
-    const numberYear = new Date(now).getFullYear();
+    const numberYear = getKoreaYear(new Date(now));
     const documentPrefix = `ROKA-HR-${numberYear}-`;
     const lastDocumentNumber = state.applications.reduce((max, app) => {
       const value = app.documentNumber.startsWith(documentPrefix)
@@ -1176,7 +1180,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.finalDecidedAt = now;
     app.status = decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
     if (decision === 'APPROVED') {
-      const numberYear = new Date(now).getFullYear();
+      const numberYear = getKoreaYear(new Date(now));
       const approvalPrefix = `육본인사-${numberYear}-`;
       const lastApprovalNumber = state.applications.reduce((max, item) => {
         const value = item.approvalSerial?.startsWith(approvalPrefix)
