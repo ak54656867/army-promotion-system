@@ -288,7 +288,9 @@ class DefaultInterviewEngine implements InterviewEngineProvider {
         }, null, 2),
       maxTokens: 3200,
       model: process.env.AI_INTERVIEW_MODEL || 'gpt-5.6-luna',
-      timeoutMs: 16000,
+      // Final transcript grading includes four rubric-based evaluations; allow the model enough time.
+      // The shared client retries once, so this remains within the route's 60-second budget.
+      timeoutMs: 26000,
     });
 
       const generated = Array.isArray(parsed.questionScores) ? parsed.questionScores : [];
