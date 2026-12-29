@@ -1,5 +1,5 @@
 import type { InterviewSession, PromotionApplication } from '@/types/domain';
-import { ROLE_LABELS, STATUS_LABELS } from '@/lib/constants';
+import { ROLE_LABELS, STATUS_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 
 export function generatePersonnelReportText(
   app: PromotionApplication,
@@ -10,7 +10,7 @@ export function generatePersonnelReportText(
   const stage1Total = Number(app.stage1Total || app.stage1AiDraft?.suggestedTotal || 0);
   const stage2Score = app.stage2FinalScore ?? interview?.aiDraftScore ?? null;
   const totalScore = Number((stage1Total + (stage2Score || 0)).toFixed(1));
-  const meetsPromotionCutoff = stage1Total >= 35 && Number(stage2Score ?? 0) >= 40 && totalScore >= 70;
+  const meetsPromotionCutoff = stage1Total >= STAGE1_PASS_CUTOFF && Number(stage2Score ?? 0) >= STAGE2_PASS_CUTOFF && totalScore >= TOTAL_PASS_CUTOFF;
   const decidedAt = app.finalDecidedAt
     ? new Date(app.finalDecidedAt).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })
     : '미확정';
@@ -76,8 +76,8 @@ export function generatePersonnelReportText(
     ]),
     '--------------------------------------------------------------------',
     '[4. 종합 평정 및 최종 인가 의견]',
-    `▶ 최종 합산 점수          : ${totalScore} / 100.0점 (인가 기준: 70점 이상)`,
-    `- 점수 기준 충족 여부      : ${meetsPromotionCutoff ? '충족' : '미충족'} (1차 35점 이상 / 2차 40점 이상 / 총점 70점 이상)`,
+    `▶ 최종 합산 점수          : ${totalScore} / 100.0점 (인가 기준: ${TOTAL_PASS_CUTOFF}점 이상)`,
+    `- 점수 기준 충족 여부      : ${meetsPromotionCutoff ? '충족' : '미충족'} (1차 ${STAGE1_PASS_CUTOFF}점 이상 / 2차 ${STAGE2_PASS_CUTOFF}점 이상 / 총점 ${TOTAL_PASS_CUTOFF}점 이상)`,
     `- 지휘관 종합 의견 요약    : ${app.commanderOpinionText || '미입력'}`,
     `- 최종 인가/반려 사유      : ${app.finalDecisionComment || '없음'}`,
     ...(app.finalDecision === 'APPROVED' && !meetsPromotionCutoff ? ['- 시스템 검증 경고          : 기존 기록상 인가 처리되었으나 점수 기준 미달입니다. 해당 인가 건은 무효 확인 및 재심이 필요합니다.'] : []),
