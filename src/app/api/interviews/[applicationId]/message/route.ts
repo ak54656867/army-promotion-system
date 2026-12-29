@@ -18,7 +18,7 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
-  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 2);
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 12);
   if (!rate.allowed) {
     const status = rate.reason === 'limited' ? 429 : 503;
     return NextResponse.json(
