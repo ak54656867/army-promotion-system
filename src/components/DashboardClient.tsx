@@ -71,7 +71,7 @@ export function DashboardClient({ user, applications }: DashboardClientProps) {
       .sort((a, b) => {
         // 문서번호의 연도와 일련번호를 기준으로 최신 번호가 위에 오도록 정렬합니다.
         const parseDocumentNumber = (value: string) => {
-          const match = value.match(/ROKA-HR-(\\d+)-(\\d+)$/i);
+          const match = value.match(/ROKA-HR-(\d+)-(\d+)$/i);
           return match ? Number(match[1]) * 1_000_000 + Number(match[2]) : -1;
         };
         return parseDocumentNumber(b.documentNumber) - parseDocumentNumber(a.documentNumber);
