@@ -12,7 +12,7 @@ import type {
   Stage1AiDraft,
   UserProfile,
 } from '@/types/domain';
-import { CURRENT_PROMOTION_CYCLE, STAGE1_PASS_CUTOFF } from '@/lib/constants';
+import { CURRENT_PROMOTION_CYCLE, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import type {
   CommanderOpinionInput,
   CreateWhitelistInput,
@@ -1077,7 +1077,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage2ReviewerComment = params.aiDraftSummary;
     app.stage2FinalizedByName = 'AI 자동 심사관';
     app.stage2FinalizedAt = now;
-    app.status = 'FINAL_APPROVAL_PENDING';
+    app.status = params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
     app.updatedAt = now;
 
     await this.appendAuditLog({
@@ -1122,7 +1122,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.stage2ReviewerComment = comment;
     app.stage2FinalizedByName = user.displayName;
     app.stage2FinalizedAt = now;
-    app.status = score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
+    app.status = score >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED';
     app.updatedAt = now;
 
     await this.appendAuditLog({
@@ -1132,7 +1132,7 @@ export class DemoPromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: app.id,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${app.documentNumber} 2차 구술 면접 최종 점수 확정 (${score}/50점) → ${score >= 40 ? '처장·부장 인가 대기' : '2차 미통과'}`,
+      summary: `${app.documentNumber} 2차 구술 면접 최종 점수 확정 (${score}/50점) → ${score >= STAGE2_PASS_CUTOFF ? '처장·부장 인가 대기' : '2차 미통과'}`,
       beforeData: before,
       afterData: { status: app.status, stage2FinalScore: score },
     });
@@ -1155,9 +1155,9 @@ export class DemoPromotionRepository implements PromotionRepository {
     const stage2Score = Number(app.stage2FinalScore ?? interview?.aiDraftScore ?? 0);
     const totalScore = Number((stage1Score + stage2Score).toFixed(1));
     if (decision === 'APPROVED' && (
-      stage1Score < 35 || stage2Score < 40 || totalScore < 70
+      stage1Score < STAGE1_PASS_CUTOFF || stage2Score < STAGE2_PASS_CUTOFF || totalScore < TOTAL_PASS_CUTOFF
     )) {
-      throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 35점, 2차 40점, 총점 70점입니다.`);
+      throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 ${STAGE1_PASS_CUTOFF}점, 2차 ${STAGE2_PASS_CUTOFF}점, 총점 ${TOTAL_PASS_CUTOFF}점입니다.`);
     }
 
     const before = { status: app.status, finalDecision: app.finalDecision };

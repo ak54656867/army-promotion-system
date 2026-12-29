@@ -12,7 +12,7 @@ import type {
   Stage1AiDraft,
   UserProfile,
 } from '@/types/domain';
-import { STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF } from '@/lib/constants';
+import { STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import type {
   CommanderOpinionInput,
   CreateWhitelistInput,
@@ -892,7 +892,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         stage2_finalized_by: null,
         stage2_finalized_by_name: 'AI 자동 심사관',
         stage2_finalized_at: now,
-        status: 'FINAL_APPROVAL_PENDING',
+        status: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
       })
       .eq('id', params.applicationId)
       .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
@@ -920,7 +920,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       action: 'STAGE2_AI_EVALUATION_COMPLETED',
       summary: `2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점 → 처장·부장 최종 인가 대기)`,
       beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
-      afterData: { status: 'FINAL_APPROVAL_PENDING', aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= 40 ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
+      afterData: { status: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
     });
 
     return { session, application: mapApplication(appRow) };
@@ -943,7 +943,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
         stage2_finalized_by: user.id.startsWith('demo-') ? null : user.id,
         stage2_finalized_by_name: user.displayName,
         stage2_finalized_at: new Date().toISOString(),
-        status: score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
+        status: score >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
       })
       .eq('id', applicationId)
       .eq('status', 'STAGE2_REVIEW_PENDING')
@@ -955,7 +955,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       throw new Error(error.message);
     }
 
-    if (score >= 40) {
+    if (score >= STAGE2_PASS_CUTOFF) {
       const { data: ownerRow, error: ownerError } = await this.supabase
         .from('promotion_applications')
         .select('applicant_profile_id')
@@ -978,9 +978,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       targetType: 'interview',
       targetId: applicationId,
       action: 'STAGE2_SCORE_FINALIZED',
-      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점, ${score >= 40 ? '통과 및 진급신청 권한 회수' : '미통과'})`,
+      summary: `${existing.documentNumber} 2차 면접 최종 점수 확정 (${score}/50점, ${score >= STAGE2_PASS_CUTOFF ? '통과 및 진급신청 권한 회수' : '미통과'})`,
       beforeData: { status: existing.status, stage2FinalScore: existing.stage2FinalScore },
-      afterData: { status: score >= 40 ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', stage2FinalScore: score },
+      afterData: { status: score >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', stage2FinalScore: score },
     });
 
     return mapApplication(data);
@@ -1002,9 +1002,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
     if (decision === 'APPROVED' && (
       stage1Score < STAGE1_PASS_CUTOFF ||
       stage2Score < STAGE2_PASS_CUTOFF ||
-      totalScore < 70
+      totalScore < TOTAL_PASS_CUTOFF
     )) {
-      throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 ${STAGE1_PASS_CUTOFF}점, 2차 ${STAGE2_PASS_CUTOFF}점, 총점 70점입니다.`);
+      throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 ${STAGE1_PASS_CUTOFF}점, 2차 ${STAGE2_PASS_CUTOFF}점, 총점 ${TOTAL_PASS_CUTOFF}점입니다.`);
     }
 
     const approvalSerial =
