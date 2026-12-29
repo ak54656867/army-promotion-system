@@ -22,9 +22,9 @@ where document_number not like 'MIGRATING-DOC-%';
 with ranked as (
   select
     id,
-    extract(year from created_at)::integer as number_year,
+    extract(year from created_at at time zone 'Asia/Seoul')::integer as number_year,
     row_number() over (
-      partition by extract(year from created_at)::integer
+      partition by extract(year from created_at at time zone 'Asia/Seoul')::integer
       order by created_at asc, id asc
     ) as sequence_number
   from public.promotion_applications
@@ -43,9 +43,9 @@ where approval_serial is not null
 with ranked as (
   select
     id,
-    extract(year from coalesce(final_decided_at, created_at))::integer as number_year,
+    extract(year from coalesce(final_decided_at, created_at) at time zone 'Asia/Seoul')::integer as number_year,
     row_number() over (
-      partition by extract(year from coalesce(final_decided_at, created_at))::integer
+      partition by extract(year from coalesce(final_decided_at, created_at) at time zone 'Asia/Seoul')::integer
       order by coalesce(final_decided_at, created_at) asc, id asc
     ) as sequence_number
   from public.promotion_applications
@@ -59,29 +59,29 @@ where app.id = ranked.id;
 -- 기존 데이터의 마지막 번호를 시퀀스 테이블에 반영한다.
 insert into public.promotion_number_sequences (number_type, number_year, last_number, updated_at)
 select 'DOCUMENT',
-       extract(year from created_at)::integer,
+       extract(year from created_at at time zone 'Asia/Seoul')::integer,
        max(substring(document_number from '-([0-9]+)$')::integer),
        now()
 from public.promotion_applications
 where document_number ~ '^ROKA-HR-[0-9]{4}-[0-9]+$'
-group by extract(year from created_at)::integer
+group by extract(year from created_at at time zone 'Asia/Seoul')::integer
 on conflict (number_type, number_year) do update
 set last_number = greatest(public.promotion_number_sequences.last_number, excluded.last_number),
     updated_at = now();
 
 insert into public.promotion_number_sequences (number_type, number_year, last_number, updated_at)
 select 'APPROVAL',
-       extract(year from coalesce(final_decided_at, created_at))::integer,
+       extract(year from coalesce(final_decided_at, created_at) at time zone 'Asia/Seoul')::integer,
        max(substring(approval_serial from '-([0-9]+)$')::integer),
        now()
 from public.promotion_applications
 where approval_serial ~ '^육본인사-[0-9]{4}-[0-9]+$'
-group by extract(year from coalesce(final_decided_at, created_at))::integer
+group by extract(year from coalesce(final_decided_at, created_at) at time zone 'Asia/Seoul')::integer
 on conflict (number_type, number_year) do update
 set last_number = greatest(public.promotion_number_sequences.last_number, excluded.last_number),
     updated_at = now();
 
-create or replace function public.next_promotion_document_number(p_year integer default extract(year from now())::integer)
+create or replace function public.next_promotion_document_number(p_year integer default extract(year from timezone('Asia/Seoul', now()))::integer)
 returns text
 language plpgsql
 security definer
@@ -112,7 +112,7 @@ begin
 end;
 $$;
 
-create or replace function public.next_promotion_approval_serial(p_year integer default extract(year from now())::integer)
+create or replace function public.next_promotion_approval_serial(p_year integer default extract(year from timezone('Asia/Seoul', now()))::integer)
 returns text
 language plpgsql
 security definer
