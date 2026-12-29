@@ -229,9 +229,11 @@ export class SupabasePromotionRepository implements PromotionRepository {
 
     if (wlErr) throw new Error(wlErr.message);
 
-    const docNum = `ROKA-HR-${new Date().getFullYear()}-${String(
-      Math.floor(100 + Math.random() * 900)
-    )}`;
+    const { data: generatedDocumentNumber, error: documentNumberError } = await this.supabase.rpc('next_promotion_document_number');
+    if (documentNumberError || typeof generatedDocumentNumber !== 'string') {
+      throw new Error(documentNumberError?.message ?? '문서번호 발급에 실패했습니다.');
+    }
+    const docNum = generatedDocumentNumber;
 
     const { data: appRow, error: appErr } = await this.supabase
       .from('promotion_applications')
@@ -1007,10 +1009,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
       throw new Error(`진급 인가 기준 미달입니다. 1차 ${stage1Score}/50점, 2차 ${stage2Score}/50점, 총점 ${totalScore}/100점입니다. 기준은 1차 ${STAGE1_PASS_CUTOFF}점, 2차 ${STAGE2_PASS_CUTOFF}점, 총점 ${TOTAL_PASS_CUTOFF}점입니다.`);
     }
 
-    const approvalSerial =
-      decision === 'APPROVED'
-        ? `육본인사-${new Date().getFullYear()}-${String(Math.floor(1000 + Math.random() * 9000))}`
-        : null;
+    let approvalSerial: string | null = null;
+    if (decision === 'APPROVED') {
+      const { data: generatedApprovalSerial, error: approvalNumberError } = await this.supabase.rpc('next_promotion_approval_serial');
+      if (approvalNumberError || typeof generatedApprovalSerial !== 'string') {
+        throw new Error(approvalNumberError?.message ?? '최종 인가번호 발급에 실패했습니다.');
+      }
+      approvalSerial = generatedApprovalSerial;
+    }
 
     const { data, error } = await this.supabase
       .from('promotion_applications')

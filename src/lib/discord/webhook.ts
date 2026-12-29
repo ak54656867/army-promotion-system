@@ -6,6 +6,7 @@ export interface DiscordNotificationPayload {
   eventTitle: string;
   applicationId: string;
   documentNumber: string;
+  approvalSerial?: string | null;
   applicantRoblox: string;
   applicantDiscord: string;
   unitName: string;
@@ -67,6 +68,7 @@ export async function sendDiscordPromotionWebhook(payload: DiscordNotificationPa
     { name: '진급 계급', value: payload.currentRank + ' → ' + payload.targetRank, inline: true },
     { name: '처리 담당', value: payload.actorSummary, inline: true }
   ];
+  if (payload.approvalSerial) fields.push({ name: '인가번호', value: payload.approvalSerial, inline: true });
   if (payload.aiDraft) fields.push({
     name: 'AI 1차 가채점',
     value: payload.aiDraft.suggestedTotal + '/50점 (최종 결정 아님)',

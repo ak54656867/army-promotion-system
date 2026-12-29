@@ -21,6 +21,11 @@ import type {
   SubmitApplicationInput,
 } from '@/lib/repository/types';
 
+function getKoreaYear(date: Date): number {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', year: 'numeric' }).format(date));
+}
+
+
 interface DemoDatabaseState {
   whitelists: PromotionWhitelist[];
   applications: PromotionApplication[];
@@ -528,8 +533,15 @@ export class DemoPromotionRepository implements PromotionRepository {
     const cycleName = `${input.unitName}-${String(lastUnitNumber + 1).padStart(4, '0')}`;
     const wlId = `wl-${randomUUID().slice(0, 8)}`;
     const appId = `app-${randomUUID().slice(0, 8)}`;
-    const seq = String(state.applications.length + 1).padStart(3, '0');
-    const docNum = `ROKA-HR-${new Date().getFullYear()}-${seq}`;
+    const numberYear = getKoreaYear(new Date(now));
+    const documentPrefix = `ROKA-HR-${numberYear}-`;
+    const lastDocumentNumber = state.applications.reduce((max, app) => {
+      const value = app.documentNumber.startsWith(documentPrefix)
+        ? Number(app.documentNumber.slice(documentPrefix.length))
+        : 0;
+      return Math.max(max, Number.isFinite(value) ? value : 0);
+    }, 0);
+    const docNum = `ROKA-HR-${numberYear}-${String(lastDocumentNumber + 1).padStart(3, '0')}`;
 
     const whitelist: PromotionWhitelist = {
       id: wlId,
@@ -1169,9 +1181,15 @@ export class DemoPromotionRepository implements PromotionRepository {
     app.finalDecidedAt = now;
     app.status = decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
     if (decision === 'APPROVED') {
-      app.approvalSerial = `육본인사-${new Date().getFullYear()}-${String(
-        Math.floor(1000 + Math.random() * 9000)
-      )}`;
+      const numberYear = getKoreaYear(new Date(now));
+      const approvalPrefix = `육본인사-${numberYear}-`;
+      const lastApprovalNumber = state.applications.reduce((max, item) => {
+        const value = item.approvalSerial?.startsWith(approvalPrefix)
+          ? Number(item.approvalSerial.slice(approvalPrefix.length))
+          : 0;
+        return Math.max(max, Number.isFinite(value) ? value : 0);
+      }, 0);
+      app.approvalSerial = `육본인사-${numberYear}-${String(lastApprovalNumber + 1).padStart(4, '0')}`;
     }
     app.updatedAt = now;
 

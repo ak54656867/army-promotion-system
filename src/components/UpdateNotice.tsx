@@ -4,10 +4,27 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-29-legacy-approval-cutoff-check-35-30-70-v1';
+const CURRENT_UPDATE = '2026-12-29-sequential-official-numbers-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 29.',
+    version: '문서번호·최종 인가번호 순차 발급',
+    title: '공식 문서번호와 인가번호를 순번으로 발급',
+    category: '시스템 개선 · 번호 발급 체계',
+    description: '무작위로 발급되던 문서번호와 최종 인가번호를 연도별 순차 번호로 변경하고, 기존 기록도 시간순으로 재정렬합니다.',
+    details: [
+      '문서번호는 ROKA-HR-연도-001 형식으로, 최종 인가번호는 육본인사-연도-0001 형식으로 발급합니다.',
+      '기존 문서번호는 신청 생성 시각 순서로, 기존 인가번호는 최종 결재 시각 순서로 재정렬합니다.',
+      '기존 번호를 재정렬한 뒤 각 연도의 마지막 번호 다음부터 새 번호를 이어서 발급합니다.',
+      '부대별 신청 관리번호는 기존의 부대별 독립 순번 체계를 유지합니다.',
+      '내부 데이터베이스 식별자(UUID), 군번 등 별도 인적 식별번호, 점수·시간 값은 변경하지 않습니다.',
+      '사이트의 보고서와 이후 발송되는 웹훅에는 변경된 번호를 표시합니다. 이미 발송된 과거 웹훅 메시지는 원본 기록 보존을 위해 수정하지 않습니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2026. 12. 29.',
     version: '기존 승인 기록의 진급 기준 판정 오류 수정',
