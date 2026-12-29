@@ -6,11 +6,11 @@ import { AiProviderError, callOpenAiJson } from '@/lib/ai/openai-client';
 export const STAGE1_PROMPT_VERSION = 'roka-stage1-rubric-v3.4-balanced';
 
 const SCORE_SCALES = {
-  discipline: [0, 2, 3, 4, 5],
-  reason: [2, 4, 6, 8, 10],
-  dutyHistory: [2, 4, 6, 8, 10],
-  achievements: [3, 6, 9, 12, 15],
-  commanderOpinion: [2, 4, 6, 8, 10],
+  discipline: Array.from({ length: 6 }, (_, score) => score),
+  reason: Array.from({ length: 11 }, (_, score) => score),
+  dutyHistory: Array.from({ length: 11 }, (_, score) => score),
+  achievements: Array.from({ length: 16 }, (_, score) => score),
+  commanderOpinion: Array.from({ length: 11 }, (_, score) => score),
 } as const;
 
 function cleanText(value: unknown, max = 1800): string {
@@ -35,7 +35,7 @@ export function buildStage1EvaluationPrompt(application: PromotionApplication): 
     '3) 직무 수행 이력 10점: 10 관련 보직의 기간·책임·직접 수행이 구체적으로 설명되고 일관됨 / 8 관련 실무·지휘 경험과 본인 역할이 대체로 분명함 / 6 관련 활동과 역할이 확인되며 기간·세부 근거 일부가 부족함 / 4 직책·활동은 제시했으나 본인 역할 설명이 제한적임 / 2 관련 역할이나 경험을 거의 설명하지 못함. 외부 증빙이 없더라도 구체적이고 일관된 설명은 합리적으로 인정하되, 미검증 직책을 검증된 사실로 단정하지 않는다.',
     '4) 전입 후 업무 성과 15점: 15 본인 주도 실행과 실질적 변화가 구체적인 사례·수치 등으로 명확함 / 12 의미 있는 성과와 본인 기여가 구체적으로 설명됨(객관 자료 일부 부족은 허용) / 9 업무 개선·기여 사례가 확인되나 결과의 범위나 본인 기여가 다소 불명확함 / 6 수행한 활동과 역할은 설명했으나 성과가 제한적이거나 결과 설명이 부족함 / 3 구체적인 활동·기여를 거의 제시하지 못함. 모든 성과에 수치나 외부 증빙을 필수로 요구하지 않는다.',
     '5) 지휘관 종합 의견 10점: 10 구체적 통솔·인원관리·행정 사례와 목표 보직 적합성이 충분히 설명됨 / 8 주요 실적·추천 사유와 대상자의 강점이 대체로 구체적임 / 6 추천 이유와 긍정적 평가가 확인되며 사례가 일부 부족함 / 4 추상적 호평 위주로 직무 적합성 설명이 제한적임 / 2 형식적 추천 또는 판단 근거가 거의 없음. 신청서의 다른 항목과 상충하는 지휘관 의견은 모순으로 표시한다.',
-    '점수는 지정된 단계만 사용한다. 근거가 전혀 없는 고득점은 피하되, 사소한 누락·표현 부족·수치 미기재만으로 과도하게 감점하지 않는다. 핵심 역량과 실제 수행 경험이 대체로 타당하면 중상위 점수를 부여한다. 각 점수 단계의 취지를 종합해 평가하고 모든 세부 요건을 완벽히 충족해야만 상위 점수를 주는 식으로 채점하지 않는다. 항목별 rationale은 "확인된 내용 / 부족한 근거 / 점수 이유" 순서로 2~4문장 작성한다.',
+    '점수는 각 항목의 배점 범위 안에서 0.1점이 아닌 1점 단위 정수로 자유롭게 부여한다. 징계 기록은 0~5점, 진급 신청 사유·직무 수행 이력·지휘관 종합 의견은 각각 0~10점, 전입 후 업무 성과는 0~15점이다. 2점·4점 등 미리 정해진 단계에 점수를 끼워 맞추지 말고 근거의 질과 충족 수준에 따라 1점씩 세밀하게 구분한다. 근거가 전혀 없는 고득점은 피하되, 사소한 누락·표현 부족·수치 미기재만으로 과도하게 감점하지 않는다. 핵심 역량과 실제 수행 경험이 대체로 타당하면 중상위 점수를 부여한다. 각 점수 단계의 취지를 종합해 평가하고 모든 세부 요건을 완벽히 충족해야만 상위 점수를 주는 식으로 채점하지 않는다. 항목별 rationale은 "확인된 내용 / 부족한 근거 / 점수 이유" 순서로 2~4문장 작성한다.',
     'reviewFlags는 심의관이 확인해야 할 모순·위험·보류 사항만 최대 8개로 정리한다. evidenceGaps는 실제 필요한 자료만 최대 8개로 정리하고 중복 문구를 금지한다. overallSummary는 핵심 판단, 주요 강점, 핵심 결격이 아닌 확인사항, 심의 권고를 4~6문장으로 작성한다.',
     'confidence는 자료의 완전성과 일관성에 비례시키되, 외부 증빙 링크가 없다는 사유만으로 낮추지 않는다. 실제 날짜·계급·경력 간 중대한 모순이 확인되면 그 범위에 맞게 조정하고, 단순한 설명 부족은 확인사항으로 남기되 평가 전체의 신뢰도를 과도하게 낮추지 않는다.',
     '이 평가는 참고용 가채점이 아니라 1차 심사의 공식 AI 평가 결과다. 점수·항목별 근거·종합 판정은 AI가 책임지고 완결성 있게 작성한다. 사람은 이 결과를 검토해 최종 인가 또는 반려만 수행한다. 반드시 JSON 객체만 반환한다. 스키마: {"suggestedScores":{"discipline":0,"reason":2,"dutyHistory":2,"achievements":3,"commanderOpinion":2},"rationale":{"discipline":"...","reason":"...","dutyHistory":"...","achievements":"...","commanderOpinion":"..."},"confidence":0,"disciplineReviewHold":true,"reviewFlags":[],"evidenceGaps":[],"overallSummary":"..."}',
