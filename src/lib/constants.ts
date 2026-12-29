@@ -6,7 +6,7 @@ export const STAGE1_PASS_CUTOFF = 35;
 export const STAGE1_MAX_SCORE = 50;
 export const STAGE2_MAX_SCORE = 50;
 export const STAGE2_PASS_CUTOFF = 30;
-export const TOTAL_PASS_CUTOFF = 75;
+export const TOTAL_PASS_CUTOFF = 70;
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   liaison: '육군연락망',
