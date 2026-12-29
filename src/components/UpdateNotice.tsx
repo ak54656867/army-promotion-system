@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-29-sequential-official-numbers-v1';
+const CURRENT_UPDATE = '2026-12-29-ledger-document-order-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2026. 12. 29.',
+    version: '진급 심의 진행 대장 문서번호 정렬 수정',
+    title: '진급 심의 진행 대장을 문서번호 역순으로 통일',
+    category: '오류 수정 · 목록 정렬',
+    description: '진급 심의 진행 대장에 신청 상태나 등록 순서가 섞여 문서번호가 불규칙하게 표시되던 문제를 수정했습니다.',
+    details: [
+      '모든 신청 건을 문서번호의 연도와 일련번호 기준으로 정렬합니다.',
+      '가장 큰 문서번호가 목록 맨 위에 표시되고, ROKA-HR-2026-001처럼 가장 오래된 번호는 맨 아래에 표시됩니다.',
+      '상태 필터와 문서번호·닉네임·부대 검색을 사용해도 동일한 정렬 순서를 유지합니다.',
+      '신청서 내용, 점수, 진행 상태, 문서번호 자체는 변경하지 않습니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2026. 12. 29.',
     version: '문서번호·최종 인가번호 순차 발급',
