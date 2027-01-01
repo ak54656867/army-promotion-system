@@ -100,12 +100,19 @@ export async function POST(
     ((updated.stage1Total || updated.stage1AiDraft?.suggestedTotal || 0) + (updated.stage2FinalScore || 0)).toFixed(1)
   );
 
+  let accountAccessRevocationPending = false;
   if (parsed.data.decision === 'REJECTED') {
-    await revokeAccountAfterPromotionFailure(
-      updated.discordId,
-      `최종 진급 심의 반려: ${parsed.data.comment}`,
-      updated.id,
-    );
+    try {
+      await revokeAccountAfterPromotionFailure(
+        updated.discordId,
+        `최종 진급 심의 반려: ${parsed.data.comment}`,
+        updated.id,
+      );
+    } catch (error) {
+      accountAccessRevocationPending = true;
+      // The final decision is committed already; do not report it as an uncommitted failure.
+      console.error('[FINAL-DECISION] account access revocation failed after decision commit', error);
+    }
   }
 
   scheduleDiscordPromotionWebhook({
@@ -130,5 +137,5 @@ export async function POST(
     useFinalChannel: true,
   });
 
-  return NextResponse.json({ application: updated, notification: { pending: true } });
+  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending });
 }
