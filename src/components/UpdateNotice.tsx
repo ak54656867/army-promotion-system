@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-audit-ai-cutoff-score-fixes-v1';
+const CURRENT_UPDATE = '2027-01-01-pleum-key-normalization-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: 'PleumRouter API 키 입력 형식 보정',
+    title: 'AI API 키 복사 형식 자동 정규화',
+    category: '오류 수정 · AI 연결',
+    description: 'PleumRouter API 키를 Cloudflare Secret에 등록할 때 Bearer 접두사나 따옴표가 함께 복사되어 인증이 실패할 수 있는 문제를 보정했습니다.',
+    details: [
+      '기존 AI_API_KEY Secret 값을 재발급하거나 변경하지 않고, 요청 직전에 앞뒤 공백·BOM·감싼 따옴표·Bearer 접두사를 정규화합니다.',
+      'PleumRouter 추론 키 형식인 plm_인지 확인하고, plmk_ 프로비저닝 키가 잘못 연결된 경우 원인을 구분해 안내합니다.',
+      'API 키 원문은 로그·화면·응답에 노출하지 않습니다.',
+      '키 자체가 만료·폐기된 경우에는 코드에서 인증을 우회하지 않으며 공급자에서 키 상태 확인이 필요합니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2027. 01. 01.',
     version: 'AI 오류 진단 및 점수 기준 일치화',
