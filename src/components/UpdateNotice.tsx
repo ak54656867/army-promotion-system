@@ -4,10 +4,23 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-list-role-fail-closed-v1';
+const CURRENT_UPDATE = '2027-01-01-full-dependency-audit-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '전체 의존성 보안 감사 강화',
+    title: '개발·운영 의존성 전체 보안 감사 추가',
+    category: '보안 개선 · 공급망',
+    description: '운영 의존성뿐 아니라 개발 도구와 빌드 의존성까지 높은 심각도 취약점을 검사하도록 PR 빌드 검증을 강화했습니다.',
+    details: [
+      '기존 운영 의존성 전용 npm audit 검사를 유지합니다.',
+      '개발·운영 전체 dependency tree를 대상으로 high 이상 취약점 검사를 추가합니다.',
+      '취약점 검사는 Next.js 및 Cloudflare 빌드 전에 실행해 문제가 있는 변경이 배포 단계로 넘어가지 않도록 합니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '목록 조회 역할 기본 거부 정책',
