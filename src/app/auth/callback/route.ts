@@ -49,13 +49,16 @@ export async function GET(request: Request) {
 
   const { data: existingProfile, error: existingProfileError } = await admin
     .from('profiles')
-    .select('id')
+    .select('id, account_access_enabled')
     .eq('id', user.id)
     .maybeSingle();
   if (existingProfileError) {
     return NextResponse.redirect(new URL('/login?error=profile_lookup_failed', origin));
   }
-  if (existingProfile) return NextResponse.redirect(new URL('/', origin));
+  if (existingProfile) {
+    // Disabled applicants must reach the reapplication page, not loop through the protected dashboard.
+    return NextResponse.redirect(new URL(existingProfile.account_access_enabled === false ? '/register' : '/', origin));
+  }
 
   const { discordId, discordUsername } = getDiscordIdentity(user);
   if (!discordId || !/^\d{15,22}$/.test(discordId)) {
