@@ -24,9 +24,7 @@ import type {
 import {
   canMakeFinalDecision,
   canReviewStage1Or2,
-  ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
-  STAGE1_RUBRIC,
   STAGE2_PASS_CUTOFF,
 } from '@/lib/constants';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
@@ -56,90 +54,10 @@ export function ApplicationDetailClient({
   const [app, setApp] = useState<PromotionApplication>(initialApplication);
   const [interview, setInterview] = useState<InterviewSession | null>(initialInterview);
 
-  // Dynamic application routes can reuse this client component; reset the record when the applicant changes.
-  useEffect(() => {
-    setApp(initialApplication);
-    setInterview(initialInterview);
-  }, [initialApplication.id, initialInterview]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // 화이트리스트 부대장 종합의견의 AI 점수를 심의관이 확인·확정한다.
-  const [scoreCommanderOpinion, setScoreCommanderOpinion] = useState<string>(
-    app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : ''
-  );
-
-  useEffect(() => {
-    setScoreCommanderOpinion(app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : '');
-  }, [app.commanderOpinionScore]);
-
-  // 1차 심의 채점 state
-  const [disciplineNotes, setDisciplineNotes] = useState(app.disciplineRecordNotes);
-  const [scoreDiscipline, setScoreDiscipline] = useState<string>(
-    app.scoreDiscipline !== null ? String(app.scoreDiscipline) : ''
-  );
-  const [scoreReason, setScoreReason] = useState<string>(
-    app.scoreReason !== null ? String(app.scoreReason) : ''
-  );
-  const [scoreDuty, setScoreDuty] = useState<string>(
-    app.scoreDutyHistory !== null ? String(app.scoreDutyHistory) : ''
-  );
-  const [scoreAchievements, setScoreAchievements] = useState<string>(
-    app.scoreAchievements !== null ? String(app.scoreAchievements) : ''
-  );
-  const [stage1Comment, setStage1Comment] = useState(app.stage1ReviewerComment);
   const [stage1AuthorizationComment, setStage1AuthorizationComment] = useState('');
-
-  // AI 평가가 비동기로 도착하면 심의관 점수 입력란에 자동 반영한다.
-  // 이미 저장된 심의관 점수는 덮어쓰지 않는다.
-  useEffect(() => {
-    const draft = app.stage1AiDraft;
-    if (!draft) return;
-
-    if (app.scoreDiscipline === null) setScoreDiscipline(String(draft.suggestedScores.discipline));
-    if (app.scoreReason === null) setScoreReason(String(draft.suggestedScores.reason));
-    if (app.scoreDutyHistory === null) setScoreDuty(String(draft.suggestedScores.dutyHistory));
-    if (app.scoreAchievements === null) setScoreAchievements(String(draft.suggestedScores.achievements));
-    if (app.commanderOpinionScore === null) setScoreCommanderOpinion(String(draft.suggestedScores.commanderOpinion));
-    if (!app.stage1ReviewerComment?.trim()) setStage1Comment(draft.overallSummary.slice(0, 1800));
-  }, [app.stage1AiDraft?.generatedAt]);
-
-  // 2차 최종 점수 확정 state
-  const [stage2Score, setStage2Score] = useState<string>(
-    app.stage2FinalScore !== null
-      ? String(app.stage2FinalScore)
-      : interview?.aiDraftScore !== null && interview?.aiDraftScore !== undefined
-        ? String(interview.aiDraftScore)
-        : ''
-  );
-  const [stage2Comment, setStage2Comment] = useState(app.stage2ReviewerComment);
-  const [panelScores, setPanelScores] = useState<number[]>([0, 0, 0, 0]);
-  const [panelReasons, setPanelReasons] = useState<string[]>(['', '', '', '']);
-  const [panelComment, setPanelComment] = useState('');
-  const [panelReviews, setPanelReviews] = useState<Array<{ reviewer_id: string; reviewer_name: string; total_score: number; question_scores: Array<{ index: number; score: number; rationale: string }> }>>([]);
-  const [panelFeedback, setPanelFeedback] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!interview || interview.status !== 'COMPLETED' || !canReviewStage1Or2(user.role)) return;
-    let active = true;
-    fetch(`/api/interviews/${app.id}/reviewer-score`)
-      .then((res) => res.ok ? res.json() : null)
-      .then((data) => {
-        if (!active || !data) return;
-        setPanelReviews(data.reviews ?? []);
-        if ((data.reviews ?? []).length) {
-          const average = (data.reviews as Array<{ total_score: number }>).reduce((sum, row) => sum + Number(row.total_score), 0) / data.reviews.length;
-          setStage2Score(average.toFixed(1));
-        }
-        if (data.ownReview) {
-          setPanelScores(data.ownReview.question_scores.map((item: { score: number }) => item.score));
-          setPanelReasons(data.ownReview.question_scores.map((item: { rationale: string }) => item.rationale ?? ''));
-          setPanelComment(data.ownReview.comment ?? '');
-        }
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [app.id, interview, user.role]);
 
   // Start the official evaluation from the authenticated application page.
   // This is an explicit request, not a detached after() callback; transient failures are retried.
@@ -154,7 +72,6 @@ export function ApplicationDetailClient({
 
     let active = true;
     let attempts = 0;
-    let timer: number | undefined;
     autoStage1Started.current = app.id;
 
     const refreshApplication = async () => {
@@ -203,7 +120,7 @@ export function ApplicationDetailClient({
     };
 
     void runAutomaticEvaluation();
-    timer = window.setInterval(() => {
+    const timer = window.setInterval(() => {
       attempts += 1;
       void refreshApplication().then((completed) => {
         if (completed && timer) window.clearInterval(timer);
@@ -235,16 +152,6 @@ export function ApplicationDetailClient({
     )
   );
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
-
-  const liveStage1Sum = Number(
-    (
-      (Number(scoreDiscipline) || 0) +
-      (Number(scoreReason) || 0) +
-      (Number(scoreDuty) || 0) +
-      (Number(scoreAchievements) || 0) +
-      (Number(scoreCommanderOpinion) || 0)
-    ).toFixed(1)
-  );
 
   const combinedTotal = Number(
     ((app.stage1Total || 0) + (app.stage2FinalScore || 0)).toFixed(1)
@@ -304,42 +211,6 @@ export function ApplicationDetailClient({
     }
   }
 
-  async function handlePanelScoreSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5) {
-      setPanelFeedback('각 문항 점수를 선택하고, 만점 미만 문항에는 감점 근거를 5자 이상 입력하세요.');
-      return;
-    }
-    setBusy('panel-score');
-    setPanelFeedback(null);
-    try {
-      const res = await fetch(`/api/interviews/${app.id}/reviewer-score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionScores: panelScores.map((score, index) => ({ score, rationale: panelReasons[index] })),
-          comment: panelComment,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPanelFeedback(data.error || '독립 채점 저장에 실패했습니다.');
-        return;
-      }
-      setPanelFeedback(`본인 채점 ${data.review.total_score}/50점 저장 완료 · 현재 ${data.reviewerCount}명 평균 ${data.averageScore}/50점`);
-      const refreshed = await fetch(`/api/interviews/${app.id}/reviewer-score`);
-      if (refreshed.ok) {
-        const latest = await refreshed.json();
-        setPanelReviews(latest.reviews ?? []);
-      }
-      setStage2Score(String(data.averageScore));
-    } catch {
-      setPanelFeedback('독립 채점 저장 중 네트워크 오류가 발생했습니다.');
-    } finally {
-      setBusy(null);
-    }
-  }
-
   async function handleRecoverInterview() {
     if (!canRecoverInterview) return;
     setBusy('interview-recovery');
@@ -360,36 +231,6 @@ export function ApplicationDetailClient({
       });
     } catch {
       setFeedback({ type: 'err', text: '면접 복구 요청 중 네트워크 오류가 발생했습니다. 기존 답변은 그대로 보존되며 재시도할 수 있습니다.' });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleFinalizeStage2(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy('stage2');
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/interviews/${app.id}/finalize-score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          stage2FinalScore: Number(stage2Score),
-          stage2ReviewerComment: stage2Comment,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || '2차 점수 확정 실패' });
-        return;
-      }
-      setApp(data.application);
-      setFeedback({
-        type: 'ok',
-        text: data.application.status === 'FINAL_APPROVAL_PENDING' ? `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/50점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.` : `2차 구술 면접 ${data.application.stage2FinalScore}/50점으로 미통과 처리되었습니다.`,
-      });
-    } catch {
-      setFeedback({ type: 'err', text: '2차 점수 확정 중 네트워크 오류가 발생했습니다.' });
     } finally {
       setBusy(null);
     }
