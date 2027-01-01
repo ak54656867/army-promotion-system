@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getPromotionRepository } from '@/lib/repository';
@@ -10,6 +11,8 @@ const schema = z.object({ reason: z.string().trim().min(5, '취소 사유를 5�
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', 'final-decision-undo:' + user.id);
+  if (!rate.allowed) return NextResponse.json({ error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다.' }, { status: rate.reason === 'limited' ? 429 : 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
   if (!canMakeFinalDecision(user.role)) return NextResponse.json({ error: '최종 인가·반려 취소는 처장 또는 부장만 가능합니다.' }, { status: 403 });
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? '취소 사유를 확인하세요.' }, { status: 400 });
