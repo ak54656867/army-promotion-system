@@ -100,9 +100,39 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return NextResponse.json({ success: true, status: 'rejected' });
   }
 
-  const { data: duplicate } = await admin.from('profiles').select('id').eq('discord_id', row.discord_id).maybeSingle();
+  const { data: duplicate, error: duplicateError } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('discord_id', row.discord_id)
+    .maybeSingle();
+  if (duplicateError) {
+    return NextResponse.json({ error: 'Discord 계정 연결 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.' }, { status: 503 });
+  }
   if (duplicate && duplicate.id !== row.auth_user_id) {
     return NextResponse.json({ error: '해당 Discord 계정은 이미 다른 프로필에 연결되어 있습니다.' }, { status: 409 });
+  }
+
+  // Claim the pending request atomically before provisioning any active profile.
+  // A competing approver/rejector cannot subsequently win the same request.
+  const reviewedAt = new Date().toISOString();
+  const { data: approvedRequest, error: requestError } = await admin
+    .from('account_requests')
+    .update({
+      status: 'approved',
+      reviewed_by: actor.id,
+      reviewed_by_name: actor.displayName,
+      reviewed_at: reviewedAt,
+      rejection_reason: null,
+    })
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
+  if (requestError) {
+    return NextResponse.json({ error: '가입 신청 승인 상태를 저장하지 못했습니다.' }, { status: 503 });
+  }
+  if (!approvedRequest) {
+    return NextResponse.json({ error: '다른 관리자가 먼저 처리한 신청입니다. 목록을 새로고침하세요.' }, { status: 409 });
   }
 
   const { error: profileError } = await admin.from('profiles').upsert({
@@ -118,25 +148,48 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     discord_username: row.discord_username,
     discord_id: row.discord_id,
   }, { onConflict: 'id' });
-  if (profileError) return NextResponse.json({ error: profileError.message }, { status: 400 });
-
-  const { data: whitelist } = await admin.from('promotion_whitelists')
-    .select('id').eq('discord_id', row.discord_id).eq('is_active', true).limit(1).maybeSingle();
-  if (whitelist) {
-    await admin.from('promotion_whitelists').update({ applicant_profile_id: row.auth_user_id }).eq('id', whitelist.id);
-    await admin.from('promotion_applications').update({ applicant_profile_id: row.auth_user_id }).eq('whitelist_id', whitelist.id);
+  if (profileError) {
+    // No active profile was provisioned. Return the request to pending for safe retry.
+    const { error: rollbackError } = await admin.from('account_requests').update({
+      status: 'pending',
+      reviewed_by: null,
+      reviewed_by_name: null,
+      reviewed_at: null,
+      rejection_reason: null,
+    }).eq('id', id).eq('status', 'approved');
+    if (rollbackError) {
+      console.error('[ACCOUNT-REQUEST] profile provisioning failed and request rollback failed', {
+        requestId: id,
+        rollbackError: rollbackError.message,
+      });
+    }
+    return NextResponse.json({ error: profileError.message, rollbackPending: Boolean(rollbackError) }, { status: 400 });
   }
 
-  const { error: requestError } = await admin.from('account_requests').update({
-    status: 'approved',
-    reviewed_by: actor.id,
-    reviewed_by_name: actor.displayName,
-    reviewed_at: new Date().toISOString(),
-    rejection_reason: null,
-  }).eq('id', id).eq('status', 'pending');
-  if (requestError) return NextResponse.json({ error: requestError.message }, { status: 400 });
+  let whitelistLinkPending = false;
+  if (requestedRole === 'applicant') {
+    const { data: whitelist, error: whitelistReadError } = await admin.from('promotion_whitelists')
+      .select('id').eq('discord_id', row.discord_id).eq('is_active', true).limit(1).maybeSingle();
+    if (whitelistReadError) {
+      whitelistLinkPending = true;
+      console.error('[ACCOUNT-REQUEST] approved applicant whitelist lookup failed', { requestId: id, error: whitelistReadError.message });
+    } else if (whitelist) {
+      const { error: whitelistUpdateError } = await admin.from('promotion_whitelists')
+        .update({ applicant_profile_id: row.auth_user_id }).eq('id', whitelist.id);
+      const { error: applicationUpdateError } = await admin.from('promotion_applications')
+        .update({ applicant_profile_id: row.auth_user_id }).eq('whitelist_id', whitelist.id);
+      if (whitelistUpdateError || applicationUpdateError) {
+        whitelistLinkPending = true;
+        console.error('[ACCOUNT-REQUEST] approved applicant whitelist linkage incomplete', {
+          requestId: id,
+          whitelistUpdateError: whitelistUpdateError?.message,
+          applicationUpdateError: applicationUpdateError?.message,
+        });
+      }
+    }
+  }
 
-  await admin.from('audit_logs').insert({
+  const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: actor.id,
     actor_name: actor.displayName,
     actor_role: actor.role,
@@ -148,5 +201,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     after_data: { status: 'approved', profileId: row.auth_user_id },
   });
 
-  return NextResponse.json({ success: true, status: 'approved' });
-}
+  return NextResponse.json({
+    success: true,
+    status: 'approved',
+    whitelistLinkPending,
+    auditLogPending: Boolean(auditError),
+  });
+}}
