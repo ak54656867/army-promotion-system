@@ -48,12 +48,47 @@ export async function POST(request: Request) {
   }
 
   const { applicationId, ...submitData } = parsed.data;
-  const application = await repo.submitApplication(user, applicationId, submitData);
+  let application;
+  let auditLogPending = false;
+  try {
+    application = await repo.submitApplication(user, applicationId, submitData);
+  } catch (error) {
+    // The application update may have committed before its audit-log insert failed.
+    // Detect the saved submission and report its real state instead of a false submit failure.
+    const latest = await repo.getApplicationById(applicationId).catch(() => null);
+    const submissionWasCommitted = Boolean(
+      latest &&
+      latest.status !== 'WHITELISTED' &&
+      latest.submittedAt &&
+      latest.enlistmentDate === submitData.enlistmentDate &&
+      latest.disciplineRecordNotes === submitData.disciplineRecordNotes &&
+      latest.currentPosition === submitData.currentPosition &&
+      latest.timeInGrade === submitData.timeInGrade &&
+      latest.serviceHistorySummary === submitData.serviceHistorySummary &&
+      latest.commendationsSummary === submitData.commendationsSummary &&
+      latest.promotionReason === submitData.promotionReason &&
+      latest.dutyPerformanceHistory === submitData.dutyPerformanceHistory &&
+      latest.postTransferAchievements === submitData.postTransferAchievements &&
+      latest.futureServicePlan === submitData.futureServicePlan &&
+      JSON.stringify(latest.evidenceLinks) === JSON.stringify(submitData.evidenceLinks)
+    );
+    if (!submissionWasCommitted || !latest) {
+      const message = error instanceof Error ? error.message : '신청서 제출에 실패했습니다.';
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
+    application = latest;
+    auditLogPending = true;
+    console.error('[APPLICATION] submission committed but audit log write failed', {
+      applicationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 
   // The detail page explicitly invokes the protected evaluation endpoint after navigation.
   // This avoids relying on a detached after() callback for critical scoring on Workers.
   return NextResponse.json({
     application,
+    auditLogPending,
     aiEvaluation: { completed: false, pending: true, automatic: true },
   }, { status: 202, headers: { 'Cache-Control': 'no-store' } });
 }
