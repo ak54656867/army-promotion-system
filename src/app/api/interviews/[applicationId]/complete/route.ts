@@ -70,8 +70,7 @@ export async function POST(
         console.error('[INTERVIEW] repeat completion account access revocation failed', error);
       }
     }
-    return NextResponse.json({ session, application, completed: true, alreadyCommitted: true, accountAccessRevocationPending,
-      accountAccessAuditLogPending, accountAccessAuditLogPending });
+    return NextResponse.json({ session, application, completed: true, alreadyCommitted: true, accountAccessRevocationPending, accountAccessAuditLogPending });
   }
   if (!canResumeSavedResult && (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS')) {
     return NextResponse.json({ error: '진행 중이거나 복구 가능한 면접만 종료할 수 있습니다.' }, { status: 409 });
@@ -206,6 +205,5 @@ export async function POST(
     console.error('[INTERVIEW] reviewer recovery Discord notification scheduling failed', error);
   }
 
-  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true, accountAccessRevocationPending,
-      accountAccessAuditLogPending, accountAccessAuditLogPending });
+  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true, accountAccessRevocationPending, accountAccessAuditLogPending });
 }
