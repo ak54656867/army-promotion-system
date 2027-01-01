@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -131,44 +131,80 @@ export function ApplicationDetailClient({
     return () => { active = false; };
   }, [app.id, interview, user.role]);
 
-  // Stage 1 AI scoring is processed in the background after submission.
-  // Refresh only this record while the draft is pending, without blocking navigation.
+  // Start the official evaluation from the authenticated application page.
+  // This is an explicit request, not a detached after() callback; transient failures are retried.
+  const autoStage1Started = useRef<string | null>(null);
   useEffect(() => {
     if (
+      user.role !== 'applicant' ||
       app.stage1AiDraft ||
-      !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status)
+      !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status) ||
+      autoStage1Started.current === app.id
     ) return;
 
     let active = true;
     let attempts = 0;
+    let timer: ReturnType<typeof window.setInterval> | undefined;
+    autoStage1Started.current = app.id;
+
     const refreshApplication = async () => {
-      attempts += 1;
       try {
-        const response = await fetch(`/api/applications/${app.id}`, {
-          cache: 'no-store',
-        });
+        const response = await fetch(`/api/applications/${app.id}`, { cache: 'no-store' });
         if (response.ok) {
           const data = await response.json();
           if (active && data.application) setApp(data.application);
           if (data.application?.stage1AiDraft) {
-            window.clearInterval(timer);
+            if (timer) window.clearInterval(timer);
+            return true;
           }
         }
       } catch {
-        // A later poll can recover from transient network errors.
+        // The next poll retries the read without changing the submitted application.
       }
-      if (attempts >= 60) {
-        window.clearInterval(timer);
+      return false;
+    };
+
+    const runAutomaticEvaluation = async () => {
+      for (let attempt = 0; attempt < 3 && active; attempt += 1) {
+        try {
+          const response = await fetch(`/api/applications/${app.id}/ai-prescore`, {
+            method: 'POST',
+            cache: 'no-store',
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && data.application) {
+            if (active) setApp(data.application);
+            return;
+          }
+          if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 409) {
+            if (active) setFeedback({ type: 'err', text: data.error || '자동 평가 요청 권한 또는 신청 상태를 확인할 수 없습니다.' });
+            return;
+          }
+          if (attempt === 2 && active) {
+            setFeedback({ type: 'err', text: [data.error || 'AI 자동 평가에 실패했습니다.', '신청서와 제출 기록은 보존되어 있습니다. 잠시 후 새로고침하면 다시 시도할 수 있습니다.'].join(' ') });
+          }
+        } catch {
+          if (attempt === 2 && active) {
+            setFeedback({ type: 'err', text: 'AI 평가 연결이 끊겼습니다. 신청서는 보존되어 있으며 새로고침 후 다시 시도할 수 있습니다.' });
+          }
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 3500 * (attempt + 1)));
       }
     };
 
-    void refreshApplication();
-    const timer = window.setInterval(() => { void refreshApplication(); }, 2500);
+    void runAutomaticEvaluation();
+    timer = window.setInterval(() => {
+      attempts += 1;
+      void refreshApplication().then((completed) => {
+        if (completed && timer) window.clearInterval(timer);
+      });
+      if (attempts >= 60 && timer) window.clearInterval(timer);
+    }, 2500);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      if (timer) window.clearInterval(timer);
     };
-  }, [app.id, app.stage1AiDraft, app.status]);
+  }, [app.id, app.stage1AiDraft, app.status, user.role]);
 
   // 최종 인가 state
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
