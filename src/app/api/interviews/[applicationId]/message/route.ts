@@ -105,14 +105,23 @@ export async function POST(
       elapsedSeconds: parsed.data.elapsedSeconds,
     });
 
-    if (parsed.data.timedOut) {
-      await repo.recordIntegrityEvent(applicationId, {
-        type: 'TIME_EXPIRED',
-        questionIndex: qIndex,
-        timestamp: new Date().toISOString(),
-        detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
-      });
-    }
+  }
+
+  // The answer may have been committed before the timeout event write failed.
+  // Retry from the saved timeout marker so the integrity event is not silently lost.
+  const answerTimedOut = parsed.data.timedOut || (
+    answerAlreadySaved && session.messages[existingAnswerIndex].content.includes('[시간 만료 자동 제출]')
+  );
+  const timeoutEventAlreadySaved = session.integrityEvents.some(
+    (event) => event.type === 'TIME_EXPIRED' && event.questionIndex === qIndex
+  );
+  if (answerTimedOut && !timeoutEventAlreadySaved) {
+    await repo.recordIntegrityEvent(applicationId, {
+      type: 'TIME_EXPIRED',
+      questionIndex: qIndex,
+      timestamp: new Date().toISOString(),
+      detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
+    });
   }
 
   const engine = getInterviewEngine();
