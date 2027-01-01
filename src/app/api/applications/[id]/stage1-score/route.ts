@@ -41,12 +41,19 @@ export async function POST(
   try {
     const application = await repo.approveStage1AiEvaluation(user, id, body.authorize, body.comment.trim().slice(0, 2000));
     const passed = application.status === 'STAGE2_INTERVIEW_PENDING';
+    let accountAccessRevocationPending = false;
     if (application.status === 'STAGE1_FAILED') {
-      await revokeAccountAfterPromotionFailure(
-        application.discordId,
-        `1차 진급 심사 탈락: ${body.comment.trim()}`,
-        application.id,
-      );
+      try {
+        await revokeAccountAfterPromotionFailure(
+          application.discordId,
+          `1차 진급 심사 탈락: ${body.comment.trim()}`,
+          application.id,
+        );
+      } catch (error) {
+        accountAccessRevocationPending = true;
+        // The authorization decision is committed; surface the incomplete follow-up separately.
+        console.error('[STAGE1-DECISION] account access revocation failed after authorization', error);
+      }
     }
     scheduleDiscordPromotionWebhook({
       eventTitle: body.authorize ? (passed ? '1차 AI 평가 인가 완료 · 2차 면접 개방' : '1차 AI 평가 인가 완료 · 기준 미달') : '1차 AI 평가 반려',
@@ -62,7 +69,7 @@ export async function POST(
       summaryNote: `AI 1차 평가 ${application.stage1Total}/50점. ${body.authorize ? (passed ? '최종 인가되어 2차 면접이 개방되었습니다.' : '인가되었으나 AI 평가 기준 미달로 1차 미통과 처리되었습니다.') : '최종 반려되었습니다.'} 결재 의견: ${body.comment.trim()}`,
       mentionReviewers: true,
     });
-    return NextResponse.json({ application });
+    return NextResponse.json({ application, accountAccessRevocationPending });
   } catch (error) {
     const message = error instanceof Error ? error.message : '1차 AI 평가 인가 처리에 실패했습니다.';
     return NextResponse.json({ error: message }, { status: 409 });
