@@ -19,6 +19,21 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
   const [copied, setCopied] = useState(false);
 
   const selected = rows.find((r) => r.application.id === selectedId) ?? rows[0] ?? null;
+  const selectedDraft = selected?.application.stage1AiDraft ?? null;
+  const scores = selected ? [
+    String(selectedDraft?.suggestedScores.discipline ?? selected.application.scoreDiscipline ?? ''),
+    String(selectedDraft?.suggestedScores.reason ?? selected.application.scoreReason ?? ''),
+    String(selectedDraft?.suggestedScores.dutyHistory ?? selected.application.scoreDutyHistory ?? ''),
+    String(selectedDraft?.suggestedScores.achievements ?? selected.application.scoreAchievements ?? ''),
+    String(selectedDraft?.suggestedScores.commanderOpinion ?? selected.application.commanderOpinionScore ?? ''),
+  ] : ['', '', '', '', ''];
+  const reasons = selectedDraft ? [
+    selectedDraft.rationale.discipline,
+    selectedDraft.rationale.reason,
+    selectedDraft.rationale.dutyHistory,
+    selectedDraft.rationale.achievements,
+    selectedDraft.rationale.commanderOpinion,
+  ] : ['', '', '', '', ''];
   const [decisionComment, setDecisionComment] = useState('');
   const [busyStage1, setBusyStage1] = useState(false);
   const [stage1Feedback, setStage1Feedback] = useState('');
