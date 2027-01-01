@@ -67,7 +67,7 @@ export async function revokeAccountAfterPromotionFailure(
   if (whitelistRead.error) throw new Error('기존 화이트리스트 상태를 조회하지 못했습니다: ' + whitelistRead.error.message);
   if (accountRequestRead.error) throw new Error('기존 가입 신청 상태를 조회하지 못했습니다: ' + accountRequestRead.error.message);
 
-  const snapshot: AccessSnapshot = {
+  const currentSnapshot: AccessSnapshot = {
     role: profile.role,
     account_access_enabled: profile.account_access_enabled !== false,
     promotion_access_enabled: profile.promotion_access_enabled !== false,
@@ -88,9 +88,34 @@ export async function revokeAccountAfterPromotionFailure(
       : null,
   };
 
-  // 이 이벤트는 변경 전에 기록한다. 뒤 단계가 일부 실패해도 원래 권한 상태를
-  // 복구할 근거가 남는다. 로그 저장 실패는 별도 경고로 반환하되 권한 회수는 계속한다.
-  const { error: snapshotError } = await admin.from('audit_logs').insert({
+  const { data: previousAccessEvent, error: previousEventError } = await admin
+    .from('audit_logs')
+    .select('action, before_data, after_data')
+    .eq('target_type', 'application')
+    .eq('target_id', applicationId)
+    .in('action', ['PROMOTION_FAILURE_ACCOUNT_ACCESS_SNAPSHOT', 'PROMOTION_FAILURE_ACCOUNT_ACCESS_REVOKED', 'PROMOTION_FAILURE_ACCOUNT_ACCESS_RESTORED'])
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (previousEventError) throw new Error('기존 권한 회수 이력을 확인하지 못했습니다: ' + previousEventError.message);
+
+  const previousAfter = asRecord(previousAccessEvent?.after_data);
+  const previousRestorationPending = previousAfter?.accessRevocationPending === true;
+  const canStartNewRevocationCycle =
+    !previousAccessEvent ||
+    (previousAccessEvent.action === 'PROMOTION_FAILURE_ACCOUNT_ACCESS_RESTORED' && !previousRestorationPending);
+  const previousSnapshot = asRecord(previousAccessEvent?.before_data);
+  const snapshot: Record<string, unknown> =
+    !canStartNewRevocationCycle && previousSnapshot
+      ? previousSnapshot
+      : currentSnapshot;
+
+  // 재시도 중인 동일한 회수 작업은 최초 스냅샷을 재사용한다. 이미 완전히 복원된 뒤
+  // 새로 탈락한 경우에만 새로운 스냅샷을 생성해 이전 상태가 덮어써지지 않게 한다.
+  let snapshotError: { message: string } | null = null;
+  if (canStartNewRevocationCycle) {
+    const result = await admin.from('audit_logs').insert({
     actor_id: null,
     actor_name: '시스템 자동 처리',
     actor_role: profile.role,
@@ -98,9 +123,11 @@ export async function revokeAccountAfterPromotionFailure(
     target_id: applicationId,
     action: 'PROMOTION_FAILURE_ACCOUNT_ACCESS_SNAPSHOT',
     summary: '진급 탈락 처리 전 계정 및 화이트리스트 권한 상태 스냅샷',
-    before_data: snapshot,
-    after_data: { snapshotRecorded: true },
-  });
+      before_data: snapshot,
+      after_data: { snapshotRecorded: true },
+    });
+    snapshotError = result.error;
+  }
   if (snapshotError) {
     console.error('[ACCOUNT-ACCESS] access snapshot write failed before revocation', {
       applicationId,
