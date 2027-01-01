@@ -4,10 +4,23 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-access-snapshot-audit-followup-v3';
+const CURRENT_UPDATE = '2027-01-01-release-notice-deduplication-v4';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '업데이트 공지 중복 표시 수정',
+    title: '업데이트 안내 목록의 중복 항목 제거',
+    category: '오류 수정 · 공지 화면',
+    description: '2차 점수 정정 안정화 및 최종 결재 취소 안내가 업데이트 목록에 중복 표시되던 문제를 수정했습니다.',
+    details: [
+      '동일한 2차 점수 정정 안내가 두 번 표시되던 항목을 하나로 통합했습니다.',
+      '동일한 최종 결재 취소 안내가 두 번 표시되던 항목도 하나로 통합했습니다.',
+      '기존 업데이트 기록의 내용과 순서는 유지하고 중복 항목만 제거했습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2027. 01. 01.',
     version: '계정 권한 복원 원상태 보존',
