@@ -63,17 +63,29 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const { error: sessionUpdateError } = await admin.from('interview_sessions').update({ ai_draft_score: total, ai_draft_breakdown: nextBreakdown }).eq('id', session.id);
   if (sessionUpdateError) return NextResponse.json({ error: sessionUpdateError.message }, { status: 500 });
   const { data: updated, error: appUpdateError } = await admin.from('promotion_applications')
-    .update({ stage2_final_score: total, stage2_reviewer_comment: parsed.data.comment, status: nextStatus })
+    .update({ stage2_final_score: total, stage2_reviewer_comment: parsed.data.comment, status: nextStatus, final_decision: null, final_decision_comment: '', final_decided_by: null, final_decided_by_name: null, final_decided_by_role: null, final_decided_at: null, approval_serial: null })
     .eq('id', id).select('*').single();
   if (appUpdateError) {
     console.error('[STAGE2-CORRECTION] session updated but application update failed', appUpdateError);
     return NextResponse.json({ error: '2차 점수는 저장됐으나 신청서 상태 반영에 실패했습니다. 관리자에게 복구를 요청하세요.', recoveryRequired: true }, { status: 500 });
   }
+  let accountAccessRestorePending = false;
+  if (application.finalDecision === 'REJECTED') {
+    const { data: profile, error: profileReadError } = await admin.from('profiles').select('id').eq('discord_id', application.discordId).maybeSingle();
+    if (profileReadError) accountAccessRestorePending = true;
+    else if (profile) {
+      const { error: profileError } = await admin.from('profiles').update({ account_access_enabled: true, promotion_access_enabled: true }).eq('id', profile.id);
+      const { error: whitelistError } = await admin.from('promotion_whitelists').update({ is_active: true, applicant_profile_id: profile.id }).eq('id', application.whitelistId);
+      accountAccessRestorePending = Boolean(profileError || whitelistError);
+      if (profileError) console.error('[STAGE2-CORRECTION] profile access restore failed', profileError);
+      if (whitelistError) console.error('[STAGE2-CORRECTION] whitelist restore failed', whitelistError);
+    }
+  }
   const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: user.id, actor_name: user.displayName, actor_role: user.role,
     target_type: 'application', target_id: id, action: 'STAGE2_SCORE_CORRECTED',
     summary: user.displayName + ' (' + ROLE_LABELS[user.role] + ') 2차 점수 정정: ' + before.score + ' → ' + total + '점',
-    before_data: before, after_data: { score: total, breakdown: nextBreakdown, status: nextStatus, comment: parsed.data.comment },
+    before_data: before, after_data: { score: total, breakdown: nextBreakdown, status: nextStatus, comment: parsed.data.comment, accountAccessRestorePending },
   });
-  return NextResponse.json({ application: updated, score: total, status: nextStatus, auditLogPending: Boolean(auditError) });
+  return NextResponse.json({ application: updated, score: total, status: nextStatus, accountAccessRestorePending, auditLogPending: Boolean(auditError) });
 }
