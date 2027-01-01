@@ -22,7 +22,14 @@ export function Stage2ScoreCorrection({ application, interview }: { application:
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '2차 점수 정정에 실패했습니다.');
-      setFeedback('정정 완료: ' + data.score + '/50점 · ' + data.status + (data.auditLogPending ? ' · 감사 로그 확인 필요' : ''));
+      const warnings = [
+        data.accountAccessRestorePending ? '신청자 계정 접근 권한 복구가 완료되지 않았습니다.' : '',
+        data.auditLogPending ? '감사 로그 저장에 실패했습니다.' : '',
+      ].filter(Boolean);
+      if (warnings.length) {
+        setFeedback('점수 정정은 저장되었습니다: ' + data.score + '/50점 · ' + data.status + ' / ' + warnings.join(' '));
+        return;
+      }
       window.location.reload();
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : '정정 처리 중 오류가 발생했습니다.');
