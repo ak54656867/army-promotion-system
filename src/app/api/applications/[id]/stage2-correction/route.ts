@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getCurrentUser } from '@/lib/auth';
+import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { canMakeFinalDecision, canReviewStage1Or2, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
 import { getPromotionRepository } from '@/lib/repository';
@@ -17,6 +18,8 @@ const schema = z.object({
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
+  const rate = await consumeRateLimit('AUTH_RATE_LIMITER', 'stage2-correction:' + user.id);
+  if (!rate.allowed) return NextResponse.json({ error: rate.reason === 'limited' ? '요청이 너무 많습니다. 잠시 후 다시 시도하세요.' : '보안 요청 제한 기능을 사용할 수 없습니다.' }, { status: rate.reason === 'limited' ? 429 : 503, headers: { 'Retry-After': '60', 'Cache-Control': 'no-store' } });
   if (!canReviewStage1Or2(user.role)) return NextResponse.json({ error: '2차 평가 수정 권한이 없습니다.' }, { status: 403 });
   const body = await request.json().catch(() => null);
   const parsed = schema.safeParse(body);
