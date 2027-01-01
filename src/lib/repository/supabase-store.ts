@@ -185,7 +185,8 @@ export class SupabasePromotionRepository implements PromotionRepository {
     let query = this.supabase
       .from('promotion_whitelists')
       .select('*, promotion_applications(id, status)')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(500);
 
     if (user.role === 'commander' || user.role === 'chief_of_staff') {
       query = query.eq('unit_name', user.unitName);
