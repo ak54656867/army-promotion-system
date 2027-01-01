@@ -18,7 +18,7 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
-  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 12);
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 1);
   if (!rate.allowed) {
     const status = rate.reason === 'limited' ? 429 : 503;
     return NextResponse.json(
@@ -229,6 +229,7 @@ export async function POST(
 
   const { session: completedSession, application: updatedApp } = completion;
 
+  let accountAccessRevocationPending = false;
   if (updatedApp.status === 'STAGE2_FAILED') {
     try {
       await revokeAccountAfterPromotionFailure(
@@ -237,7 +238,8 @@ export async function POST(
         updatedApp.id,
       );
     } catch (error) {
-      // A post-completion access-revocation failure must not turn a completed interview into HTTP 500.
+      accountAccessRevocationPending = true;
+      // The interview result is already committed; expose the pending security action for recovery.
       console.error('[INTERVIEW] post-completion account access revocation failed', error);
     }
   }
@@ -282,5 +284,6 @@ export async function POST(
     session: completedSession,
     application: updatedApp,
     completed: true,
+    accountAccessRevocationPending,
   });
 }
