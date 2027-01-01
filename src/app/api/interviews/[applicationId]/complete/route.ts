@@ -155,7 +155,7 @@ export async function POST(
   let accountAccessRevocationPending = false;
   if (updatedApp.status === 'STAGE2_FAILED') {
     try {
-      await revokeAccountAfterPromotionFailure(
+      const revocation = await revokeAccountAfterPromotionFailure(
         updatedApp.discordId,
         `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
         updatedApp.id,
