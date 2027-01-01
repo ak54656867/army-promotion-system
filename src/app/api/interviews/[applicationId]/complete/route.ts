@@ -5,6 +5,7 @@ import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 
 export const maxDuration = 60;
 
