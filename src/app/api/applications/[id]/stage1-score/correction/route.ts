@@ -5,6 +5,7 @@ import { canMakeFinalDecision, canReviewStage1Or2, ROLE_LABELS } from '@/lib/con
 import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { restoreAccountAccessAfterPromotionFailure } from '@/lib/account-access';
 
 const correctionSchema = z.object({
   disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
@@ -114,6 +115,18 @@ export async function POST(
     });
   }
 
+    let accountAccessRestorePending = false;
+    let accountAccessAuditLogPending = false;
+    if (['STAGE1_REVIEWING', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING'].includes(application.status)) {
+      const restoration = await restoreAccountAccessAfterPromotionFailure(
+        application.discordId,
+        application.id,
+        application.whitelistId,
+      );
+      accountAccessRestorePending = restoration.accessRevocationPending;
+      accountAccessAuditLogPending = restoration.auditLogPending;
+    }
+
     scheduleDiscordPromotionWebhook({
       eventTitle: '심의관 점수 정정',
       applicationId: application.id,
@@ -129,5 +142,5 @@ export async function POST(
       useFinalChannel: true,
     });
 
-    return NextResponse.json({ application, auditLogPending });
+    return NextResponse.json({ application, accountAccessRestorePending, accountAccessAuditLogPending, auditLogPending });
 }
