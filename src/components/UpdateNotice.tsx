@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-account-admin-write-consistency-v2';
+const CURRENT_UPDATE = '2027-01-01-build-dependency-security-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '빌드 도구 공급망 취약점 수정',
+    title: 'Cloudflare 빌드 의존성의 DoS 취약 버전 교체',
+    category: '보안 개선 · 공급망',
+    description: '전체 의존성 보안 감사에서 확인된 WebSocket·glob 계열의 알려진 취약 버전을 수정된 버전으로 교체하고 잠금 파일을 동기화했습니다.',
+    details: [
+      'WebSocket 빌드 의존성 ws를 고위험 DoS 수정이 포함된 8.23.4로 고정했습니다.',
+      'glob을 수정된 15.0.14로 올리고, 이에 맞는 minimatch 11.0.31·path-scurry 4.1.8을 사용하도록 잠금 파일을 갱신했습니다.',
+      'minimatch의 의존성인 @isaacs/nonrecursive-glob-match 및 brace-expansion도 수정 버전으로 갱신했습니다.',
+      'Cloudflare OpenNext 빌드 호환성은 PR CI에서 별도로 검증하며, 운영 런타임 의존성 버전은 불필요하게 다운그레이드하지 않았습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '가입 승인 동시 처리 및 프로필 권한 안정화',
