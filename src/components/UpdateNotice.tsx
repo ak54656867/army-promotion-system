@@ -4,10 +4,23 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-access-snapshot-audit-followup-v3';
+const CURRENT_UPDATE = '2027-01-01-release-notice-deduplication-v4';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '업데이트 공지 중복 표시 수정',
+    title: '업데이트 안내 목록의 중복 항목 제거',
+    category: '오류 수정 · 공지 화면',
+    description: '2차 점수 정정 안정화 및 최종 결재 취소 안내가 업데이트 목록에 중복 표시되던 문제를 수정했습니다.',
+    details: [
+      '동일한 2차 점수 정정 안내가 두 번 표시되던 항목을 하나로 통합했습니다.',
+      '동일한 최종 결재 취소 안내가 두 번 표시되던 항목도 하나로 통합했습니다.',
+      '기존 업데이트 기록의 내용과 순서는 유지하고 중복 항목만 제거했습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2027. 01. 01.',
     version: '계정 권한 복원 원상태 보존',
@@ -29,35 +42,6 @@ const updates = [
     title: '2차 정정 점수 검증과 신청 건별 입력 상태 분리',
     category: '오류 수정 · 점수 무결성',
     description: '2차 평가 정정에서 반점 단위 입력, 평가 근거 누락, 신청 건을 전환할 때 이전 입력값이 남는 문제를 바로잡았습니다.',
-    details: [
-      '2차 문항별 정정 점수는 서버와 화면 모두 1점 단위 정수만 허용합니다.',
-      '각 문항의 평가 근거를 5자 이상 입력해야 저장할 수 있습니다.',
-      '선택한 신청서가 바뀌면 1차·2차 정정 입력 상태를 해당 신청서의 저장 기록으로 다시 초기화합니다.',
-      '정정 저장 시 세션과 신청서의 버전이 바뀌었는지 확인하고, 동시 수정으로 충돌하면 다른 심의관의 변경을 덮어쓰지 않습니다.',
-      '2차 통과 상태는 30점 기준뿐 아니라 총점 70점 기준도 함께 적용합니다.',
-      '2차 실패 상태 표기를 실제 2차·총점 판정 기준과 일치시켰으며, 기존 면접 답변·AI 원본 평가·결재 이력은 보존합니다.',
-    ],
-    icon: ShieldAlert,
-  },
-  {
-    date: '2027. 01. 01.',
-    version: '최종 결재 취소 상태 판정 보완',
-    title: '기존 2차 평가 기록을 이용한 결재 취소 상태 복구',
-    category: '오류 수정 · 최종 결재',
-    description: '최종 결재를 취소할 때 신청서에 2차 점수가 별도 저장되지 않은 과거 기록도 면접 세션의 저장 점수를 참조해 올바른 상태로 되돌리도록 보완했습니다.',
-    details: [
-      '결재 취소 전 면접 세션의 점수를 함께 조회해 신청서 점수 필드가 비어 있는 레거시 기록을 보완합니다.',
-      '취소 직전 신청서 상태·결재값·갱신 시각을 조건으로 업데이트해 동시에 처리된 결재 취소 요청이 서로 덮어쓰지 못하도록 합니다.',
-      '기존 인가번호는 재사용하지 않으며, 다음 인가 건은 기존 순번 발급 절차를 따릅니다.',
-    ],
-    icon: ShieldAlert,
-  },
-  {
-    date: '2027. 01. 01.',
-    version: '2차 점수 정정·심의 화면 안정화',
-    title: '2차 정정 점수 검증과 신청 건별 입력 상태 분리',
-    category: '오류 수정 · 점수 무결성',
-    description: '2차 평가 정정에서 반점 단위 입력, 평가 근거 누락, 신청 건을 전환할 때 이전 신청의 입력값이 남는 문제를 바로잡았습니다.',
     details: [
       '2차 문항별 정정 점수는 서버와 화면 모두 1점 단위 정수만 허용합니다.',
       '각 문항의 평가 근거를 5자 이상 입력해야 저장할 수 있습니다.',
