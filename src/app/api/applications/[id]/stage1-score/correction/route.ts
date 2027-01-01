@@ -93,6 +93,7 @@ export async function POST(
     const latest = await repo.getApplicationById(id).catch(() => null);
     const correctionWasCommitted = Boolean(
       latest &&
+      latest.updatedAt !== existing.updatedAt &&
       latest.disciplineRecordNotes === parsed.data.disciplineRecordNotes &&
       latest.scoreDiscipline === parsed.data.scoreDiscipline &&
       latest.scoreReason === parsed.data.scoreReason &&
