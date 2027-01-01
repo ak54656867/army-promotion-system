@@ -61,7 +61,7 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
     (typeof root.detail === 'string' ? root.detail : undefined) ??
     root.message ??
     ''
-  ).replace(/[\\r\\n]+/g, ' ').slice(0, 500);
+  ).replace(/[\r\n]+/g, ' ').slice(0, 500);
   const detailText = [providerCode, providerMessage].filter(Boolean).join(' — ');
   const retryableHint = typeof detail.retryable === 'boolean'
     ? detail.retryable
@@ -100,7 +100,7 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
   }
   if (status === 400 && /model.*(allow|허용|지원)|allowed.*model|model_not_allowed/i.test(`${providerCode} ${providerMessage}`)) {
     return new AiProviderError(
-      `설정된 모델(${'} )이 API 키의 허용 모델 목록에 없거나 지원되지 않습니다. PleumRouter의 모델 목록과 키의 allowed_models를 확인하세요. ${detailText}`.trim(),
+      `설정된 모델이 API 키의 허용 모델 목록에 없거나 지원되지 않습니다. PleumRouter의 모델 목록과 키의 allowed_models를 확인하세요. ${detailText}`.trim(),
       'AI_MODEL_NOT_ALLOWED',
       { status },
     );
