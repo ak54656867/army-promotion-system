@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-stage1-auto-evaluation-recovery-v1';
+const CURRENT_UPDATE = '2027-01-01-stage1-manual-ai-retry-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '1차 AI 평가 수동 재호출 기능',
+    title: '1차 AI 채점 오류 발생 시 심의관 수동 재호출 지원',
+    category: '신규 기능 · AI 평가 복구',
+    description: '신청서 제출 후 1차 AI 평가가 자동으로 실행되지 않거나 오류로 중단된 경우, 인사심의 담당자가 심의 상세 화면에서 AI 평가를 다시 호출할 수 있습니다.',
+    details: [
+      '1차 접수 또는 심의 진행 상태이며 AI 평가 결과가 아직 저장되지 않은 신청서에만 수동 AI 평가 호출 버튼을 표시합니다.',
+      '버튼을 누르면 기존 정식 AI 평가 API를 다시 호출해 5개 항목 점수, 평가 근거, 종합 의견을 생성하고 저장합니다.',
+      '이미 평가 결과가 저장된 신청서는 재채점하거나 기존 결과를 덮어쓰지 않고 저장된 결과를 반환합니다.',
+      '수동 호출은 AI 채점을 다시 실행하는 복구 수단이며 사람이 점수를 직접 입력하거나 판정을 대신하지 않습니다.',
+      'AI 호출이 실패하면 오류 코드와 안내를 표시하고 신청서 원본 및 제출 기록은 보존합니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2027. 01. 01.',
     version: '1차 AI 정식 평가 자동 실행·복구 개선',
