@@ -751,12 +751,13 @@ export class SupabasePromotionRepository implements PromotionRepository {
     if (error) throw new Error(error.message);
     if (!sessionRow) return null;
 
-    const { data: msgRows } = await this.supabase
+    const { data: msgRows, error: messageReadError } = await this.supabase
       .from('interview_messages')
       .select('*')
       .eq('session_id', sessionRow.id)
       .order('created_at', { ascending: true });
 
+    if (messageReadError) throw new Error('면접 답변 기록을 불러오지 못했습니다: ' + messageReadError.message);
     return mapSession(sessionRow, (msgRows ?? []).map(mapMessage));
   }
 
@@ -954,6 +955,85 @@ export class SupabasePromotionRepository implements PromotionRepository {
     aiDraftBreakdown: InterviewAiDraftBreakdown;
     aiDraftSummary: string;
   }): Promise<{ session: InterviewSession; application: PromotionApplication }> {
+    const [existingSession, existingApplication] = await Promise.all([
+      this.getInterviewSessionByApplicationId(params.applicationId),
+      this.getApplicationById(params.applicationId),
+    ]);
+    if (!existingSession || !existingApplication) {
+      throw new Error('면접 세션 또는 진급 신청서를 찾을 수 없습니다.');
+    }
+
+    const committedStatuses = ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED', 'APPROVED', 'REJECTED'];
+    const buildApplicationUpdate = (score: number, summary: string, completedAt: string) => ({
+      stage2_final_score: score,
+      stage2_reviewer_comment: summary,
+      stage2_finalized_by: null,
+      stage2_finalized_by_name: 'AI 자동 심사관',
+      stage2_finalized_at: completedAt,
+      status: score >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
+    });
+
+    // Recover the two-record commit if the session was saved but the application update failed.
+    // The stored AI result is authoritative; never re-run the model or overwrite that result.
+    if (existingSession.status === 'COMPLETED') {
+      if (
+        existingSession.aiDraftScore === null ||
+        !existingSession.aiDraftBreakdown ||
+        !existingSession.aiDraftSummary
+      ) {
+        throw new Error('종료된 면접에 저장된 AI 평가 결과가 없어 자동 복구할 수 없습니다.');
+      }
+
+      const savedScore = existingSession.aiDraftScore;
+      const savedSummary = existingSession.aiDraftSummary;
+      if (committedStatuses.includes(existingApplication.status)) {
+        if (existingApplication.stage2FinalScore !== savedScore) {
+          throw new Error('완료된 면접 점수와 진급 신청서 점수가 일치하지 않습니다. 관리자 확인이 필요합니다.');
+        }
+        return { session: existingSession, application: existingApplication };
+      }
+      if (existingApplication.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+        throw new Error('종료된 면접의 신청서 상태가 복구 가능한 상태가 아닙니다.');
+      }
+
+      const completedAt = existingSession.completedAt ?? new Date().toISOString();
+      const { data: recoveredApp, error: recoveryError } = await this.supabase
+        .from('promotion_applications')
+        .update(buildApplicationUpdate(savedScore, savedSummary, completedAt))
+        .eq('id', params.applicationId)
+        .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
+        .select('*')
+        .maybeSingle();
+
+      if (recoveryError) throw new Error('저장된 AI 면접 결과의 신청서 복구에 실패했습니다: ' + recoveryError.message);
+      if (!recoveredApp) {
+        const latest = await this.getApplicationById(params.applicationId);
+        if (latest && committedStatuses.includes(latest.status) && latest.stage2FinalScore === savedScore) {
+          return { session: existingSession, application: latest };
+        }
+        throw new Error('신청서 상태가 동시에 변경되어 면접 결과를 복구하지 못했습니다. 다시 조회하세요.');
+      }
+
+      const recoveredSession = await this.getInterviewSessionByApplicationId(params.applicationId);
+      if (!recoveredSession) throw new Error('면접 결과 복구 후 세션 조회에 실패했습니다.');
+      await this.appendAuditLog({
+        actorId: params.user.id.startsWith('demo-') ? null : params.user.id,
+        actorName: params.user.displayName,
+        actorRole: params.user.role,
+        targetType: 'interview',
+        targetId: params.applicationId,
+        action: 'STAGE2_AI_EVALUATION_RECOVERED',
+        summary: `2차 AI 면접 저장 결과 복구 완료 (${savedScore}/50점)`,
+        beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
+        afterData: { status: recoveredApp.status, aiFinalScore: savedScore, recoveredFromCompletedSession: true },
+      });
+      return { session: recoveredSession, application: mapApplication(recoveredApp) };
+    }
+
+    if (existingSession.status !== 'IN_PROGRESS' || existingApplication.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+      throw new Error('진행 중인 면접과 신청서 상태가 일치하지 않습니다.');
+    }
+
     const now = new Date().toISOString();
     const { data: sessionUpdated, error: sessErr } = await this.supabase
       .from('interview_sessions')
@@ -970,31 +1050,21 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .maybeSingle();
 
     if (sessErr || !sessionUpdated) {
-      throw new Error(sessErr?.message ?? '이미 종료되었거나 진행 중이 아닌 면접입니다.');
+      throw new Error(sessErr?.message ?? '이미 종료되었거나 다른 요청에서 종료 중인 면접입니다.');
     }
 
     const { data: appRow, error: appErr } = await this.supabase
       .from('promotion_applications')
-      .update({
-        stage2_final_score: params.aiDraftScore,
-        stage2_reviewer_comment: params.aiDraftSummary,
-        stage2_finalized_by: null,
-        stage2_finalized_by_name: 'AI 자동 심사관',
-        stage2_finalized_at: now,
-        status: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
-      })
+      .update(buildApplicationUpdate(params.aiDraftScore, params.aiDraftSummary, now))
       .eq('id', params.applicationId)
       .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
       .select('*')
       .maybeSingle();
 
     if (appErr || !appRow) {
-      // Compensate the first write so the interview is not left half-completed.
-      await this.supabase.from('interview_sessions')
-        .update({ status: 'IN_PROGRESS', ai_draft_score: null, ai_draft_breakdown: null, ai_draft_summary: null, completed_at: null })
-        .eq('id', sessionUpdated.id)
-        .eq('status', 'COMPLETED');
-      throw new Error(appErr?.message ?? '신청서 상태가 변경되어 면접 종료를 완료하지 못했습니다. 다시 시도하세요.');
+      // Keep the completed session and its AI result as a recovery checkpoint.
+      // A retry can safely finish only the application update without another AI call.
+      throw new Error(appErr?.message ?? 'AI 평가 결과는 면접 세션에 보존되었습니다. 신청서 상태 반영을 재시도해야 합니다.');
     }
 
     const session = await this.getInterviewSessionByApplicationId(params.applicationId);
@@ -1009,7 +1079,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       action: 'STAGE2_AI_EVALUATION_COMPLETED',
       summary: `2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점 → 처장·부장 최종 인가 대기)`,
       beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
-      afterData: { status: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
+      afterData: { status: appRow.status, aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
     });
 
     return { session, application: mapApplication(appRow) };
