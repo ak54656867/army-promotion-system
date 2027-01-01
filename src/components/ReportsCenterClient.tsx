@@ -192,6 +192,8 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                     onClick={() => {
                       setSelectedId(app.id);
                       setDecisionComment('');
+                      setUndoReason('');
+                      setUndoFeedback('');
                       setStage1Feedback('');
                       setStage2Feedback('');
                     }}
@@ -342,11 +344,11 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
           )}
 
           {selected && selected.interview?.aiDraftBreakdown?.questionScores?.length && ['STAGE2_FAILED', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
-            <Stage2ScoreCorrection application={selected.application} interview={selected.interview} />
+            <Stage2ScoreCorrection key={selected.application.id} application={selected.application} interview={selected.interview} />
           )}
 
           {selected && ['STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
-            <Stage1ScoreCorrection application={selected.application} />
+            <Stage1ScoreCorrection key={selected.application.id} application={selected.application} />
           )}
 
           <section className="rounded-lg border border-[#dce1da] bg-white p-5 xl:col-span-7">
