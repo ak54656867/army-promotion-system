@@ -24,6 +24,7 @@ export function Stage2ScoreCorrection({ application, interview }: { application:
       if (!response.ok) throw new Error(data.error || '2차 점수 정정에 실패했습니다.');
       const warnings = [
         data.accountAccessRestorePending ? '신청자 계정 접근 권한 복구가 완료되지 않았습니다.' : '',
+        data.accountAccessAuditLogPending ? '계정 접근 복구 감사 로그 저장에 실패했습니다.' : '',
         data.auditLogPending ? '감사 로그 저장에 실패했습니다.' : '',
       ].filter(Boolean);
       if (warnings.length) {
