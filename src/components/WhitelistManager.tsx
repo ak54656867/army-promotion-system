@@ -22,11 +22,13 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [pendingRevocationIds, setPendingRevocationIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   async function handleRevoke(wl: PromotionWhitelist) {
-    if (!window.confirm(`${wl.robloxNickname} 대상자의 화이트리스트를 비활성화하고 진급 신청 권한을 회수할까요? 기존 신청서와 심사 이력은 보존됩니다.`)) return;
+    const retrying = pendingRevocationIds.includes(wl.id);
+    if (!window.confirm(retrying ? `${wl.robloxNickname} 대상자의 남은 진급 신청 권한 회수 작업을 재시도할까요?` : `${wl.robloxNickname} 대상자의 화이트리스트를 비활성화하고 진급 신청 권한을 회수할까요? 기존 신청서와 심사 이력은 보존됩니다.`)) return;
     setRevokingId(wl.id);
     setError(null);
     setSuccessMsg(null);
@@ -38,7 +40,13 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
         return;
       }
       setWhitelists((items) => items.map((item) => item.id === wl.id ? { ...item, isActive: false } : item));
-      setSuccessMsg(`${wl.robloxNickname} 대상자의 진급 신청 권한을 회수했습니다. 기존 기록은 보존되었습니다.`);
+      if (data.accessRevocationPending) {
+        setPendingRevocationIds((ids) => ids.includes(wl.id) ? ids : [...ids, wl.id]);
+        setSuccessMsg(`${wl.robloxNickname} 화이트리스트는 비활성화됐지만 계정 진급 권한 회수 후속 작업이 남았습니다. 아래 재시도 버튼으로 마무리하세요.`);
+      } else {
+        setPendingRevocationIds((ids) => ids.filter((id) => id !== wl.id));
+        setSuccessMsg(`${wl.robloxNickname} 대상자의 진급 신청 권한을 회수했습니다. 기존 기록은 보존되었습니다.${data.auditLogPending ? ' 단, 감사 로그 저장에 실패해 관리자 확인이 필요합니다.' : ''}`);
+      }
     } catch {
       setError('네트워크 오류로 권한을 회수하지 못했습니다.');
     } finally {
@@ -311,14 +319,14 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
                             열람
                           </Link>
                         )}
-                        {wl.isActive ? (
+                        {wl.isActive || pendingRevocationIds.includes(wl.id) ? (
                           <button
                             type="button"
                             onClick={() => handleRevoke(wl)}
                             disabled={revokingId === wl.id}
                             className="rounded border border-rose-200 px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                           >
-                            {revokingId === wl.id ? '회수 중...' : '권한 회수'}
+                            {revokingId === wl.id ? '회수 중...' : pendingRevocationIds.includes(wl.id) ? '권한 회수 재시도' : '권한 회수'}
                           </button>
                         ) : (
                           <span className="text-[10px] text-[#8a958e]">비활성화됨</span>
