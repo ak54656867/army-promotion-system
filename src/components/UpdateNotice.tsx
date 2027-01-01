@@ -4,10 +4,40 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2026-12-29-ledger-document-order-v1';
+const CURRENT_UPDATE = '2027-01-01-stage1-manual-ai-retry-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '1차 AI 평가 수동 재호출 기능',
+    title: '1차 AI 채점 오류 발생 시 심의관 수동 재호출 지원',
+    category: '신규 기능 · AI 평가 복구',
+    description: '신청서 제출 후 1차 AI 평가가 자동으로 실행되지 않거나 오류로 중단된 경우, 인사심의 담당자가 심의 상세 화면에서 AI 평가를 다시 호출할 수 있습니다.',
+    details: [
+      '1차 접수 또는 심의 진행 상태이며 AI 평가 결과가 아직 저장되지 않은 신청서에만 수동 AI 평가 호출 버튼을 표시합니다.',
+      '버튼을 누르면 기존 정식 AI 평가 API를 다시 호출해 5개 항목 점수, 평가 근거, 종합 의견을 생성하고 저장합니다.',
+      '이미 평가 결과가 저장된 신청서는 재채점하거나 기존 결과를 덮어쓰지 않고 저장된 결과를 반환합니다.',
+      '수동 호출은 AI 채점을 다시 실행하는 복구 수단이며 사람이 점수를 직접 입력하거나 판정을 대신하지 않습니다.',
+      'AI 호출이 실패하면 오류 코드와 안내를 표시하고 신청서 원본 및 제출 기록은 보존합니다.',
+    ],
+    icon: Wrench,
+  },
+  {
+    date: '2027. 01. 01.',
+    version: '1차 AI 정식 평가 자동 실행·복구 개선',
+    title: '진급 신청서 제출 후 1차 AI 평가 자동 실행 및 재시도',
+    category: '중요 오류 수정 · AI 평가 안정화',
+    description: '신청서 제출 뒤 백그라운드 평가 작업이 실행되지 않거나 중단되면 AI 점수와 항목별 근거가 저장되지 않은 채 평가 중으로 남을 수 있던 흐름을 개선했습니다.',
+    details: [
+      '신청서 제출 후 인증된 신청자 상세 화면에서 1차 AI 정식 평가 API를 자동 호출합니다. Cloudflare 응답 종료에 의존하는 분리형 after 작업만으로 평가를 처리하지 않습니다.',
+      '일시적인 AI 공급자·네트워크 오류가 발생하면 자동으로 최대 3회 재시도합니다. 공급자 요청 자체의 일시 오류 재시도도 유지합니다.',
+      '이미 AI 평가 결과가 저장된 신청서는 중복 채점하지 않으며, DB에서 AI 평가 결과가 없는 대기 건만 원자적으로 저장하도록 보호합니다.',
+      'AI 평가 실패 시 신청서와 제출 내용은 보존됩니다. 화면에 실패 원인을 안내하고 새로고침 후 재시도할 수 있습니다.',
+      'AI 평가가 완료되면 기존 50점 만점 점수·항목별 평가 근거·종합 의견을 저장하고, 처장·부장 최종 인가·반려 절차는 그대로 유지합니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2026. 12. 29.',
     version: '진급 심의 진행 대장 문서번호 정렬 수정',

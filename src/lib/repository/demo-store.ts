@@ -746,6 +746,7 @@ export class DemoPromotionRepository implements PromotionRepository {
     const state = getState();
     const app = state.applications.find((a) => a.id === applicationId);
     if (!app) throw new Error('진급 신청 문서를 찾을 수 없습니다.');
+    if (app.stage1AiDraft) return { ...app };
 
     app.stage1AiDraft = draft;
     app.scoreDiscipline = draft.suggestedScores.discipline;

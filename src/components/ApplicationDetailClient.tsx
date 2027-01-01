@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -131,44 +131,80 @@ export function ApplicationDetailClient({
     return () => { active = false; };
   }, [app.id, interview, user.role]);
 
-  // Stage 1 AI scoring is processed in the background after submission.
-  // Refresh only this record while the draft is pending, without blocking navigation.
+  // Start the official evaluation from the authenticated application page.
+  // This is an explicit request, not a detached after() callback; transient failures are retried.
+  const autoStage1Started = useRef<string | null>(null);
   useEffect(() => {
     if (
+      user.role !== 'applicant' ||
       app.stage1AiDraft ||
-      !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status)
+      !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status) ||
+      autoStage1Started.current === app.id
     ) return;
 
     let active = true;
     let attempts = 0;
+    let timer: number | undefined;
+    autoStage1Started.current = app.id;
+
     const refreshApplication = async () => {
-      attempts += 1;
       try {
-        const response = await fetch(`/api/applications/${app.id}`, {
-          cache: 'no-store',
-        });
+        const response = await fetch(`/api/applications/${app.id}`, { cache: 'no-store' });
         if (response.ok) {
           const data = await response.json();
           if (active && data.application) setApp(data.application);
           if (data.application?.stage1AiDraft) {
-            window.clearInterval(timer);
+            if (timer) window.clearInterval(timer);
+            return true;
           }
         }
       } catch {
-        // A later poll can recover from transient network errors.
+        // The next poll retries the read without changing the submitted application.
       }
-      if (attempts >= 60) {
-        window.clearInterval(timer);
+      return false;
+    };
+
+    const runAutomaticEvaluation = async () => {
+      for (let attempt = 0; attempt < 3 && active; attempt += 1) {
+        try {
+          const response = await fetch(`/api/applications/${app.id}/ai-prescore`, {
+            method: 'POST',
+            cache: 'no-store',
+          });
+          const data = await response.json().catch(() => ({}));
+          if (response.ok && data.application) {
+            if (active) setApp(data.application);
+            return;
+          }
+          if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 409) {
+            if (active) setFeedback({ type: 'err', text: data.error || '자동 평가 요청 권한 또는 신청 상태를 확인할 수 없습니다.' });
+            return;
+          }
+          if (attempt === 2 && active) {
+            setFeedback({ type: 'err', text: [data.error || 'AI 자동 평가에 실패했습니다.', '신청서와 제출 기록은 보존되어 있습니다. 잠시 후 새로고침하면 다시 시도할 수 있습니다.'].join(' ') });
+          }
+        } catch {
+          if (attempt === 2 && active) {
+            setFeedback({ type: 'err', text: 'AI 평가 연결이 끊겼습니다. 신청서는 보존되어 있으며 새로고침 후 다시 시도할 수 있습니다.' });
+          }
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, 3500 * (attempt + 1)));
       }
     };
 
-    void refreshApplication();
-    const timer = window.setInterval(() => { void refreshApplication(); }, 2500);
+    void runAutomaticEvaluation();
+    timer = window.setInterval(() => {
+      attempts += 1;
+      void refreshApplication().then((completed) => {
+        if (completed && timer) window.clearInterval(timer);
+      });
+      if (attempts >= 60 && timer) window.clearInterval(timer);
+    }, 2500);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      if (timer) window.clearInterval(timer);
     };
-  }, [app.id, app.stage1AiDraft, app.status]);
+  }, [app.id, app.stage1AiDraft, app.status, user.role]);
 
   // 최종 인가 state
   const [finalComment, setFinalComment] = useState(app.finalDecisionComment);
@@ -205,6 +241,29 @@ export function ApplicationDetailClient({
   );
 
   const reportText = generatePersonnelReportText(app, interview);
+
+  async function handleManualStage1AiEvaluation() {
+    if (!isBoardReviewer || app.stage1AiDraft || !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status)) return;
+    setBusy('stage1-ai-manual');
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/applications/${app.id}/ai-prescore`, {
+        method: 'POST',
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: [data.error || '수동 AI 평가 호출에 실패했습니다.', data.code ? `오류 코드: ${data.code}` : null].filter(Boolean).join(' · ') });
+        return;
+      }
+      if (data.application) setApp(data.application);
+      setFeedback({ type: 'ok', text: data.alreadyCompleted ? '이미 저장된 AI 평가 결과를 불러왔습니다. 중복 채점은 실행하지 않았습니다.' : '수동 AI 평가 호출이 완료되어 결과를 저장했습니다.' });
+    } catch {
+      setFeedback({ type: 'err', text: '수동 AI 평가 요청 중 네트워크 오류가 발생했습니다. 신청서 원본은 보존되어 있습니다.' });
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function handleStage1Authorization(authorize: boolean) {
     setBusy('stage1');
@@ -624,6 +683,18 @@ export function ApplicationDetailClient({
             <div className="mt-4 rounded-md border border-[#d8e2da] bg-[#f6f9f6] p-4">
               <p className="text-sm font-bold text-[#1c3127]"><Bot className="mr-2 inline h-4 w-4 animate-pulse" />AI가 1차 서류를 정식 평가하고 있습니다.</p>
               <p className="mt-1 text-xs text-[#54625a]">평가가 완료되면 점수와 항목별 근거가 자동 저장됩니다. 수동 채점은 진행하지 않습니다.</p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#dce7de] pt-3">
+                <p className="text-[11px] leading-5 text-[#65736a]">자동 평가가 멈췄거나 오류가 발생한 경우 심의관이 AI 호출을 다시 실행할 수 있습니다.</p>
+                <button
+                  type="button"
+                  disabled={busy === 'stage1-ai-manual'}
+                  onClick={handleManualStage1AiEvaluation}
+                  className="inline-flex items-center gap-2 rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                  {busy === 'stage1-ai-manual' ? 'AI 재호출 및 채점 중...' : '수동 AI 평가 호출'}
+                </button>
+              </div>
             </div>
           )}
           {app.stage1AiDraft && (

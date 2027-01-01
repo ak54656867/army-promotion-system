@@ -462,6 +462,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       })
       .eq('id', applicationId)
       .in('status', ['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'])
+      .is('stage1_ai_draft', null)
       .select('*')
       .single();
 

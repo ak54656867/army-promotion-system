@@ -26,13 +26,6 @@ export async function POST(
     );
   }
 
-  if (!canReviewStage1Or2(user.role)) {
-    return NextResponse.json(
-      { error: '1차 AI 가채점 초안 생성은 심의관·처장·부장만 실행할 수 있습니다.' },
-      { status: 403 }
-    );
-  }
-
   const { id } = await context.params;
 
   try {
@@ -43,6 +36,17 @@ export async function POST(
       return NextResponse.json({ error: '심의 문서를 찾을 수 없습니다.' }, { status: 404 });
     }
 
+    const isApplicantOwner =
+      user.role === 'applicant' &&
+      user.promotionAccessEnabled !== false &&
+      application.discordId === user.discordId;
+    if (!canReviewStage1Or2(user.role) && !isApplicantOwner) {
+      return NextResponse.json(
+        { error: '본인 신청서의 자동 평가 또는 인사심의 권한이 필요합니다.' },
+        { status: 403 }
+      );
+    }
+
     if (!['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(application.status)) {
       return NextResponse.json(
         { error: '1차 서류 접수 또는 심의 진행 상태인 건만 AI 가채점을 실행할 수 있습니다.' },
@@ -50,12 +54,27 @@ export async function POST(
       );
     }
 
+    // A completed draft is immutable here: repeated browser requests must not spend
+    // another provider call or overwrite the official result.
+    if (application.stage1AiDraft) {
+      return NextResponse.json({ application, draft: application.stage1AiDraft, alreadyCompleted: true });
+    }
     const evaluator = getStage1Evaluator();
     const draft = await evaluator.evaluateStage1(application);
-    const updated = await repo.saveStage1AiDraft(user, id, draft);
+    let updated: Awaited<ReturnType<typeof repo.saveStage1AiDraft>>;
+    try {
+      updated = await repo.saveStage1AiDraft(user, id, draft);
+    } catch (saveError) {
+      // A concurrent retry may have won the atomic database update. Return its saved result.
+      const latest = await repo.getApplicationById(id);
+      if (latest?.stage1AiDraft) {
+        return NextResponse.json({ application: latest, draft: latest.stage1AiDraft, alreadyCompleted: true });
+      }
+      throw saveError;
+    }
 
     scheduleDiscordPromotionWebhook({
-      eventTitle: '1차 AI 서류평가 초안 생성 및 컨펌 요청',
+      eventTitle: '1차 AI 서류 정식 평가 완료 및 최종 인가 요청',
       applicationId: updated.id,
       documentNumber: updated.documentNumber,
       applicantRoblox: updated.robloxNickname,
@@ -65,7 +84,7 @@ export async function POST(
       targetRank: updated.targetRank,
       status: updated.status,
       actorSummary: `${user.displayName} (${user.role})`,
-      summaryNote: `AI 가채점 ${draft.suggestedTotal}/50점. 담당자 컨펌 전에는 확정되지 않았습니다.`,
+      summaryNote: `AI 정식 평가 ${draft.suggestedTotal}/50점 완료. 인사심의처장 또는 인사참모부장의 최종 인가·반려를 기다립니다.`,
       aiDraft: draft,
       mentionReviewers: true,
     });
@@ -86,7 +105,7 @@ export async function POST(
       );
     }
     const message = error instanceof Error ? error.message : 'AI 서류 평가 중 알 수 없는 오류가 발생했습니다.';
-    console.error('[AI] stage-one prescore failed', { message: message.slice(0, 300) });
+    console.error('[AI] stage-one official evaluation failed', { applicationId: id, message: message.slice(0, 300) });
     return NextResponse.json(
       { error: 'AI 서류평가 처리 중 오류가 발생했습니다. 잠시 후 다시 시도하세요.', code: 'STAGE1_AI_PRESCORE_FAILED', retryable: true },
       { status: 502 }
