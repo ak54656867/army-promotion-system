@@ -88,24 +88,39 @@ export async function revokeAccountAfterPromotionFailure(
       : null,
   };
 
-  const { data: previousAccessEvent, error: previousEventError } = await admin
-    .from('audit_logs')
-    .select('action, before_data, after_data')
-    .eq('target_type', 'application')
-    .eq('target_id', applicationId)
-    .in('action', ['PROMOTION_FAILURE_ACCOUNT_ACCESS_SNAPSHOT', 'PROMOTION_FAILURE_ACCOUNT_ACCESS_REVOKED', 'PROMOTION_FAILURE_ACCOUNT_ACCESS_RESTORED'])
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const [previousRevocationRead, previousRestorationRead] = await Promise.all([
+    admin.from('audit_logs')
+      .select('before_data, created_at')
+      .eq('target_type', 'application')
+      .eq('target_id', applicationId)
+      .in('action', ['PROMOTION_FAILURE_ACCOUNT_ACCESS_SNAPSHOT', 'PROMOTION_FAILURE_ACCOUNT_ACCESS_REVOKED'])
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    admin.from('audit_logs')
+      .select('after_data, created_at')
+      .eq('target_type', 'application')
+      .eq('target_id', applicationId)
+      .eq('action', 'PROMOTION_FAILURE_ACCOUNT_ACCESS_RESTORED')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
 
-  if (previousEventError) throw new Error('기존 권한 회수 이력을 확인하지 못했습니다: ' + previousEventError.message);
+  if (previousRevocationRead.error) throw new Error('기존 권한 회수 스냅샷을 확인하지 못했습니다: ' + previousRevocationRead.error.message);
+  if (previousRestorationRead.error) throw new Error('기존 권한 복구 이력을 확인하지 못했습니다: ' + previousRestorationRead.error.message);
 
-  const previousAfter = asRecord(previousAccessEvent?.after_data);
-  const previousRestorationPending = previousAfter?.accessRevocationPending === true;
+  const previousRestorationAfter = asRecord(previousRestorationRead.data?.after_data);
+  const restorationCompletedAfterLatestRevocation = Boolean(
+    previousRestorationRead.data?.created_at &&
+    (!previousRevocationRead.data?.created_at ||
+      previousRestorationRead.data.created_at > previousRevocationRead.data.created_at)
+  );
+  const previousRestorationPending = previousRestorationAfter?.accessRevocationPending === true;
   const canStartNewRevocationCycle =
-    !previousAccessEvent ||
-    (previousAccessEvent.action === 'PROMOTION_FAILURE_ACCOUNT_ACCESS_RESTORED' && !previousRestorationPending);
-  const previousSnapshot = asRecord(previousAccessEvent?.before_data);
+    !previousRevocationRead.data ||
+    (restorationCompletedAfterLatestRevocation && !previousRestorationPending);
+  const previousSnapshot = asRecord(previousRevocationRead.data?.before_data);
   const snapshot: Record<string, unknown> =
     !canStartNewRevocationCycle && previousSnapshot
       ? previousSnapshot
@@ -116,13 +131,13 @@ export async function revokeAccountAfterPromotionFailure(
   let snapshotError: { message: string } | null = null;
   if (canStartNewRevocationCycle) {
     const result = await admin.from('audit_logs').insert({
-    actor_id: null,
-    actor_name: '시스템 자동 처리',
-    actor_role: profile.role,
-    target_type: 'application',
-    target_id: applicationId,
-    action: 'PROMOTION_FAILURE_ACCOUNT_ACCESS_SNAPSHOT',
-    summary: '진급 탈락 처리 전 계정 및 화이트리스트 권한 상태 스냅샷',
+      actor_id: null,
+      actor_name: '시스템 자동 처리',
+      actor_role: profile.role,
+      target_type: 'application',
+      target_id: applicationId,
+      action: 'PROMOTION_FAILURE_ACCOUNT_ACCESS_SNAPSHOT',
+      summary: '진급 탈락 처리 전 계정 및 화이트리스트 권한 상태 스냅샷',
       before_data: snapshot,
       after_data: { snapshotRecorded: true },
     });
