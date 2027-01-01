@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
 const CURRENT_UPDATE = '2027-01-01-evidence-https-safety-v1';
