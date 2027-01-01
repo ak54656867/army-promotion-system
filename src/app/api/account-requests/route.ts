@@ -12,7 +12,8 @@ function readDiscordIdentity(user: { identities?: Array<{ provider?: string; id?
   const identityData = identity?.identity_data ?? {};
   const metadata = user.user_metadata ?? {};
   // Supabase identity.id may be its internal UUID; Discord's snowflake is in provider identity metadata.
-  const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
+  // Never use user-editable user_metadata as an authentication identifier.
+  const candidates = [identityData.provider_id, identityData.sub, identityData.id];
   const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\d{15,22}$/.test(value)) ?? null;
   const discordUsername = (typeof metadata.user_name === 'string' && metadata.user_name) || (typeof metadata.username === 'string' && metadata.username) || (typeof metadata.full_name === 'string' && metadata.full_name) || (typeof metadata.global_name === 'string' && metadata.global_name) || (typeof metadata.name === 'string' && metadata.name) || 'Discord 사용자';
   return { discordId, discordUsername };
@@ -34,7 +35,14 @@ export async function POST(request: Request) {
 
 
 
-  const { data: profile } = await supabase.from('profiles').select('id, account_access_enabled').eq('id', user.id).maybeSingle();
+  const admin = createSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: '서버의 Supabase Service Role 설정이 필요합니다.' }, { status: 503 });
+  const { data: profile, error: profileLookupError } = await admin
+    .from('profiles')
+    .select('id, account_access_enabled')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (profileLookupError) return NextResponse.json({ error: '기존 계정 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.' }, { status: 503 });
   if (profile && profile.account_access_enabled !== false) return NextResponse.json({ error: '이미 승인된 계정입니다.' }, { status: 409 });
 
   const body = await request.json().catch(() => null);
@@ -50,15 +58,13 @@ export async function POST(request: Request) {
 
   const { discordId, discordUsername } = readDiscordIdentity(user);
   if (!discordId || !/^\d{15,22}$/.test(discordId)) return NextResponse.json({ error: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.' }, { status: 400 });
-  const admin = createSupabaseAdminClient();
-  if (!admin) return NextResponse.json({ error: '서버의 Supabase Service Role 설정이 필요합니다.' }, { status: 503 });
-
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
 
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
   const initialAdminDiscordId = '210385093628264448';
   if (discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
-    const { data: existingHead } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
+    const { data: existingHead, error: existingHeadError } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
+    if (existingHeadError) return NextResponse.json({ error: '최초 관리자 상태를 확인하지 못했습니다. 다시 시도하세요.' }, { status: 503 });
     if (!existingHead) {
       const now = new Date().toISOString();
       const { error: profileError } = await admin.from('profiles').upsert({
