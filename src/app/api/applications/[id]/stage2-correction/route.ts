@@ -4,13 +4,14 @@ import { getCurrentUser } from '@/lib/auth';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { canMakeFinalDecision, canReviewStage1Or2, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { restoreAccountAccessAfterPromotionFailure } from '@/lib/account-access';
 import { getPromotionRepository } from '@/lib/repository';
 
 const schema = z.object({
   questionScores: z.array(z.object({
     index: z.number().int().min(0).max(20),
-    score: z.number().min(0).max(50),
-    rationale: z.string().trim().max(2000),
+    score: z.number().int().min(0).max(50),
+    rationale: z.string().trim().min(5, '문항별 평가 근거를 5자 이상 입력하세요.').max(2000),
   })).min(1).max(20),
   comment: z.string().trim().min(5).max(2000),
 });
@@ -39,10 +40,10 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: '운영 DB 연결이 필요합니다.' }, { status: 503 });
   const { data: session, error: sessionError } = await admin.from('interview_sessions')
-    .select('id, ai_draft_score, ai_draft_breakdown').eq('application_id', id).maybeSingle();
+    .select('id, status, ai_draft_score, ai_draft_breakdown, updated_at').eq('application_id', id).maybeSingle();
   if (sessionError) return NextResponse.json({ error: sessionError.message }, { status: 500 });
-  if (!session || !session.ai_draft_breakdown || !Array.isArray(session.ai_draft_breakdown.questionScores)) {
-    return NextResponse.json({ error: '수정할 2차 AI 문항별 평가 기록이 없습니다.' }, { status: 409 });
+  if (!session || session.status !== 'COMPLETED' || !session.ai_draft_breakdown || !Array.isArray(session.ai_draft_breakdown.questionScores)) {
+    return NextResponse.json({ error: '완료된 2차 AI 면접의 문항별 평가 기록만 수정할 수 있습니다.' }, { status: 409 });
   }
 
   const original = session.ai_draft_breakdown as { questionScores: Array<Record<string, unknown>>; [key: string]: unknown };
@@ -65,28 +66,64 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const nextBreakdown = { ...original, questionScores: nextQuestionScores, correction: { comment: parsed.data.comment, correctedAt: new Date().toISOString(), correctedBy: user.displayName } };
   const before = { score: session.ai_draft_score, breakdown: original, applicationStatus: application.status };
   const stage1Score = Number(application.stage1Total ?? 0);
-  const nextStatus = stage1Score < STAGE1_PASS_CUTOFF ? 'STAGE1_FAILED' : total < STAGE2_PASS_CUTOFF ? 'STAGE2_FAILED' : 'FINAL_APPROVAL_PENDING';
+  const nextStatus = stage1Score < STAGE1_PASS_CUTOFF
+    ? 'STAGE1_FAILED'
+    : total < STAGE2_PASS_CUTOFF || total < TOTAL_PASS_CUTOFF
+      ? 'STAGE2_FAILED'
+      : 'FINAL_APPROVAL_PENDING';
 
-  const { error: sessionUpdateError } = await admin.from('interview_sessions').update({ ai_draft_score: total, ai_draft_breakdown: nextBreakdown }).eq('id', session.id);
+  // Optimistic concurrency prevents two reviewers from overwriting each other's corrections.
+  const { data: updatedSession, error: sessionUpdateError } = await admin.from('interview_sessions')
+    .update({ ai_draft_score: total, ai_draft_breakdown: nextBreakdown })
+    .eq('id', session.id)
+    .eq('updated_at', session.updated_at)
+    .select('updated_at')
+    .maybeSingle();
   if (sessionUpdateError) return NextResponse.json({ error: sessionUpdateError.message }, { status: 500 });
+  if (!updatedSession) return NextResponse.json({ error: '다른 심의관이 먼저 2차 평가를 수정했습니다. 새로고침한 뒤 다시 시도하세요.' }, { status: 409 });
+
   const { data: updated, error: appUpdateError } = await admin.from('promotion_applications')
     .update({ stage2_final_score: total, stage2_reviewer_comment: parsed.data.comment, status: nextStatus, final_decision: null, final_decision_comment: '', final_decided_by: null, final_decided_by_name: null, final_decided_by_role: null, final_decided_at: null, approval_serial: null })
-    .eq('id', id).select('*').single();
-  if (appUpdateError) {
-    console.error('[STAGE2-CORRECTION] session updated but application update failed', appUpdateError);
-    return NextResponse.json({ error: '2차 점수는 저장됐으나 신청서 상태 반영에 실패했습니다. 관리자에게 복구를 요청하세요.', recoveryRequired: true }, { status: 500 });
+    .eq('id', id)
+    .eq('status', application.status)
+    .eq('updated_at', application.updatedAt)
+    .select('*')
+    .maybeSingle();
+
+  if (appUpdateError || !updated) {
+    // Compensate the first write if the application row changed between the two saves.
+    const { data: rolledBackSession, error: rollbackError } = await admin.from('interview_sessions')
+      .update({ ai_draft_score: session.ai_draft_score, ai_draft_breakdown: session.ai_draft_breakdown })
+      .eq('id', session.id)
+      .eq('updated_at', updatedSession.updated_at)
+      .select('id')
+      .maybeSingle();
+    const rollbackPending = Boolean(rollbackError || !rolledBackSession);
+    if (rollbackPending) {
+      console.error('[STAGE2-CORRECTION] application write failed and session rollback is pending', {
+        applicationId: id,
+        appUpdateError: appUpdateError?.message,
+        rollbackError: rollbackError?.message,
+      });
+      return NextResponse.json({
+        error: '2차 면접 평가 저장과 신청서 반영이 일치하지 않습니다. 원본 기록은 보존하려 했으나 복구 확인이 필요합니다.',
+        recoveryRequired: true,
+        rollbackPending: true,
+      }, { status: 503 });
+    }
+    if (appUpdateError) return NextResponse.json({ error: appUpdateError.message }, { status: 500 });
+    return NextResponse.json({ error: '신청서가 다른 작업으로 변경되었습니다. 새로고침한 뒤 다시 시도하세요.' }, { status: 409 });
   }
   let accountAccessRestorePending = false;
-  if (application.finalDecision === 'REJECTED') {
-    const { data: profile, error: profileReadError } = await admin.from('profiles').select('id').eq('discord_id', application.discordId).maybeSingle();
-    if (profileReadError) accountAccessRestorePending = true;
-    else if (profile) {
-      const { error: profileError } = await admin.from('profiles').update({ account_access_enabled: true, promotion_access_enabled: true }).eq('id', profile.id);
-      const { error: whitelistError } = await admin.from('promotion_whitelists').update({ is_active: true, applicant_profile_id: profile.id }).eq('id', application.whitelistId);
-      accountAccessRestorePending = Boolean(profileError || whitelistError);
-      if (profileError) console.error('[STAGE2-CORRECTION] profile access restore failed', profileError);
-      if (whitelistError) console.error('[STAGE2-CORRECTION] whitelist restore failed', whitelistError);
-    }
+  let accountAccessAuditLogPending = false;
+  if (nextStatus === 'FINAL_APPROVAL_PENDING') {
+    const restoration = await restoreAccountAccessAfterPromotionFailure(
+      application.discordId,
+      application.id,
+      application.whitelistId,
+    );
+    accountAccessRestorePending = restoration.accessRevocationPending;
+    accountAccessAuditLogPending = restoration.auditLogPending;
   }
   const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: user.id, actor_name: user.displayName, actor_role: user.role,
@@ -94,5 +131,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     summary: user.displayName + ' (' + ROLE_LABELS[user.role] + ') 2차 점수 정정: ' + before.score + ' → ' + total + '점',
     before_data: before, after_data: { score: total, breakdown: nextBreakdown, status: nextStatus, comment: parsed.data.comment, accountAccessRestorePending },
   });
-  return NextResponse.json({ application: updated, score: total, status: nextStatus, accountAccessRestorePending, auditLogPending: Boolean(auditError) });
+  return NextResponse.json({ application: updated, score: total, status: nextStatus, accountAccessRestorePending, accountAccessAuditLogPending, auditLogPending: Boolean(auditError) });
 }

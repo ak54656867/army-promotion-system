@@ -54,6 +54,15 @@ export function Stage1ScoreCorrection({ application }: { application: PromotionA
       });
       const data = await response.json().catch(() => null);
       if (!response.ok) throw new Error(data?.error ?? '점수 정정에 실패했습니다.');
+      const warnings = [
+        data.accountAccessRestorePending ? '신청자 계정 접근 권한 복구가 완료되지 않았습니다.' : '',
+        data.accountAccessAuditLogPending ? '계정 접근 복구 감사 로그 저장에 실패했습니다.' : '',
+        data.auditLogPending ? '점수 정정 감사 로그 저장에 실패했습니다.' : '',
+      ].filter(Boolean);
+      if (warnings.length) {
+        setFeedback('점수 정정은 저장되었습니다. ' + warnings.join(' ') + ' 관리자 확인이 필요합니다.');
+        return;
+      }
       window.location.reload();
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : '점수 정정 중 오류가 발생했습니다.');

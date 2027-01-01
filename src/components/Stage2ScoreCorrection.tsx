@@ -24,6 +24,7 @@ export function Stage2ScoreCorrection({ application, interview }: { application:
       if (!response.ok) throw new Error(data.error || '2차 점수 정정에 실패했습니다.');
       const warnings = [
         data.accountAccessRestorePending ? '신청자 계정 접근 권한 복구가 완료되지 않았습니다.' : '',
+        data.accountAccessAuditLogPending ? '계정 접근 복구 감사 로그 저장에 실패했습니다.' : '',
         data.auditLogPending ? '감사 로그 저장에 실패했습니다.' : '',
       ].filter(Boolean);
       if (warnings.length) {
@@ -50,7 +51,7 @@ export function Stage2ScoreCorrection({ application, interview }: { application:
           return <div key={item.index} className="rounded border border-[#e3e7e0] p-3">
             <p className="text-sm font-semibold">문항 {item.index + 1} · 최대 {max}점</p>
             <label className="mt-2 block text-xs">점수</label>
-            <input type="number" min="0" max={max} step="0.5" value={item.score}
+            <input type="number" min="0" max={max} step="1" value={item.score}
               onChange={(e) => setScores((prev) => prev.map((row, i) => i === index ? { ...row, score: Number(e.target.value) } : row))}
               className="mt-1 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" />
             <label className="mt-2 block text-xs">평가 근거</label>
@@ -65,7 +66,7 @@ export function Stage2ScoreCorrection({ application, interview }: { application:
         <textarea rows={2} value={comment} onChange={(e) => setComment(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] px-3 py-2 text-sm" placeholder="점수 정정 근거를 5자 이상 입력하세요." />
       </div>
       {feedback && <p className="text-xs text-rose-700">{feedback}</p>}
-      <button type="button" disabled={busy || total > 50 || scores.some((item, i) => item.score < 0 || item.score > Number(original[i].maxScore || 0))}
+      <button type="button" disabled={busy || total > 50 || scores.some((item, i) => !Number.isInteger(item.score) || item.score < 0 || item.score > Number(original[i].maxScore || 0) || item.rationale.trim().length < 5)}
         onClick={save} className="rounded bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
         {busy ? '저장 중…' : '2차 점수 정정 저장'}
       </button>
