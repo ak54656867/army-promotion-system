@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-interview-finalization-resume-v2';
+const CURRENT_UPDATE = '2027-01-01-server-verified-interview-timing-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '2차 면접 응답 시간 서버 검증',
+    title: '브라우저 조작으로 면접 응답 시간을 변경할 수 없도록 수정',
+    category: '보안 개선 · 면접 무결성',
+    description: '응시자가 전송한 시간·시간 초과 값을 신뢰하지 않고, 서버에 저장된 질문 시각을 기준으로 응답 소요 시간과 시간 초과 여부를 계산합니다.',
+    details: [
+      '각 문항의 마지막 서버 질문 저장 시각부터 답변 수신 시각까지 서버에서 경과 시간을 계산합니다.',
+      '시간 제한 초과 여부는 질문별 서버 제한 시간과 서버 경과 시간을 비교해 결정합니다.',
+      '기존 저장 답변 재시도 시에는 이미 저장된 자동 제출 표식을 사용해 타임아웃 기록 중복을 방지합니다.',
+      '브라우저가 전송한 elapsedSeconds·timedOut 값은 채점 근거로 사용하지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '면접 종료 저장 복구 경로',
