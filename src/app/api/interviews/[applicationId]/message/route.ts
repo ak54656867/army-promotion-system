@@ -109,6 +109,7 @@ export async function POST(
     }
 
     let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
     if (updatedApplication.status === 'STAGE2_FAILED') {
       try {
         const revocation = await revokeAccountAfterPromotionFailure(
@@ -116,7 +117,7 @@ export async function POST(
           `2차 AI 구술 면접 미통과: ${completedSession.aiDraftScore}/50점`,
           updatedApplication.id,
         );
-        accountAccessRevocationPending = revocation.auditLogPending;
+        accountAccessAuditLogPending = revocation.auditLogPending;
       } catch (error) {
         accountAccessRevocationPending = true;
         console.error('[INTERVIEW] recovered completion account access revocation failed', error);
@@ -129,6 +130,7 @@ export async function POST(
       completed: true,
       recovered: recoveredNow,
       accountAccessRevocationPending,
+      accountAccessAuditLogPending,
     });
   }
   if (application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
@@ -344,6 +346,7 @@ export async function POST(
   const { session: completedSession, application: updatedApp } = completion;
 
   let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
   if (updatedApp.status === 'STAGE2_FAILED') {
     try {
       const revocation = await revokeAccountAfterPromotionFailure(
@@ -351,7 +354,7 @@ export async function POST(
         `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
         updatedApp.id,
       );
-      accountAccessRevocationPending = revocation.auditLogPending;
+      accountAccessAuditLogPending = revocation.auditLogPending;
     } catch (error) {
       accountAccessRevocationPending = true;
       // The interview result is already committed; expose the pending security action for recovery.
@@ -400,5 +403,6 @@ export async function POST(
     application: updatedApp,
     completed: true,
     accountAccessRevocationPending,
+      accountAccessAuditLogPending,
   });
 }
