@@ -36,8 +36,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (profileReadError || !profile) return NextResponse.json({ error: '연결된 프로필을 찾을 수 없습니다.' }, { status: 404 });
     const { error: updateError } = await admin.from('profiles').update({ role }).eq('id', row.auth_user_id);
     if (updateError) return NextResponse.json({ error: updateError.message }, { status: 400 });
-    await admin.from('audit_logs').insert({ actor_id: actor.id, actor_name: actor.displayName, actor_role: actor.role, target_type: 'account_request', target_id: id, action: 'ACCOUNT_ROLE_UPDATED', summary: `${row.discord_username} 권한 변경: ${profile.role} → ${role}`, before_data: { role: profile.role }, after_data: { role } });
-    return NextResponse.json({ success: true, role });
+    const { error: auditError } = await admin.from('audit_logs').insert({
+      actor_id: actor.id,
+      actor_name: actor.displayName,
+      actor_role: actor.role,
+      target_type: 'account_request',
+      target_id: id,
+      action: 'ACCOUNT_ROLE_UPDATED',
+      summary: row.discord_username + ' 권한 변경: ' + profile.role + ' → ' + role,
+      before_data: { role: profile.role },
+      after_data: { role },
+    });
+    return NextResponse.json({ success: true, role, auditLogPending: Boolean(auditError) });
   }
   if (action === 'update_rank') {
     if (!['personnel_review_chief', 'department_head', 'director'].includes(actor.role)) return NextResponse.json({ error: '계급 변경 권한이 없습니다.' }, { status: 403 });
@@ -49,12 +59,42 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (readError || !row || row.status !== 'approved') return NextResponse.json({ error: '승인된 계정을 찾을 수 없습니다.' }, { status: 404 });
     const { data: profile, error: profileReadError } = await admin.from('profiles').select('current_rank, role').eq('id', row.auth_user_id).single();
     if (profileReadError || !profile) return NextResponse.json({ error: '연결된 프로필을 찾을 수 없습니다.' }, { status: 404 });
-    const { error: profileUpdateError } = await admin.from('profiles').update({ current_rank: currentRank }).eq('id', row.auth_user_id);
-    if (profileUpdateError) return NextResponse.json({ error: profileUpdateError.message }, { status: 400 });
-    const { error: requestUpdateError } = await admin.from('account_requests').update({ current_rank: currentRank }).eq('id', id);
-    if (requestUpdateError) return NextResponse.json({ error: requestUpdateError.message }, { status: 400 });
-    await admin.from('audit_logs').insert({ actor_id: actor.id, actor_name: actor.displayName, actor_role: actor.role, target_type: 'account_request', target_id: id, action: 'ACCOUNT_RANK_UPDATED', summary: `${row.discord_username} 계급 변경: ${profile.current_rank} → ${currentRank}`, before_data: { current_rank: profile.current_rank }, after_data: { current_rank: currentRank } });
-    return NextResponse.json({ success: true, currentRank });
+    const { data: profileUpdated, error: profileUpdateError } = await admin.from('profiles')
+      .update({ current_rank: currentRank })
+      .eq('id', row.auth_user_id)
+      .select('id')
+      .maybeSingle();
+    if (profileUpdateError || !profileUpdated) {
+      return NextResponse.json({ error: '프로필 계급을 변경하지 못했습니다.' }, { status: 503 });
+    }
+    const { data: requestUpdated, error: requestUpdateError } = await admin.from('account_requests')
+      .update({ current_rank: currentRank })
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
+    if (requestUpdateError || !requestUpdated) {
+      const { error: rollbackError } = await admin.from('profiles')
+        .update({ current_rank: profile.current_rank })
+        .eq('id', row.auth_user_id)
+        .eq('current_rank', currentRank);
+      if (rollbackError) console.error('[ACCOUNT-REQUEST] rank update rollback failed', { requestId: id, error: rollbackError.message });
+      return NextResponse.json({
+        error: '가입 신청과 프로필의 계급 정보를 함께 갱신하지 못했습니다.',
+        rollbackPending: Boolean(rollbackError),
+      }, { status: 503 });
+    }
+    const { error: auditError } = await admin.from('audit_logs').insert({
+      actor_id: actor.id,
+      actor_name: actor.displayName,
+      actor_role: actor.role,
+      target_type: 'account_request',
+      target_id: id,
+      action: 'ACCOUNT_RANK_UPDATED',
+      summary: row.discord_username + ' 계급 변경: ' + profile.current_rank + ' → ' + currentRank,
+      before_data: { current_rank: profile.current_rank },
+      after_data: { current_rank: currentRank },
+    });
+    return NextResponse.json({ success: true, currentRank, auditLogPending: Boolean(auditError) });
   }
   const allowedRoles = ['applicant', 'liaison', 'personnel_review_officer', 'personnel_review_chief', 'department_head'];
   if (!allowedRoles.includes(requestedRole)) return NextResponse.json({ error: '선택한 권한이 올바르지 않습니다.' }, { status: 400 });
@@ -78,31 +118,62 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   if (row.status !== 'pending') return NextResponse.json({ error: '이미 처리된 신청입니다.' }, { status: 409 });
 
   if (action === 'reject') {
-    const { error } = await admin.from('account_requests').update({
+    const { data: rejectedRequest, error } = await admin.from('account_requests').update({
       status: 'rejected',
       reviewed_by: actor.id,
       reviewed_by_name: actor.displayName,
       reviewed_at: new Date().toISOString(),
       rejection_reason: rejectionReason,
-    }).eq('id', id).eq('status', 'pending');
-    if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-    await admin.from('audit_logs').insert({
+    }).eq('id', id).eq('status', 'pending').select('id').maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 503 });
+    if (!rejectedRequest) return NextResponse.json({ error: '다른 관리자가 먼저 처리한 신청입니다. 목록을 새로고침하세요.' }, { status: 409 });
+    const { error: auditError } = await admin.from('audit_logs').insert({
       actor_id: actor.id,
       actor_name: actor.displayName,
       actor_role: actor.role,
       target_type: 'account_request',
       target_id: id,
       action: 'ACCOUNT_REQUEST_REJECTED',
-      summary: `${row.discord_username} 가입 신청 반려`,
+      summary: row.discord_username + ' 가입 신청 반려',
       before_data: { status: 'pending' },
       after_data: { status: 'rejected', rejection_reason: rejectionReason },
     });
-    return NextResponse.json({ success: true, status: 'rejected' });
+    return NextResponse.json({ success: true, status: 'rejected', auditLogPending: Boolean(auditError) });
   }
 
-  const { data: duplicate } = await admin.from('profiles').select('id').eq('discord_id', row.discord_id).maybeSingle();
+  const { data: duplicate, error: duplicateError } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('discord_id', row.discord_id)
+    .maybeSingle();
+  if (duplicateError) {
+    return NextResponse.json({ error: 'Discord 계정 연결 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.' }, { status: 503 });
+  }
   if (duplicate && duplicate.id !== row.auth_user_id) {
     return NextResponse.json({ error: '해당 Discord 계정은 이미 다른 프로필에 연결되어 있습니다.' }, { status: 409 });
+  }
+
+  // Claim the pending request atomically before provisioning any active profile.
+  // A competing approver/rejector cannot subsequently win the same request.
+  const reviewedAt = new Date().toISOString();
+  const { data: approvedRequest, error: requestError } = await admin
+    .from('account_requests')
+    .update({
+      status: 'approved',
+      reviewed_by: actor.id,
+      reviewed_by_name: actor.displayName,
+      reviewed_at: reviewedAt,
+      rejection_reason: null,
+    })
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id')
+    .maybeSingle();
+  if (requestError) {
+    return NextResponse.json({ error: '가입 신청 승인 상태를 저장하지 못했습니다.' }, { status: 503 });
+  }
+  if (!approvedRequest) {
+    return NextResponse.json({ error: '다른 관리자가 먼저 처리한 신청입니다. 목록을 새로고침하세요.' }, { status: 409 });
   }
 
   const { error: profileError } = await admin.from('profiles').upsert({
@@ -118,25 +189,48 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     discord_username: row.discord_username,
     discord_id: row.discord_id,
   }, { onConflict: 'id' });
-  if (profileError) return NextResponse.json({ error: profileError.message }, { status: 400 });
-
-  const { data: whitelist } = await admin.from('promotion_whitelists')
-    .select('id').eq('discord_id', row.discord_id).eq('is_active', true).limit(1).maybeSingle();
-  if (whitelist) {
-    await admin.from('promotion_whitelists').update({ applicant_profile_id: row.auth_user_id }).eq('id', whitelist.id);
-    await admin.from('promotion_applications').update({ applicant_profile_id: row.auth_user_id }).eq('whitelist_id', whitelist.id);
+  if (profileError) {
+    // No active profile was provisioned. Return the request to pending for safe retry.
+    const { error: rollbackError } = await admin.from('account_requests').update({
+      status: 'pending',
+      reviewed_by: null,
+      reviewed_by_name: null,
+      reviewed_at: null,
+      rejection_reason: null,
+    }).eq('id', id).eq('status', 'approved');
+    if (rollbackError) {
+      console.error('[ACCOUNT-REQUEST] profile provisioning failed and request rollback failed', {
+        requestId: id,
+        rollbackError: rollbackError.message,
+      });
+    }
+    return NextResponse.json({ error: profileError.message, rollbackPending: Boolean(rollbackError) }, { status: 400 });
   }
 
-  const { error: requestError } = await admin.from('account_requests').update({
-    status: 'approved',
-    reviewed_by: actor.id,
-    reviewed_by_name: actor.displayName,
-    reviewed_at: new Date().toISOString(),
-    rejection_reason: null,
-  }).eq('id', id).eq('status', 'pending');
-  if (requestError) return NextResponse.json({ error: requestError.message }, { status: 400 });
+  let whitelistLinkPending = false;
+  if (requestedRole === 'applicant') {
+    const { data: whitelist, error: whitelistReadError } = await admin.from('promotion_whitelists')
+      .select('id').eq('discord_id', row.discord_id).eq('is_active', true).limit(1).maybeSingle();
+    if (whitelistReadError) {
+      whitelistLinkPending = true;
+      console.error('[ACCOUNT-REQUEST] approved applicant whitelist lookup failed', { requestId: id, error: whitelistReadError.message });
+    } else if (whitelist) {
+      const { error: whitelistUpdateError } = await admin.from('promotion_whitelists')
+        .update({ applicant_profile_id: row.auth_user_id }).eq('id', whitelist.id);
+      const { error: applicationUpdateError } = await admin.from('promotion_applications')
+        .update({ applicant_profile_id: row.auth_user_id }).eq('whitelist_id', whitelist.id);
+      if (whitelistUpdateError || applicationUpdateError) {
+        whitelistLinkPending = true;
+        console.error('[ACCOUNT-REQUEST] approved applicant whitelist linkage incomplete', {
+          requestId: id,
+          whitelistUpdateError: whitelistUpdateError?.message,
+          applicationUpdateError: applicationUpdateError?.message,
+        });
+      }
+    }
+  }
 
-  await admin.from('audit_logs').insert({
+  const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: actor.id,
     actor_name: actor.displayName,
     actor_role: actor.role,
@@ -148,5 +242,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     after_data: { status: 'approved', profileId: row.auth_user_id },
   });
 
-  return NextResponse.json({ success: true, status: 'approved' });
+  return NextResponse.json({
+    success: true,
+    status: 'approved',
+    whitelistLinkPending,
+    auditLogPending: Boolean(auditError),
+   });
 }

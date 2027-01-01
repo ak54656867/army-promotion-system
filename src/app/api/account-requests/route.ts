@@ -12,7 +12,8 @@ function readDiscordIdentity(user: { identities?: Array<{ provider?: string; id?
   const identityData = identity?.identity_data ?? {};
   const metadata = user.user_metadata ?? {};
   // Supabase identity.id may be its internal UUID; Discord's snowflake is in provider identity metadata.
-  const candidates = [identityData.sub, identityData.provider_id, metadata.provider_id, metadata.sub];
+  // Never use user-editable user_metadata as an authentication identifier.
+  const candidates = [identityData.provider_id, identityData.sub, identityData.id];
   const discordId = candidates.find((value): value is string => typeof value === 'string' && /^\d{15,22}$/.test(value)) ?? null;
   const discordUsername = (typeof metadata.user_name === 'string' && metadata.user_name) || (typeof metadata.username === 'string' && metadata.username) || (typeof metadata.full_name === 'string' && metadata.full_name) || (typeof metadata.global_name === 'string' && metadata.global_name) || (typeof metadata.name === 'string' && metadata.name) || 'Discord 사용자';
   return { discordId, discordUsername };
@@ -34,7 +35,14 @@ export async function POST(request: Request) {
 
 
 
-  const { data: profile } = await supabase.from('profiles').select('id, account_access_enabled').eq('id', user.id).maybeSingle();
+  const admin = createSupabaseAdminClient();
+  if (!admin) return NextResponse.json({ error: '서버의 Supabase Service Role 설정이 필요합니다.' }, { status: 503 });
+  const { data: profile, error: profileLookupError } = await admin
+    .from('profiles')
+    .select('id, account_access_enabled')
+    .eq('id', user.id)
+    .maybeSingle();
+  if (profileLookupError) return NextResponse.json({ error: '기존 계정 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.' }, { status: 503 });
   if (profile && profile.account_access_enabled !== false) return NextResponse.json({ error: '이미 승인된 계정입니다.' }, { status: 409 });
 
   const body = await request.json().catch(() => null);
@@ -50,15 +58,26 @@ export async function POST(request: Request) {
 
   const { discordId, discordUsername } = readDiscordIdentity(user);
   if (!discordId || !/^\d{15,22}$/.test(discordId)) return NextResponse.json({ error: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.' }, { status: 400 });
-  const admin = createSupabaseAdminClient();
-  if (!admin) return NextResponse.json({ error: '서버의 Supabase Service Role 설정이 필요합니다.' }, { status: 503 });
-
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
+
+  const { data: priorRequest, error: priorRequestError } = await admin
+    .from('account_requests')
+    .select('id, status, reviewed_at')
+    .eq('auth_user_id', user.id)
+    .maybeSingle();
+  if (priorRequestError) return NextResponse.json({ error: '기존 가입 신청 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.' }, { status: 503 });
+  if (priorRequest?.status === 'pending') {
+    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
+  }
+  if (profile?.account_access_enabled === false && priorRequest?.status !== 'rejected') {
+    return NextResponse.json({ error: '비활성화된 계정입니다. 기존 반려 사유를 확인하고 담당 부서에 재가입 가능 여부를 문의하세요.' }, { status: 403 });
+  }
 
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
   const initialAdminDiscordId = '210385093628264448';
   if (discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
-    const { data: existingHead } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
+    const { data: existingHead, error: existingHeadError } = await admin.from('profiles').select('id').eq('role', 'department_head').limit(1).maybeSingle();
+    if (existingHeadError) return NextResponse.json({ error: '최초 관리자 상태를 확인하지 못했습니다. 다시 시도하세요.' }, { status: 503 });
     if (!existingHead) {
       const now = new Date().toISOString();
       const { error: profileError } = await admin.from('profiles').upsert({
@@ -83,7 +102,7 @@ export async function POST(request: Request) {
   if (requestType === 'promotion_applicant') {
     const { data: whitelist, error: whitelistError } = await admin
       .from('promotion_whitelists')
-      .select('id, cycle_name, roblox_nickname, discord_username, discord_id, current_rank, target_rank, unit_name, applicant_profile_id')
+      .select('id, cycle_name, roblox_nickname, discord_username, discord_id, current_rank, target_rank, unit_name, applicant_profile_id, created_at')
       .eq('discord_id', discordId)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
@@ -91,7 +110,15 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (whitelistError) return NextResponse.json({ error: whitelistError.message }, { status: 400 });
-    if (whitelist) {
+    const whitelistCreatedAfterRejection = Boolean(
+      priorRequest?.status === 'rejected' &&
+      priorRequest.reviewed_at &&
+      new Date(whitelist?.created_at ?? 0).getTime() > new Date(priorRequest.reviewed_at).getTime()
+    );
+    const mayAutoApproveFromWhitelist = Boolean(
+      whitelist && (!profile || profile.account_access_enabled !== false || whitelistCreatedAfterRejection)
+    );
+    if (whitelist && mayAutoApproveFromWhitelist) {
       if (whitelist.applicant_profile_id && whitelist.applicant_profile_id !== user.id) {
         return NextResponse.json({ error: '해당 화이트리스트는 이미 다른 계정에 연결되어 있습니다. 인사참모부에 문의하세요.' }, { status: 409 });
       }
@@ -163,13 +190,6 @@ export async function POST(request: Request) {
     }
   }
 
-  const { data: priorRequest, error: priorRequestError } = await admin
-    .from('account_requests').select('id, status').eq('auth_user_id', user.id).maybeSingle();
-  if (priorRequestError) return NextResponse.json({ error: priorRequestError.message }, { status: 400 });
-  if (priorRequest?.status === 'pending') {
-    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
-  }
-
   const { error } = await admin.from('account_requests').upsert({
     auth_user_id: user.id, discord_id: discordId, discord_username: discordUsername, display_name: displayName,
     request_type: requestType, roblox_nickname: robloxNickname, current_rank: currentRank, unit_name: unitName,
@@ -186,6 +206,30 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase 관리 키가 설정되지 않았습니다.' }, { status: 503 });
   const { data, error } = await admin.from('account_requests').select('*').order('created_at', { ascending: false }).limit(200);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json({ requests: data ?? [] });
+  if (error) return NextResponse.json({ error: error.message }, { status: 503 });
+
+  const authUserIds = [...new Set((data ?? []).map((row) => row.auth_user_id).filter((id): id is string => typeof id === 'string'))];
+  const profileById = new Map<string, { role: string; current_rank: string | null }>();
+  if (authUserIds.length > 0) {
+    const { data: profiles, error: profilesError } = await admin
+      .from('profiles')
+      .select('id, role, current_rank')
+      .in('id', authUserIds);
+    if (profilesError) {
+      return NextResponse.json({ error: '가입 신청과 연결된 계정 권한을 확인하지 못했습니다.' }, { status: 503 });
+    }
+    for (const profile of profiles ?? []) {
+      profileById.set(profile.id, { role: profile.role, current_rank: profile.current_rank });
+    }
+  }
+
+  const requests = (data ?? []).map((row) => {
+    const profile = profileById.get(row.auth_user_id);
+    return {
+      ...row,
+      role: profile?.role ?? null,
+      current_rank: profile?.current_rank ?? row.current_rank,
+    };
+  });
+  return NextResponse.json({ requests });
 }

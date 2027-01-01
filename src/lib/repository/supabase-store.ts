@@ -185,12 +185,16 @@ export class SupabasePromotionRepository implements PromotionRepository {
     let query = this.supabase
       .from('promotion_whitelists')
       .select('*, promotion_applications(id, status)')
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(500);
 
     if (user.role === 'commander' || user.role === 'chief_of_staff') {
       query = query.eq('unit_name', user.unitName);
     } else if (user.role === 'applicant') {
       query = query.eq('discord_id', user.discordId ?? '');
+    } else if (!['personnel_review_officer', 'personnel_review_chief', 'department_head', 'reviewer', 'director'].includes(user.role)) {
+      // Unknown or unsupported roles must never inherit global application visibility.
+      return [];
     }
 
     const { data, error } = await query;
@@ -201,7 +205,30 @@ export class SupabasePromotionRepository implements PromotionRepository {
   async createWhitelist(
     user: UserProfile,
     input: CreateWhitelistInput
-  ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication }> {
+  ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication; auditLogPending?: boolean }> {
+    const openStatuses = [
+      'WHITELISTED',
+      'STAGE1_SUBMITTED',
+      'STAGE1_REVIEWING',
+      'STAGE2_INTERVIEW_PENDING',
+      'STAGE2_INTERVIEW_IN_PROGRESS',
+      'STAGE2_REVIEW_PENDING',
+      'FINAL_APPROVAL_PENDING',
+    ];
+    const { data: existingOpenApplication, error: existingApplicationError } = await this.supabase
+      .from('promotion_applications')
+      .select('id, document_number, status')
+      .eq('discord_id', input.discordId)
+      .in('status', openStatuses)
+      .limit(1)
+      .maybeSingle();
+    if (existingApplicationError) {
+      throw new Error('기존 진행 중인 진급 신청 확인에 실패했습니다: ' + existingApplicationError.message);
+    }
+    if (existingOpenApplication) {
+      throw new Error(`이미 진행 중인 진급 심의가 있습니다 (${existingOpenApplication.document_number}). 기존 심의가 종료된 뒤 새 화이트리스트를 등록하세요.`);
+    }
+
     const { data: generatedCycle, error: sequenceError } = await this.supabase.rpc('next_whitelist_cycle_name', {
       p_unit_name: input.unitName,
     });
@@ -229,8 +256,19 @@ export class SupabasePromotionRepository implements PromotionRepository {
 
     if (wlErr) throw new Error(wlErr.message);
 
+    const cleanupOrphanWhitelist = async () => {
+      const { error: cleanupError } = await this.supabase
+        .from('promotion_whitelists')
+        .delete()
+        .eq('id', wlRow.id);
+      if (cleanupError) {
+        console.error('[WHITELIST] orphan cleanup failed', { whitelistId: wlRow.id, error: cleanupError.message });
+      }
+    };
+
     const { data: generatedDocumentNumber, error: documentNumberError } = await this.supabase.rpc('next_promotion_document_number');
     if (documentNumberError || typeof generatedDocumentNumber !== 'string') {
+      await cleanupOrphanWhitelist();
       throw new Error(documentNumberError?.message ?? '문서번호 발급에 실패했습니다.');
     }
     const docNum = generatedDocumentNumber;
@@ -253,9 +291,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .select('*')
       .single();
 
-    if (appErr) throw new Error(appErr.message);
+    if (appErr) {
+      await cleanupOrphanWhitelist();
+      throw new Error(appErr.message);
+    }
 
-    await this.appendAuditLog({
+    let auditLogPending = false;
+    try {
+      await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
       actorName: user.displayName,
       actorRole: user.role,
@@ -264,14 +307,22 @@ export class SupabasePromotionRepository implements PromotionRepository {
       action: 'WHITELIST_REGISTERED',
       summary: `${input.robloxNickname} (${input.currentRank}→${input.targetRank}, ${input.unitName}) 화이트리스트 등록 · ${cycleName}`,
       beforeData: null,
-      afterData: { documentNumber: docNum, discordId: input.discordId, cycleName },
-    });
+        afterData: { documentNumber: docNum, discordId: input.discordId, cycleName },
+      });
+    } catch (error) {
+      auditLogPending = true;
+      console.error('[WHITELIST] audit log write failed after successful registration', {
+        whitelistId: wlRow.id,
+        applicationId: appRow.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
 
     const whitelist = mapWhitelist(wlRow);
     whitelist.applicationId = appRow.id;
     whitelist.applicationStatus = appRow.status;
 
-    return { whitelist, application: mapApplication(appRow) };
+    return { whitelist, application: mapApplication(appRow), auditLogPending };
   }
 
   async listApplications(user: UserProfile): Promise<PromotionApplication[]> {
@@ -288,6 +339,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       query = query.eq('unit_name', user.unitName);
     } else if (user.role === 'applicant') {
       query = query.eq('discord_id', user.discordId ?? '');
+    } else if (!['liaison', 'personnel_review_officer', 'personnel_review_chief', 'department_head', 'reviewer', 'director'].includes(user.role)) {
+      // Unknown or unsupported roles must never inherit global whitelist visibility.
+      return [];
     }
 
     const { data, error } = await query;
@@ -413,6 +467,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
+      .eq('updated_at', existing.updatedAt)
       .select('*')
       .single();
 
@@ -526,15 +581,21 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const nextStatus = authorize
       ? (finalStage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
       : 'STAGE1_REVIEWING';
+    const evaluatedAt = new Date().toISOString();
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
         status: nextStatus,
         stage1_ai_draft: adjustedDraft,
+        stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
+        stage1_evaluated_by_name: user.displayName,
+        stage1_evaluated_at: evaluatedAt,
+        stage1_reviewer_comment: comment.slice(0, 2000),
         ...(disciplineMissing ? { score_discipline: 5 } : {}),
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
+      .eq('updated_at', existing.updatedAt)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
@@ -632,11 +693,12 @@ export class SupabasePromotionRepository implements PromotionRepository {
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
+      .eq('updated_at', existing.updatedAt)
       .select('*')
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') throw new Error('신청 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.');
+      if (error.code === 'PGRST116') throw new Error('신청 상태가 변경되었거나 다른 심의관이 먼저 수정했습니다. 새로고침 후 다시 시도하세요.');
       throw new Error(error.message);
     }
     const updated = mapApplication(data);
@@ -690,12 +752,13 @@ export class SupabasePromotionRepository implements PromotionRepository {
     if (error) throw new Error(error.message);
     if (!sessionRow) return null;
 
-    const { data: msgRows } = await this.supabase
+    const { data: msgRows, error: messageReadError } = await this.supabase
       .from('interview_messages')
       .select('*')
       .eq('session_id', sessionRow.id)
       .order('created_at', { ascending: true });
 
+    if (messageReadError) throw new Error('면접 답변 기록을 불러오지 못했습니다: ' + messageReadError.message);
     return mapSession(sessionRow, (msgRows ?? []).map(mapMessage));
   }
 
@@ -831,34 +894,59 @@ export class SupabasePromotionRepository implements PromotionRepository {
     applicationId: string,
     event: IntegrityEvent
   ): Promise<InterviewSession> {
-    const current = await this.getInterviewSessionByApplicationId(applicationId);
-    if (!current) throw new Error('면접 세션을 찾을 수 없습니다.');
+    // Use updated_at as an optimistic concurrency token so simultaneous browser events
+    // cannot overwrite each other's integrity history or counters.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const { data: current, error: readError } = await this.supabase
+        .from('interview_sessions')
+        .select('id, status, integrity_events, paste_block_count, tab_switch_count, updated_at')
+        .eq('application_id', applicationId)
+        .maybeSingle();
 
-    if (current.integrityEvents.length >= 500) throw new Error('면접 무결성 이벤트 최대 보관 한도에 도달했습니다.');
-    const updatedEvents = [...current.integrityEvents, event];
-    const pasteBlockCount =
-      current.pasteBlockCount + (event.type === 'PASTE_BLOCKED' ? 1 : 0);
-    const tabSwitchCount =
-      current.tabSwitchCount +
-      (event.type === 'TAB_HIDDEN' || event.type === 'WINDOW_BLUR' ? 1 : 0);
+      if (readError) throw new Error(readError.message);
+      if (!current) throw new Error('면접 세션을 찾을 수 없습니다.');
+      if (current.status !== 'IN_PROGRESS') throw new Error('진행 중인 면접에서만 무결성 이벤트를 기록할 수 있습니다.');
 
-    const { error } = await this.supabase
-      .from('interview_sessions')
-      .update({
-        integrity_events: updatedEvents,
-        paste_block_count: pasteBlockCount,
-        tab_switch_count: tabSwitchCount,
-      })
-      .eq('id', current.id);
+      const currentEvents = Array.isArray(current.integrity_events)
+        ? current.integrity_events as IntegrityEvent[]
+        : [];
+      if (
+        event.type === 'TIME_EXPIRED' &&
+        currentEvents.some((savedEvent) => savedEvent.type === 'TIME_EXPIRED' && savedEvent.questionIndex === event.questionIndex)
+      ) {
+        const unchanged = await this.getInterviewSessionByApplicationId(applicationId);
+        if (!unchanged) throw new Error('면접 세션을 찾을 수 없습니다.');
+        return unchanged;
+      }
+      if (currentEvents.length >= 500) throw new Error('면접 무결성 이벤트 최대 보관 한도에 도달했습니다.');
 
-    if (error) throw new Error(error.message);
+      const updatedEvents = [...currentEvents, event];
+      const pasteBlockCount = Number(current.paste_block_count ?? 0) + (event.type === 'PASTE_BLOCKED' ? 1 : 0);
+      const tabSwitchCount = Number(current.tab_switch_count ?? 0) +
+        (event.type === 'TAB_HIDDEN' || event.type === 'WINDOW_BLUR' ? 1 : 0);
 
-    return {
-      ...current,
-      integrityEvents: updatedEvents,
-      pasteBlockCount,
-      tabSwitchCount,
-    };
+      const { data: updated, error: updateError } = await this.supabase
+        .from('interview_sessions')
+        .update({
+          integrity_events: updatedEvents,
+          paste_block_count: pasteBlockCount,
+          tab_switch_count: tabSwitchCount,
+        })
+        .eq('id', current.id)
+        .eq('status', 'IN_PROGRESS')
+        .eq('updated_at', current.updated_at)
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) throw new Error(updateError.message);
+      if (updated) {
+        const latest = await this.getInterviewSessionByApplicationId(applicationId);
+        if (!latest) throw new Error('면접 세션 저장 후 조회에 실패했습니다.');
+        return latest;
+      }
+    }
+
+    throw new Error('다른 면접 이벤트가 동시에 기록되었습니다. 잠시 후 다시 시도하세요.');
   }
 
   async completeInterviewSession(params: {
@@ -868,6 +956,85 @@ export class SupabasePromotionRepository implements PromotionRepository {
     aiDraftBreakdown: InterviewAiDraftBreakdown;
     aiDraftSummary: string;
   }): Promise<{ session: InterviewSession; application: PromotionApplication }> {
+    const [existingSession, existingApplication] = await Promise.all([
+      this.getInterviewSessionByApplicationId(params.applicationId),
+      this.getApplicationById(params.applicationId),
+    ]);
+    if (!existingSession || !existingApplication) {
+      throw new Error('면접 세션 또는 진급 신청서를 찾을 수 없습니다.');
+    }
+
+    const committedStatuses = ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED', 'APPROVED', 'REJECTED'];
+    const buildApplicationUpdate = (score: number, summary: string, completedAt: string) => ({
+      stage2_final_score: score,
+      stage2_reviewer_comment: summary,
+      stage2_finalized_by: null,
+      stage2_finalized_by_name: 'AI 자동 심사관',
+      stage2_finalized_at: completedAt,
+      status: score >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
+    });
+
+    // Recover the two-record commit if the session was saved but the application update failed.
+    // The stored AI result is authoritative; never re-run the model or overwrite that result.
+    if (existingSession.status === 'COMPLETED') {
+      if (
+        existingSession.aiDraftScore === null ||
+        !existingSession.aiDraftBreakdown ||
+        !existingSession.aiDraftSummary
+      ) {
+        throw new Error('종료된 면접에 저장된 AI 평가 결과가 없어 자동 복구할 수 없습니다.');
+      }
+
+      const savedScore = existingSession.aiDraftScore;
+      const savedSummary = existingSession.aiDraftSummary;
+      if (committedStatuses.includes(existingApplication.status)) {
+        if (existingApplication.stage2FinalScore !== savedScore) {
+          throw new Error('완료된 면접 점수와 진급 신청서 점수가 일치하지 않습니다. 관리자 확인이 필요합니다.');
+        }
+        return { session: existingSession, application: existingApplication };
+      }
+      if (existingApplication.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+        throw new Error('종료된 면접의 신청서 상태가 복구 가능한 상태가 아닙니다.');
+      }
+
+      const completedAt = existingSession.completedAt ?? new Date().toISOString();
+      const { data: recoveredApp, error: recoveryError } = await this.supabase
+        .from('promotion_applications')
+        .update(buildApplicationUpdate(savedScore, savedSummary, completedAt))
+        .eq('id', params.applicationId)
+        .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
+        .select('*')
+        .maybeSingle();
+
+      if (recoveryError) throw new Error('저장된 AI 면접 결과의 신청서 복구에 실패했습니다: ' + recoveryError.message);
+      if (!recoveredApp) {
+        const latest = await this.getApplicationById(params.applicationId);
+        if (latest && committedStatuses.includes(latest.status) && latest.stage2FinalScore === savedScore) {
+          return { session: existingSession, application: latest };
+        }
+        throw new Error('신청서 상태가 동시에 변경되어 면접 결과를 복구하지 못했습니다. 다시 조회하세요.');
+      }
+
+      const recoveredSession = await this.getInterviewSessionByApplicationId(params.applicationId);
+      if (!recoveredSession) throw new Error('면접 결과 복구 후 세션 조회에 실패했습니다.');
+      await this.appendAuditLog({
+        actorId: params.user.id.startsWith('demo-') ? null : params.user.id,
+        actorName: params.user.displayName,
+        actorRole: params.user.role,
+        targetType: 'interview',
+        targetId: params.applicationId,
+        action: 'STAGE2_AI_EVALUATION_RECOVERED',
+        summary: `2차 AI 면접 저장 결과 복구 완료 (${savedScore}/50점)`,
+        beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
+        afterData: { status: recoveredApp.status, aiFinalScore: savedScore, recoveredFromCompletedSession: true },
+      });
+      return { session: recoveredSession, application: mapApplication(recoveredApp) };
+    }
+
+    if (existingSession.status !== 'IN_PROGRESS' || existingApplication.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
+      throw new Error('진행 중인 면접과 신청서 상태가 일치하지 않습니다.');
+    }
+
     const now = new Date().toISOString();
     const { data: sessionUpdated, error: sessErr } = await this.supabase
       .from('interview_sessions')
@@ -884,31 +1051,21 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .maybeSingle();
 
     if (sessErr || !sessionUpdated) {
-      throw new Error(sessErr?.message ?? '이미 종료되었거나 진행 중이 아닌 면접입니다.');
+      throw new Error(sessErr?.message ?? '이미 종료되었거나 다른 요청에서 종료 중인 면접입니다.');
     }
 
     const { data: appRow, error: appErr } = await this.supabase
       .from('promotion_applications')
-      .update({
-        stage2_final_score: params.aiDraftScore,
-        stage2_reviewer_comment: params.aiDraftSummary,
-        stage2_finalized_by: null,
-        stage2_finalized_by_name: 'AI 자동 심사관',
-        stage2_finalized_at: now,
-        status: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED',
-      })
+      .update(buildApplicationUpdate(params.aiDraftScore, params.aiDraftSummary, now))
       .eq('id', params.applicationId)
       .eq('status', 'STAGE2_INTERVIEW_IN_PROGRESS')
       .select('*')
       .maybeSingle();
 
     if (appErr || !appRow) {
-      // Compensate the first write so the interview is not left half-completed.
-      await this.supabase.from('interview_sessions')
-        .update({ status: 'IN_PROGRESS', ai_draft_score: null, ai_draft_breakdown: null, ai_draft_summary: null, completed_at: null })
-        .eq('id', sessionUpdated.id)
-        .eq('status', 'COMPLETED');
-      throw new Error(appErr?.message ?? '신청서 상태가 변경되어 면접 종료를 완료하지 못했습니다. 다시 시도하세요.');
+      // Keep the completed session and its AI result as a recovery checkpoint.
+      // A retry can safely finish only the application update without another AI call.
+      throw new Error(appErr?.message ?? 'AI 평가 결과는 면접 세션에 보존되었습니다. 신청서 상태 반영을 재시도해야 합니다.');
     }
 
     const session = await this.getInterviewSessionByApplicationId(params.applicationId);
@@ -923,7 +1080,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       action: 'STAGE2_AI_EVALUATION_COMPLETED',
       summary: `2차 AI 정식 평가 완료 (${params.aiDraftScore}/50점 → 처장·부장 최종 인가 대기)`,
       beforeData: { status: 'STAGE2_INTERVIEW_IN_PROGRESS' },
-      afterData: { status: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'FINAL_APPROVAL_PENDING' : 'STAGE2_FAILED', aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
+      afterData: { status: appRow.status, aiFinalScore: params.aiDraftScore, aiRecommendation: params.aiDraftScore >= STAGE2_PASS_CUTOFF ? 'PASS_RECOMMENDED' : 'FAIL_RECOMMENDED' },
     });
 
     return { session, application: mapApplication(appRow) };

@@ -24,14 +24,21 @@ import type {
 import {
   canMakeFinalDecision,
   canReviewStage1Or2,
-  ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
-  STAGE1_RUBRIC,
   STAGE2_PASS_CUTOFF,
 } from '@/lib/constants';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Stage1ScoreCorrection } from '@/components/Stage1ScoreCorrection';
+
+function isSafeEvidenceUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
 
 interface ApplicationDetailClientProps {
   user: UserProfile;
@@ -47,90 +54,10 @@ export function ApplicationDetailClient({
   const [app, setApp] = useState<PromotionApplication>(initialApplication);
   const [interview, setInterview] = useState<InterviewSession | null>(initialInterview);
 
-  // Dynamic application routes can reuse this client component; reset the record when the applicant changes.
-  useEffect(() => {
-    setApp(initialApplication);
-    setInterview(initialInterview);
-  }, [initialApplication.id, initialInterview]);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  // 화이트리스트 부대장 종합의견의 AI 점수를 심의관이 확인·확정한다.
-  const [scoreCommanderOpinion, setScoreCommanderOpinion] = useState<string>(
-    app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : ''
-  );
-
-  useEffect(() => {
-    setScoreCommanderOpinion(app.commanderOpinionScore !== null ? String(app.commanderOpinionScore) : '');
-  }, [app.commanderOpinionScore]);
-
-  // 1차 심의 채점 state
-  const [disciplineNotes, setDisciplineNotes] = useState(app.disciplineRecordNotes);
-  const [scoreDiscipline, setScoreDiscipline] = useState<string>(
-    app.scoreDiscipline !== null ? String(app.scoreDiscipline) : ''
-  );
-  const [scoreReason, setScoreReason] = useState<string>(
-    app.scoreReason !== null ? String(app.scoreReason) : ''
-  );
-  const [scoreDuty, setScoreDuty] = useState<string>(
-    app.scoreDutyHistory !== null ? String(app.scoreDutyHistory) : ''
-  );
-  const [scoreAchievements, setScoreAchievements] = useState<string>(
-    app.scoreAchievements !== null ? String(app.scoreAchievements) : ''
-  );
-  const [stage1Comment, setStage1Comment] = useState(app.stage1ReviewerComment);
   const [stage1AuthorizationComment, setStage1AuthorizationComment] = useState('');
-
-  // AI 평가가 비동기로 도착하면 심의관 점수 입력란에 자동 반영한다.
-  // 이미 저장된 심의관 점수는 덮어쓰지 않는다.
-  useEffect(() => {
-    const draft = app.stage1AiDraft;
-    if (!draft) return;
-
-    if (app.scoreDiscipline === null) setScoreDiscipline(String(draft.suggestedScores.discipline));
-    if (app.scoreReason === null) setScoreReason(String(draft.suggestedScores.reason));
-    if (app.scoreDutyHistory === null) setScoreDuty(String(draft.suggestedScores.dutyHistory));
-    if (app.scoreAchievements === null) setScoreAchievements(String(draft.suggestedScores.achievements));
-    if (app.commanderOpinionScore === null) setScoreCommanderOpinion(String(draft.suggestedScores.commanderOpinion));
-    if (!app.stage1ReviewerComment?.trim()) setStage1Comment(draft.overallSummary.slice(0, 1800));
-  }, [app.stage1AiDraft?.generatedAt]);
-
-  // 2차 최종 점수 확정 state
-  const [stage2Score, setStage2Score] = useState<string>(
-    app.stage2FinalScore !== null
-      ? String(app.stage2FinalScore)
-      : interview?.aiDraftScore !== null && interview?.aiDraftScore !== undefined
-        ? String(interview.aiDraftScore)
-        : ''
-  );
-  const [stage2Comment, setStage2Comment] = useState(app.stage2ReviewerComment);
-  const [panelScores, setPanelScores] = useState<number[]>([0, 0, 0, 0]);
-  const [panelReasons, setPanelReasons] = useState<string[]>(['', '', '', '']);
-  const [panelComment, setPanelComment] = useState('');
-  const [panelReviews, setPanelReviews] = useState<Array<{ reviewer_id: string; reviewer_name: string; total_score: number; question_scores: Array<{ index: number; score: number; rationale: string }> }>>([]);
-  const [panelFeedback, setPanelFeedback] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!interview || interview.status !== 'COMPLETED' || !canReviewStage1Or2(user.role)) return;
-    let active = true;
-    fetch(`/api/interviews/${app.id}/reviewer-score`)
-      .then((res) => res.ok ? res.json() : null)
-      .then((data) => {
-        if (!active || !data) return;
-        setPanelReviews(data.reviews ?? []);
-        if ((data.reviews ?? []).length) {
-          const average = (data.reviews as Array<{ total_score: number }>).reduce((sum, row) => sum + Number(row.total_score), 0) / data.reviews.length;
-          setStage2Score(average.toFixed(1));
-        }
-        if (data.ownReview) {
-          setPanelScores(data.ownReview.question_scores.map((item: { score: number }) => item.score));
-          setPanelReasons(data.ownReview.question_scores.map((item: { rationale: string }) => item.rationale ?? ''));
-          setPanelComment(data.ownReview.comment ?? '');
-        }
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [app.id, interview, user.role]);
 
   // Start the official evaluation from the authenticated application page.
   // This is an explicit request, not a detached after() callback; transient failures are retried.
@@ -145,7 +72,6 @@ export function ApplicationDetailClient({
 
     let active = true;
     let attempts = 0;
-    let timer: number | undefined;
     autoStage1Started.current = app.id;
 
     const refreshApplication = async () => {
@@ -194,7 +120,7 @@ export function ApplicationDetailClient({
     };
 
     void runAutomaticEvaluation();
-    timer = window.setInterval(() => {
+    const timer = window.setInterval(() => {
       attempts += 1;
       void refreshApplication().then((completed) => {
         if (completed && timer) window.clearInterval(timer);
@@ -226,16 +152,6 @@ export function ApplicationDetailClient({
     )
   );
   const isOwner = user.role === 'applicant' && user.discordId === app.discordId;
-
-  const liveStage1Sum = Number(
-    (
-      (Number(scoreDiscipline) || 0) +
-      (Number(scoreReason) || 0) +
-      (Number(scoreDuty) || 0) +
-      (Number(scoreAchievements) || 0) +
-      (Number(scoreCommanderOpinion) || 0)
-    ).toFixed(1)
-  );
 
   const combinedTotal = Number(
     ((app.stage1Total || 0) + (app.stage2FinalScore || 0)).toFixed(1)
@@ -281,47 +197,15 @@ export function ApplicationDetailClient({
         return;
       }
       setApp(data.application);
-      setFeedback({ type: 'ok', text: authorize
+      const decisionMessage = authorize
         ? (data.application.status === 'STAGE2_INTERVIEW_PENDING' ? '1차 AI 평가 인가 완료. 2차 면접이 개방되었습니다.' : 'AI 평가 기준 미달로 1차 미통과 처리되었습니다.')
-        : '1차 AI 평가 반려가 완료되었습니다.' });
+        : '1차 AI 평가 반려가 완료되었습니다.';
+      setFeedback({
+        type: 'ok',
+        text: decisionMessage + (data.accountAccessRevocationPending ? ' 단, 신청자 계정 권한 회수가 완료되지 않아 관리자 확인이 필요합니다.' : '') + (data.accountAccessAuditLogPending ? ' 단, 계정 권한 회수 감사 로그 저장에 실패했습니다.' : '') + (data.auditLogPending ? ' 단, 결재 감사 로그 저장에 실패했습니다.' : ''),
+      });
     } catch {
       setFeedback({ type: 'err', text: '1차 AI 평가 인가 중 네트워크 오류가 발생했습니다.' });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handlePanelScoreSave(e: React.FormEvent) {
-    e.preventDefault();
-    if (panelScores.some((score, index) => score <= 0 || (score < (index < 2 ? 10 : 15) && panelReasons[index].trim().length < 5)) || panelComment.trim().length < 5) {
-      setPanelFeedback('각 문항 점수를 선택하고, 만점 미만 문항에는 감점 근거를 5자 이상 입력하세요.');
-      return;
-    }
-    setBusy('panel-score');
-    setPanelFeedback(null);
-    try {
-      const res = await fetch(`/api/interviews/${app.id}/reviewer-score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          questionScores: panelScores.map((score, index) => ({ score, rationale: panelReasons[index] })),
-          comment: panelComment,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setPanelFeedback(data.error || '독립 채점 저장에 실패했습니다.');
-        return;
-      }
-      setPanelFeedback(`본인 채점 ${data.review.total_score}/50점 저장 완료 · 현재 ${data.reviewerCount}명 평균 ${data.averageScore}/50점`);
-      const refreshed = await fetch(`/api/interviews/${app.id}/reviewer-score`);
-      if (refreshed.ok) {
-        const latest = await refreshed.json();
-        setPanelReviews(latest.reviews ?? []);
-      }
-      setStage2Score(String(data.averageScore));
-    } catch {
-      setPanelFeedback('독립 채점 저장 중 네트워크 오류가 발생했습니다.');
     } finally {
       setBusy(null);
     }
@@ -342,41 +226,11 @@ export function ApplicationDetailClient({
         return;
       }
       setFeedback({
-        type: 'ok',
-        text: `저장된 면접 기록으로 AI 평가를 완료했습니다. AI 평가 ${data.session?.aiDraftScore ?? data.application?.stage2FinalScore ?? '확인 필요'}/50점 · 심의 상세를 새로고침해 결과를 확인하세요.`,
+        type: data.accountAccessRevocationPending ? 'err' : 'ok',
+        text: `저장된 면접 기록으로 AI 평가를 완료했습니다. AI 평가 ${data.session?.aiDraftScore ?? data.application?.stage2FinalScore ?? '확인 필요'}/50점 · 심의 상세를 새로고침해 결과를 확인하세요.${data.accountAccessRevocationPending ? ' 단, 신청자 계정 권한 회수가 완료되지 않아 관리자 확인이 필요합니다.' : ''}${data.accountAccessAuditLogPending ? ' 계정 권한 회수는 완료됐지만 감사 로그 저장이 실패했습니다.' : ''}`,
       });
     } catch {
       setFeedback({ type: 'err', text: '면접 복구 요청 중 네트워크 오류가 발생했습니다. 기존 답변은 그대로 보존되며 재시도할 수 있습니다.' });
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleFinalizeStage2(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy('stage2');
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/interviews/${app.id}/finalize-score`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          stage2FinalScore: Number(stage2Score),
-          stage2ReviewerComment: stage2Comment,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'err', text: data.error || '2차 점수 확정 실패' });
-        return;
-      }
-      setApp(data.application);
-      setFeedback({
-        type: 'ok',
-        text: data.application.status === 'FINAL_APPROVAL_PENDING' ? `2차 구술 면접 최종 점수(${data.application.stage2FinalScore}/50점)가 확정되어 처장·부장 인가 대기로 전환되었습니다.` : `2차 구술 면접 ${data.application.stage2FinalScore}/50점으로 미통과 처리되었습니다.`,
-      });
-    } catch {
-      setFeedback({ type: 'err', text: '2차 점수 확정 중 네트워크 오류가 발생했습니다.' });
     } finally {
       setBusy(null);
     }
@@ -403,9 +257,12 @@ export function ApplicationDetailClient({
       setFeedback({
         type: 'ok',
         text:
-          decision === 'APPROVED'
+          (decision === 'APPROVED'
             ? `최종 진급 인가 승인 완료 (${data.application.approvalSerial}). 육본 인사보고서를 출력할 수 있습니다.`
-            : '최종 진급 심의 반려 처리가 완료되었습니다.',
+            : '최종 진급 심의 반려 처리가 완료되었습니다.') +
+          (data.accountAccessRevocationPending ? ' 단, 신청자 계정 권한 회수가 완료되지 않아 관리자 확인이 필요합니다.' : '') +
+          (data.accountAccessAuditLogPending ? ' 계정 권한 회수 감사 로그 저장에 실패했습니다.' : '') +
+          (data.auditLogPending ? ' 결재 감사 로그 저장에 실패했습니다.' : ''),
       });
     } catch {
       setFeedback({ type: 'err', text: '최종 인가 처리 중 네트워크 오류가 발생했습니다.' });
@@ -630,19 +487,28 @@ export function ApplicationDetailClient({
                 <p className="mt-1 text-xs text-[#6c7a72]">첨부된 증빙 링크가 없습니다.</p>
               ) : (
                 <ul className="mt-1.5 space-y-1.5">
-                  {app.evidenceLinks.map((link, idx) => (
-                    <li key={idx}>
-                      <a
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1b5e3b] underline underline-offset-2 hover:text-[#123d26]"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        {link.label} ({link.url})
-                      </a>
-                    </li>
-                  ))}
+                  {app.evidenceLinks.map((link, idx) => {
+                    const safeUrl = isSafeEvidenceUrl(link.url) ? link.url : null;
+                    return (
+                      <li key={idx}>
+                        {safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1b5e3b] underline underline-offset-2 hover:text-[#123d26]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {link.label} ({safeUrl})
+                          </a>
+                        ) : (
+                          <span className="text-xs text-[#8a3d32]">
+                            {link.label} · 안전하지 않은 주소로 차단됨: {link.url}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>

@@ -5,6 +5,7 @@ import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
+import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
 
 export const maxDuration = 60;
 
@@ -39,8 +40,40 @@ export async function POST(
   if (!isOwner && !isBoard) {
     return NextResponse.json({ error: '면접 종료 권한이 없습니다.' }, { status: 403 });
   }
-  if (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
-    return NextResponse.json({ error: '진행 중인 면접만 종료할 수 있습니다.' }, { status: 409 });
+  const committedStatuses = ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED', 'APPROVED', 'REJECTED'];
+  const alreadyCommitted = Boolean(
+    session.status === 'COMPLETED' &&
+    session.aiDraftScore !== null &&
+    committedStatuses.includes(application.status) &&
+    application.stage2FinalScore === session.aiDraftScore
+  );
+  const canResumeSavedResult = Boolean(
+    session.status === 'COMPLETED' &&
+    application.status === 'STAGE2_INTERVIEW_IN_PROGRESS' &&
+    session.aiDraftScore !== null &&
+    session.aiDraftBreakdown &&
+    session.aiDraftSummary
+  );
+  if (alreadyCommitted) {
+    let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
+    if (application.status === 'STAGE2_FAILED') {
+      try {
+        const revocation = await revokeAccountAfterPromotionFailure(
+          application.discordId,
+          `2차 AI 구술 면접 미통과: ${session.aiDraftScore}/50점`,
+          application.id,
+        );
+        accountAccessAuditLogPending = revocation.auditLogPending;
+      } catch (error) {
+        accountAccessRevocationPending = true;
+        console.error('[INTERVIEW] repeat completion account access revocation failed', error);
+      }
+    }
+    return NextResponse.json({ session, application, completed: true, alreadyCommitted: true, accountAccessRevocationPending, accountAccessAuditLogPending });
+  }
+  if (!canResumeSavedResult && (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS')) {
+    return NextResponse.json({ error: '진행 중이거나 복구 가능한 면접만 종료할 수 있습니다.' }, { status: 409 });
   }
   if (isOwner && !isBoard) {
     return NextResponse.json({ error: '응시자는 모든 면접 문항을 완료해야 종료할 수 있습니다.' }, { status: 403 });
@@ -54,13 +87,19 @@ export async function POST(
   }
 
   const engine = getInterviewEngine();
-  const evaluation = await engine.evaluateInterviewTranscript({
-    application,
-    messages: session.messages,
-    questionsPlan: session.questionsPlan,
-    pasteBlockCount: session.pasteBlockCount,
-    tabSwitchCount: session.tabSwitchCount,
-  });
+  const evaluation = canResumeSavedResult
+    ? {
+        score: session.aiDraftScore as number,
+        breakdown: session.aiDraftBreakdown as NonNullable<typeof session.aiDraftBreakdown>,
+        summary: session.aiDraftSummary as string,
+      }
+    : await engine.evaluateInterviewTranscript({
+        application,
+        messages: session.messages,
+        questionsPlan: session.questionsPlan,
+        pasteBlockCount: session.pasteBlockCount,
+        tabSwitchCount: session.tabSwitchCount,
+      });
   if (evaluation.breakdown.evaluationStatus === 'FAILED') {
     return NextResponse.json({
       error: 'AI 2차 평가가 완료되지 않아 심사 결과를 확정하지 않았습니다. AI 연결 상태를 확인한 뒤 재시도하세요.',
@@ -84,27 +123,51 @@ export async function POST(
       repo.getInterviewSessionByApplicationId(applicationId).catch(() => null),
       repo.getApplicationById(applicationId).catch(() => null),
     ]);
-    if (latestSession?.status === 'COMPLETED' && latestApplication) {
-      return NextResponse.json({ session: latestSession, application: latestApplication, completed: true });
+    const applicationFinalized = Boolean(
+      latestApplication &&
+      ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(latestApplication.status) &&
+      latestApplication.stage2FinalScore === evaluation.score
+    );
+    if (latestSession?.status === 'COMPLETED' && applicationFinalized && latestApplication) {
+      // Continue through shared post-commit actions, including account revocation and notification.
+      completion = { session: latestSession, application: latestApplication };
+    } else {
+      const failureDetail = error instanceof Error
+        ? error.message.slice(0, 700)
+        : '오류 객체에서 상세 메시지를 확인할 수 없습니다.';
+      return NextResponse.json({
+        error: '저장된 답변은 보존되어 있습니다. AI 평가 결과의 종료 저장 단계에서 오류가 발생했습니다.',
+        evaluationError: failureDetail,
+        failurePhase: 'INTERVIEW_FINALIZATION',
+        evaluationPending: true,
+        session: latestSession ?? session,
+        application: latestApplication ?? application,
+        persistenceState: {
+          sessionStatus: latestSession?.status ?? 'UNKNOWN',
+          applicationStatus: latestApplication?.status ?? 'UNKNOWN',
+          applicationScoreCommitted: applicationFinalized,
+        },
+      }, { status: 503 });
     }
-    const failureDetail = error instanceof Error
-      ? error.message.slice(0, 700)
-      : '오류 객체에서 상세 메시지를 확인할 수 없습니다.';
-    return NextResponse.json({
-      error: '저장된 답변은 보존되어 있습니다. AI 평가 결과의 종료 저장 단계에서 오류가 발생했습니다.',
-      evaluationError: failureDetail,
-      failurePhase: 'INTERVIEW_FINALIZATION',
-      evaluationPending: true,
-      session: latestSession ?? session,
-      application: latestApplication ?? application,
-      persistenceState: {
-        sessionStatus: latestSession?.status ?? 'UNKNOWN',
-        applicationStatus: latestApplication?.status ?? 'UNKNOWN',
-      },
-    }, { status: 503 });
   }
 
   const { session: completedSession, application: updatedApp } = completion;
+
+  let accountAccessRevocationPending = false;
+  let accountAccessAuditLogPending = false;
+  if (updatedApp.status === 'STAGE2_FAILED') {
+    try {
+      const revocation = await revokeAccountAfterPromotionFailure(
+        updatedApp.discordId,
+        `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
+        updatedApp.id,
+      );
+      accountAccessAuditLogPending = revocation.auditLogPending;
+    } catch (error) {
+      accountAccessRevocationPending = true;
+      console.error('[INTERVIEW] reviewer recovery account access revocation failed', error);
+    }
+  }
 
   try {
     scheduleDiscordPromotionWebhook({
@@ -142,5 +205,5 @@ export async function POST(
     console.error('[INTERVIEW] reviewer recovery Discord notification scheduling failed', error);
   }
 
-  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true });
+  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true, accountAccessRevocationPending, accountAccessAuditLogPending });
 }

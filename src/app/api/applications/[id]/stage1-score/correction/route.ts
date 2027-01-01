@@ -75,8 +75,10 @@ export async function POST(
     return NextResponse.json({ error: 'AI 1차 평가가 생성된 이후에만 점수를 정정할 수 있습니다.' }, { status: 409 });
   }
 
+  let application;
+  let auditLogPending = false;
   try {
-    const { application } = await repo.saveStage1Score(user, id, {
+    const result = await repo.saveStage1Score(user, id, {
       disciplineRecordNotes: parsed.data.disciplineRecordNotes,
       scoreDiscipline: parsed.data.scoreDiscipline,
       scoreReason: parsed.data.scoreReason,
@@ -86,6 +88,31 @@ export async function POST(
       stage1ReviewerComment: parsed.data.reason,
       finalizeStage1: false,
     });
+    application = result.application;
+  } catch (error) {
+    const latest = await repo.getApplicationById(id).catch(() => null);
+    const correctionWasCommitted = Boolean(
+      latest &&
+      latest.updatedAt !== existing.updatedAt &&
+      latest.disciplineRecordNotes === parsed.data.disciplineRecordNotes &&
+      latest.scoreDiscipline === parsed.data.scoreDiscipline &&
+      latest.scoreReason === parsed.data.scoreReason &&
+      latest.scoreDutyHistory === parsed.data.scoreDutyHistory &&
+      latest.scoreAchievements === parsed.data.scoreAchievements &&
+      latest.commanderOpinionScore === parsed.data.scoreCommanderOpinion &&
+      latest.stage1ReviewerComment === parsed.data.reason
+    );
+    if (!correctionWasCommitted || !latest) {
+      const message = error instanceof Error ? error.message : '점수 정정 중 오류가 발생했습니다.';
+      return NextResponse.json({ error: message }, { status: 409 });
+    }
+    application = latest;
+    auditLogPending = true;
+    console.error('[STAGE1-CORRECTION] correction committed but audit log write failed', {
+      applicationId: id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 
     scheduleDiscordPromotionWebhook({
       eventTitle: '심의관 점수 정정',
@@ -102,9 +129,5 @@ export async function POST(
       useFinalChannel: true,
     });
 
-    return NextResponse.json({ application });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '점수 정정 중 오류가 발생했습니다.';
-    return NextResponse.json({ error: message }, { status: 409 });
-  }
+    return NextResponse.json({ application, auditLogPending });
 }

@@ -29,18 +29,20 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
     { label: '', url: '' },
   ]);
   const [submitting, setSubmitting] = useState(false);
-  const startedAtRef = useRef(Date.now());
+  const startedAtRef = useRef<number | null>(null);
   const attemptsRef = useRef(0);
+  const [submitAttempts, setSubmitAttempts] = useState(0);
   const integrityRef = useRef<Array<{ type: 'PASTE_BLOCKED' | 'TAB_HIDDEN' | 'WINDOW_BLUR'; elapsedSeconds: number }>>([]);
   const [integrityCounts, setIntegrityCounts] = useState({ paste: 0, tab: 0 });
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   useEffect(() => {
-    const timer = window.setInterval(() => setElapsedSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000)), 1000);
+    startedAtRef.current = Date.now();
+    const timer = window.setInterval(() => setElapsedSeconds(Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000)), 1000);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
     const record = (type: 'TAB_HIDDEN' | 'WINDOW_BLUR') => {
-      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
       integrityRef.current.push({ type, elapsedSeconds });
       setIntegrityCounts((prev) => ({ ...prev, tab: prev.tab + 1 }));
     };
@@ -55,13 +57,13 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   }, []);
   function blockCopy(e: React.ClipboardEvent<HTMLFormElement>) {
     e.preventDefault();
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
     integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
     setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
   }
   function blockPaste(e: React.ClipboardEvent<HTMLFormElement>) {
     e.preventDefault();
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
     integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
     setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
   }
@@ -134,6 +136,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
     e.preventDefault();
     if (!openApp) return;
     attemptsRef.current += 1;
+    setSubmitAttempts(attemptsRef.current);
     setSubmitting(true);
     setError(null);
 
@@ -159,7 +162,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           postTransferAchievements,
           futureServicePlan,
           evidenceLinks: cleanedLinks,
-          applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)),
+          applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000)),
           applicationSubmitAttempts: attemptsRef.current,
           applicationPasteBlockCount: integrityRef.current.filter((event) => event.type === 'PASTE_BLOCKED').length,
           applicationTabSwitchCount: integrityRef.current.filter((event) => event.type !== 'PASTE_BLOCKED').length,
@@ -226,7 +229,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
 
       <form onSubmit={handleSubmit} onPasteCapture={blockPaste} onCopyCapture={blockCopy} onCutCapture={blockCopy} className="space-y-6">
         <div className="rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <strong>작성 무결성 기록</strong> · 작성 시간 {elapsedSeconds}초 · 복사/붙여넣기 차단 차단 {integrityCounts.paste}회 · 탭/창 이탈 {integrityCounts.tab}회 · 제출 시도 {attemptsRef.current}회
+          <strong>작성 무결성 기록</strong> · 작성 시간 {elapsedSeconds}초 · 복사/붙여넣기 차단 차단 {integrityCounts.paste}회 · 탭/창 이탈 {integrityCounts.tab}회 · 제출 시도 {submitAttempts}회
           <p className="mt-1">브라우저 환경에서 기록되는 참고자료이며, 기록만으로 부정행위를 확정하지 않습니다.</p>
         </div>
         {error && (

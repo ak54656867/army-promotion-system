@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Copy, Download, FileSpreadsheet, Printer } from 'lucide-react';
 import type { InterviewSession, PromotionApplication } from '@/types/domain';
@@ -19,29 +19,26 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
   const [copied, setCopied] = useState(false);
 
   const selected = rows.find((r) => r.application.id === selectedId) ?? rows[0] ?? null;
-  const [scores, setScores] = useState<string[]>(['', '', '', '', '']);
-  const [reasons, setReasons] = useState<string[]>(['', '', '', '', '']);
+  const selectedDraft = selected?.application.stage1AiDraft ?? null;
+  const scores = selected ? [
+    String(selectedDraft?.suggestedScores.discipline ?? selected.application.scoreDiscipline ?? ''),
+    String(selectedDraft?.suggestedScores.reason ?? selected.application.scoreReason ?? ''),
+    String(selectedDraft?.suggestedScores.dutyHistory ?? selected.application.scoreDutyHistory ?? ''),
+    String(selectedDraft?.suggestedScores.achievements ?? selected.application.scoreAchievements ?? ''),
+    String(selectedDraft?.suggestedScores.commanderOpinion ?? selected.application.commanderOpinionScore ?? ''),
+  ] : ['', '', '', '', ''];
+  const reasons = selectedDraft ? [
+    selectedDraft.rationale.discipline,
+    selectedDraft.rationale.reason,
+    selectedDraft.rationale.dutyHistory,
+    selectedDraft.rationale.achievements,
+    selectedDraft.rationale.commanderOpinion,
+  ] : ['', '', '', '', ''];
   const [decisionComment, setDecisionComment] = useState('');
   const [busyStage1, setBusyStage1] = useState(false);
   const [stage1Feedback, setStage1Feedback] = useState('');
   const [busyStage2, setBusyStage2] = useState(false);
   const [stage2Feedback, setStage2Feedback] = useState('');
-
-  useEffect(() => {
-    if (!selected) return;
-    const app = selected.application;
-    const draft = app.stage1AiDraft;
-    setScores([
-      String(draft?.suggestedScores.discipline ?? app.scoreDiscipline ?? ''),
-      String(draft?.suggestedScores.reason ?? app.scoreReason ?? ''),
-      String(draft?.suggestedScores.dutyHistory ?? app.scoreDutyHistory ?? ''),
-      String(draft?.suggestedScores.achievements ?? app.scoreAchievements ?? ''),
-      String(draft?.suggestedScores.commanderOpinion ?? app.commanderOpinionScore ?? ''),
-    ]);
-    setReasons(draft ? [draft.rationale.discipline, draft.rationale.reason, draft.rationale.dutyHistory, draft.rationale.achievements, draft.rationale.commanderOpinion] : ['', '', '', '', '']);
-    setDecisionComment('');
-    setStage1Feedback('');
-  }, [selectedId, rows]);
 
   async function decideStage1(authorize: boolean) {
     if (!selected) return;
@@ -58,6 +55,15 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '1차 인가 처리에 실패했습니다.');
+      const stage1Warnings = [
+        data.accountAccessRevocationPending ? '신청자 계정 권한 회수가 완료되지 않았습니다.' : '',
+        data.accountAccessAuditLogPending ? '계정 권한 회수 감사 로그 저장에 실패했습니다.' : '',
+        data.auditLogPending ? '결재 감사 로그 저장에 실패했습니다.' : '',
+      ].filter(Boolean);
+      if (stage1Warnings.length) {
+        setStage1Feedback(`인가·반려 결과는 저장되었습니다. ${stage1Warnings.join(' ')} 관리자 확인이 필요합니다.`);
+        return;
+      }
       window.location.reload();
     } catch (error) {
       setStage1Feedback(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
@@ -80,6 +86,15 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '2차 최종 인가 처리에 실패했습니다.');
+      const stage2Warnings = [
+        data.accountAccessRevocationPending ? '신청자 계정 권한 회수가 완료되지 않았습니다.' : '',
+        data.accountAccessAuditLogPending ? '계정 권한 회수 감사 로그 저장에 실패했습니다.' : '',
+        data.auditLogPending ? '결재 감사 로그 저장에 실패했습니다.' : '',
+      ].filter(Boolean);
+      if (stage2Warnings.length) {
+        setStage2Feedback(`최종 결재 결과는 저장되었습니다. ${stage2Warnings.join(' ')} 관리자 확인이 필요합니다.`);
+        return;
+      }
       window.location.reload();
     } catch (error) {
       setStage2Feedback(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
@@ -145,7 +160,12 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                   <button
                     key={app.id}
                     type="button"
-                    onClick={() => setSelectedId(app.id)}
+                    onClick={() => {
+                      setSelectedId(app.id);
+                      setDecisionComment('');
+                      setStage1Feedback('');
+                      setStage2Feedback('');
+                    }}
                     className={`w-full rounded-md border p-3.5 text-left transition ${
                       isSelected
                         ? 'border-[#1c3127] bg-[#f2f6f3]'

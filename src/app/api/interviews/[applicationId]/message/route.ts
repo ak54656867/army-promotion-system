@@ -18,7 +18,7 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
   }
-  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 12);
+  const rate = await consumeRateLimit('AI_RATE_LIMITER', `ai:${user.id}`, 1);
   if (!rate.allowed) {
     const status = rate.reason === 'limited' ? 429 : 503;
     return NextResponse.json(
@@ -41,7 +41,97 @@ export async function POST(
     return NextResponse.json({ error: '면접 답변은 배정된 신청자 본인만 제출할 수 있습니다.' }, { status: 403 });
   }
   if (session.status === 'COMPLETED') {
-    return NextResponse.json({ session, application, completed: true });
+    if (session.aiDraftScore === null || !session.aiDraftBreakdown || !session.aiDraftSummary) {
+      return NextResponse.json({
+        error: '면접 세션은 종료됐지만 저장된 AI 평가 결과를 확인할 수 없습니다. 관리자 확인이 필요합니다.',
+        completed: false,
+      }, { status: 503 });
+    }
+
+    const committedStatuses = ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED', 'APPROVED', 'REJECTED'];
+    let completedSession = session;
+    let updatedApplication = application;
+    let recoveredNow = false;
+
+    if (committedStatuses.includes(application.status)) {
+      if (application.stage2FinalScore !== session.aiDraftScore) {
+        return NextResponse.json({
+          error: '면접 세션 점수와 신청서 최종 점수가 일치하지 않습니다. 관리자 확인이 필요합니다.',
+          persistenceState: { sessionStatus: session.status, applicationStatus: application.status },
+        }, { status: 409 });
+      }
+    } else if (application.status === 'STAGE2_INTERVIEW_IN_PROGRESS') {
+      try {
+        const resumed = await repo.completeInterviewSession({
+          user,
+          applicationId,
+          aiDraftScore: session.aiDraftScore,
+          aiDraftBreakdown: session.aiDraftBreakdown,
+          aiDraftSummary: session.aiDraftSummary,
+        });
+        completedSession = resumed.session;
+        updatedApplication = resumed.application;
+        recoveredNow = true;
+      } catch (error) {
+        const [latestSession, latestApplication] = await Promise.all([
+          repo.getInterviewSessionByApplicationId(applicationId).catch(() => null),
+          repo.getApplicationById(applicationId).catch(() => null),
+        ]);
+        const recovered = Boolean(
+          latestSession?.status === 'COMPLETED' &&
+          latestSession.aiDraftScore !== null &&
+          latestApplication &&
+          committedStatuses.includes(latestApplication.status) &&
+          latestApplication.stage2FinalScore === latestSession.aiDraftScore
+        );
+        if (!recovered || !latestSession || !latestApplication) {
+          return NextResponse.json({
+            error: '저장된 AI 평가 결과는 보존되어 있습니다. 신청서 상태 복구가 아직 완료되지 않았습니다. 심의관에게 복구를 요청하세요.',
+            evaluationPending: true,
+            evaluationError: error instanceof Error ? error.message.slice(0, 400) : '알 수 없는 복구 오류',
+            session: latestSession ?? session,
+            application: latestApplication ?? application,
+            persistenceState: {
+              sessionStatus: latestSession?.status ?? 'UNKNOWN',
+              applicationStatus: latestApplication?.status ?? 'UNKNOWN',
+            },
+          }, { status: 503 });
+        }
+        completedSession = latestSession;
+        updatedApplication = latestApplication;
+        recoveredNow = true;
+      }
+    } else {
+      return NextResponse.json({
+        error: '종료된 면접과 연결된 신청서가 복구 가능한 상태가 아닙니다.',
+        persistenceState: { sessionStatus: session.status, applicationStatus: application.status },
+      }, { status: 409 });
+    }
+
+    let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
+    if (updatedApplication.status === 'STAGE2_FAILED') {
+      try {
+        const revocation = await revokeAccountAfterPromotionFailure(
+          updatedApplication.discordId,
+          `2차 AI 구술 면접 미통과: ${completedSession.aiDraftScore}/50점`,
+          updatedApplication.id,
+        );
+        accountAccessAuditLogPending = revocation.auditLogPending;
+      } catch (error) {
+        accountAccessRevocationPending = true;
+        console.error('[INTERVIEW] recovered completion account access revocation failed', error);
+      }
+    }
+
+    return NextResponse.json({
+      session: completedSession,
+      application: updatedApplication,
+      completed: true,
+      recovered: recoveredNow,
+      accountAccessRevocationPending,
+      accountAccessAuditLogPending,
+    });
   }
   if (application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
     return NextResponse.json({ error: '2차 면접 진행 상태가 아닙니다.' }, { status: 409 });
@@ -88,31 +178,49 @@ export async function POST(
 
   const hasFollowUpAlready = lastFollowUpIndex >= 0;
   const answerAlreadySaved = existingAnswerIndex >= 0;
-  let effectiveAnswer = answerAlreadySaved
+  const lastPrompt = lastPromptIndex >= 0 ? session.messages[lastPromptIndex] : null;
+  if (!lastPrompt) {
+    return NextResponse.json({ error: '현재 문항의 서버 질문 기록을 확인할 수 없어 답변 시간을 검증하지 못했습니다.' }, { status: 409 });
+  }
+  const promptCreatedAt = Date.parse(lastPrompt.createdAt);
+  if (!Number.isFinite(promptCreatedAt)) {
+    return NextResponse.json({ error: '서버 질문 시작 시각을 확인할 수 없어 답변을 안전하게 저장하지 못했습니다.' }, { status: 503 });
+  }
+  const serverElapsedSeconds = Math.max(0, Math.floor((Date.now() - promptCreatedAt) / 1000));
+  const serverTimedOut = serverElapsedSeconds >= currentQ.timeLimitSec;
+  const effectiveAnswer = answerAlreadySaved
     ? session.messages[existingAnswerIndex].content.replace(' [시간 만료 자동 제출]', '')
     : parsed.data.content;
 
-  // 1. 해당 질문에 대한 답변이 아직 저장되지 않은 경우에만 한 번 기록한다.
+  // 1. 해당 질문의 답변 시간과 시간 초과 여부는 브라우저가 아니라 서버 질문 시각으로 계산한다.
   if (!answerAlreadySaved) {
     await repo.appendInterviewMessage({
       sessionId: session.id,
       questionIndex: qIndex,
       sender: 'applicant',
       messageType: 'answer',
-      content: parsed.data.timedOut
+      content: serverTimedOut
         ? `${parsed.data.content} [시간 만료 자동 제출]`
         : parsed.data.content,
-      elapsedSeconds: parsed.data.elapsedSeconds,
+      elapsedSeconds: serverElapsedSeconds,
     });
+  }
 
-    if (parsed.data.timedOut) {
-      await repo.recordIntegrityEvent(applicationId, {
-        type: 'TIME_EXPIRED',
-        questionIndex: qIndex,
-        timestamp: new Date().toISOString(),
-        detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
-      });
-    }
+  // The answer may have been committed before the timeout event write failed.
+  // Retry from the saved timeout marker so the integrity event is not silently lost.
+  const answerTimedOut = answerAlreadySaved
+    ? session.messages[existingAnswerIndex].content.includes('[시간 만료 자동 제출]')
+    : serverTimedOut;
+  const timeoutEventAlreadySaved = session.integrityEvents.some(
+    (event) => event.type === 'TIME_EXPIRED' && event.questionIndex === qIndex
+  );
+  if (answerTimedOut && !timeoutEventAlreadySaved) {
+    await repo.recordIntegrityEvent(applicationId, {
+      type: 'TIME_EXPIRED',
+      questionIndex: qIndex,
+      timestamp: new Date().toISOString(),
+      detail: `문항 ${qIndex + 1} 제한시간 만료로 자동 제출됨`,
+    });
   }
 
   const engine = getInterviewEngine();
@@ -212,32 +320,44 @@ export async function POST(
     ]);
 
     // The database may have committed the completion before a later audit/log step failed.
-    if (recoverableSession?.status === 'COMPLETED' && recoverableApplication) {
+    const applicationFinalized = Boolean(
+      recoverableApplication &&
+      ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(recoverableApplication.status) &&
+      recoverableApplication.stage2FinalScore === evaluation.score
+    );
+    if (recoverableSession?.status === 'COMPLETED' && applicationFinalized && recoverableApplication) {
+      // Continue through shared post-commit actions, including account revocation and notification.
+      completion = { session: recoverableSession, application: recoverableApplication };
+    } else {
       return NextResponse.json({
-        session: recoverableSession,
-        application: recoverableApplication,
-        completed: true,
-      });
+        error: '모든 답변과 AI 평가 결과는 보존되었습니다. 면접 종료 저장 단계에서 오류가 발생했습니다. 입력을 다시 하지 말고 저장된 답변으로 재시도하세요.',
+        evaluationPending: true,
+        session: recoverableSession ?? latestSession,
+        application: recoverableApplication ?? application,
+        persistenceState: {
+          sessionStatus: recoverableSession?.status ?? 'UNKNOWN',
+          applicationStatus: recoverableApplication?.status ?? 'UNKNOWN',
+          applicationScoreCommitted: applicationFinalized,
+        },
+      }, { status: 503 });
     }
-
-    return NextResponse.json({
-      error: '모든 답변과 AI 평가 결과는 보존되었습니다. 면접 종료 저장 단계에서 오류가 발생했습니다. 입력을 다시 하지 말고 저장된 답변으로 재시도하세요.',
-      evaluationPending: true,
-      session: recoverableSession ?? latestSession,
-    }, { status: 503 });
   }
 
   const { session: completedSession, application: updatedApp } = completion;
 
+  let accountAccessRevocationPending = false;
+  let accountAccessAuditLogPending = false;
   if (updatedApp.status === 'STAGE2_FAILED') {
     try {
-      await revokeAccountAfterPromotionFailure(
+      const revocation = await revokeAccountAfterPromotionFailure(
         updatedApp.discordId,
         `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
         updatedApp.id,
       );
+      accountAccessAuditLogPending = revocation.auditLogPending;
     } catch (error) {
-      // A post-completion access-revocation failure must not turn a completed interview into HTTP 500.
+      accountAccessRevocationPending = true;
+      // The interview result is already committed; expose the pending security action for recovery.
       console.error('[INTERVIEW] post-completion account access revocation failed', error);
     }
   }
@@ -282,5 +402,7 @@ export async function POST(
     session: completedSession,
     application: updatedApp,
     completed: true,
+    accountAccessRevocationPending,
+      accountAccessAuditLogPending,
   });
 }

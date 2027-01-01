@@ -66,7 +66,7 @@ export interface PromotionRepository {
   createWhitelist(
     user: UserProfile,
     input: CreateWhitelistInput
-  ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication }>;
+  ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication; auditLogPending?: boolean }>;
 
   listApplications(user: UserProfile): Promise<PromotionApplication[]>;
   getApplicationById(id: string): Promise<PromotionApplication | null>;

@@ -39,7 +39,18 @@ export const submitApplicationSchema = z.object({
     .array(
       z.object({
         label: z.string().trim().min(1).max(100),
-        url: z.string().trim().url('올바른 증빙 URL(https://...)을 입력하세요.'),
+        url: z.string()
+          .trim()
+          .max(2048, '증빙 URL은 2,048자 이하여야 합니다.')
+          .url('올바른 증빙 URL을 입력하세요.')
+          .refine((value) => {
+            try {
+              const parsed = new URL(value);
+              return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+            } catch {
+              return false;
+            }
+          }, '증빙 링크는 사용자 정보가 포함되지 않은 HTTPS 주소만 허용합니다.'),
       })
     )
     .max(10)

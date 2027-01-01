@@ -26,8 +26,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Lint application
+        run: npm run lint
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+      - name: Audit all dependencies
+        run: npm audit --audit-level=high
       - name: Build Next.js application
         run: npm run build
       - name: Build Cloudflare Workers bundle
