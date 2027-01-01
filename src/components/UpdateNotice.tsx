@@ -4,10 +4,27 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-account-revocation-audit-state-v2';
+const CURRENT_UPDATE = '2027-01-01-stage2-correction-final-decision-undo-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '2차 점수 정정 및 최종 결재 취소',
+    title: '2차 AI 평가 정정과 최종 인가·반려 되돌리기 기능',
+    category: '신규 기능 · 심의 정정',
+    description: '완료된 2차 AI 면접의 문항별 점수·평가 근거를 정정하고, 이미 처리된 최종 인가 또는 반려를 취소해 재심의할 수 있도록 기능을 추가했습니다.',
+    details: [
+      '2차 AI 문항별 점수와 평가 근거를 정정하고 총점을 자동 재계산합니다. 기존 면접 답변과 원본 평가 데이터는 보존됩니다.',
+      '점수 정정 후 1차·2차·총점 기준에 따라 심의 상태를 다시 판정합니다.',
+      '최종 인가·반려 완료 건은 취소 사유를 기록하고 최종 결재 대기 또는 해당 단계 미통과 상태로 되돌릴 수 있습니다.',
+      '최종 반려 취소 시 신청자 계정 접근 및 기존 화이트리스트 권한 복구를 시도하며, 복구 실패는 별도 경고로 반환합니다.',
+      '수정자·처리 시각·변경 전후 점수 및 결재 내역을 감사 로그에 기록합니다.',
+      '기능은 배포 후 처장·부장 및 권한이 부여된 심의 담당자만 사용할 수 있습니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2027. 01. 01.',
     version: '계정 권한 회수 감사 상태 분리',
