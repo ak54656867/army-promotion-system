@@ -116,6 +116,7 @@ export async function POST(
   );
 
   let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
   if (parsed.data.decision === 'REJECTED') {
     try {
       const revocation = await revokeAccountAfterPromotionFailure(
@@ -123,7 +124,7 @@ export async function POST(
         `최종 진급 심의 반려: ${parsed.data.comment}`,
         updated.id,
       );
-      accountAccessRevocationPending = revocation.auditLogPending;
+      accountAccessAuditLogPending = revocation.auditLogPending;
     } catch (error) {
       accountAccessRevocationPending = true;
       // The final decision is committed already; do not report it as an uncommitted failure.
@@ -153,5 +154,6 @@ export async function POST(
     useFinalChannel: true,
   });
 
-  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending, auditLogPending });
+  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending,
+      accountAccessAuditLogPending, auditLogPending });
 }
