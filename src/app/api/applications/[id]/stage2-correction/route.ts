@@ -50,10 +50,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (submitted.size !== original.questionScores.length || original.questionScores.some((item) => !submitted.has(Number(item.index)))) {
     return NextResponse.json({ error: '기존 문항 구성을 변경할 수 없습니다. 모든 문항을 빠짐없이 수정하세요.' }, { status: 400 });
   }
-  const nextQuestionScores = original.questionScores.map((item) => {
+  const exceedsQuestionMaximum = original.questionScores.some((item) => {
     const change = submitted.get(Number(item.index))!;
     const maxScore = Number(item.maxScore ?? 0);
-    if (!Number.isFinite(maxScore) || maxScore <= 0 || change.score > maxScore) throw new Error('문항별 배점 범위를 초과했습니다.');
+    return !Number.isFinite(maxScore) || maxScore <= 0 || change.score > maxScore;
+  });
+  if (exceedsQuestionMaximum) return NextResponse.json({ error: '문항별 배점 범위를 초과했습니다.' }, { status: 400 });
+  const nextQuestionScores = original.questionScores.map((item) => {
+    const change = submitted.get(Number(item.index))!;
     return { ...item, score: change.score, rationale: change.rationale };
   });
   const total = Number(nextQuestionScores.reduce((sum, item) => sum + Number(item.score), 0).toFixed(1));
