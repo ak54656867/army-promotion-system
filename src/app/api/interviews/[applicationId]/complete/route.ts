@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { STAGE2_PASS_CUTOFF } from '@/lib/constants';
+import { STAGE2_PASS_CUTOFF, canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
-import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
