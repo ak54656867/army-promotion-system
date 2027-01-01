@@ -7,6 +7,7 @@ import type { InterviewSession, PromotionApplication } from '@/types/domain';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Stage1ScoreCorrection } from '@/components/Stage1ScoreCorrection';
+import { Stage2ScoreCorrection } from '@/components/Stage2ScoreCorrection';
 import { STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 
 interface ReportRow {
@@ -39,6 +40,9 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
   const [stage1Feedback, setStage1Feedback] = useState('');
   const [busyStage2, setBusyStage2] = useState(false);
   const [stage2Feedback, setStage2Feedback] = useState('');
+  const [undoReason, setUndoReason] = useState('');
+  const [undoFeedback, setUndoFeedback] = useState('');
+  const [busyUndo, setBusyUndo] = useState(false);
 
   async function decideStage1(authorize: boolean) {
     if (!selected) return;
@@ -101,6 +105,31 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
     } finally {
       setBusyStage2(false);
     }
+  }
+
+  async function undoFinalDecision() {
+    if (!selected) return;
+    if (undoReason.trim().length < 5) { setUndoFeedback('취소 사유를 5자 이상 입력하세요.'); return; }
+    setBusyUndo(true); setUndoFeedback('');
+    try {
+      const response = await fetch('/api/applications/' + selected.application.id + '/final-decision/undo', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: undoReason.trim() }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '최종 결재 취소에 실패했습니다.');
+      if (data.accountAccessRestorePending) {
+        setUndoFeedback('최종 결재는 취소됐으나 계정 접근 권한 복구 일부가 실패했습니다. 관리자 확인이 필요합니다.');
+        return;
+      }
+      if (data.auditLogPending) {
+        setUndoFeedback('최종 결재는 취소됐으나 감사 로그 저장에 실패했습니다. 관리자 확인이 필요합니다.');
+        return;
+      }
+      window.location.reload();
+    } catch (error) {
+      setUndoFeedback(error instanceof Error ? error.message : '처리 중 오류가 발생했습니다.');
+    } finally { setBusyUndo(false); }
   }
 
   const reportText = selected
@@ -296,6 +325,24 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                 </button>
               </div>
             </section>
+          )}
+
+          {selected && ['APPROVED', 'REJECTED'].includes(selected.application.status) && (
+            <section className="space-y-3 rounded-lg border border-amber-300 bg-amber-50 p-5 xl:col-span-12">
+              <div>
+                <h2 className="text-base font-bold text-amber-950">최종 인가·반려 취소 및 재심의</h2>
+                <p className="mt-1 text-sm leading-6 text-amber-900">최종 결재를 취소하고 기존 평가 자료를 보존한 채 재심의 대기로 되돌립니다. 최종 반려로 차단된 신청자 계정과 해당 화이트리스트 권한 복구도 함께 시도합니다. 처장·부장 전용 기능입니다.</p>
+              </div>
+              <textarea rows={2} value={undoReason} onChange={(e) => setUndoReason(e.target.value)} placeholder="최종 결재 취소 사유를 5자 이상 입력하세요." className="w-full rounded border border-amber-300 bg-white px-3 py-2 text-sm" />
+              {undoFeedback && <p className="text-xs text-rose-800">{undoFeedback}</p>}
+              <button type="button" disabled={busyUndo} onClick={undoFinalDecision} className="rounded bg-amber-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                {busyUndo ? '취소 처리 중…' : '최종 인가·반려 취소 후 재심의'}
+              </button>
+            </section>
+          )}
+
+          {selected && selected.interview?.aiDraftBreakdown?.questionScores?.length && ['STAGE2_FAILED', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
+            <Stage2ScoreCorrection application={selected.application} interview={selected.interview} />
           )}
 
           {selected && ['STAGE1_REVIEWING', 'STAGE1_FAILED', 'STAGE2_FAILED', 'STAGE2_INTERVIEW_PENDING', 'STAGE2_INTERVIEW_IN_PROGRESS', 'STAGE2_REVIEW_PENDING', 'FINAL_APPROVAL_PENDING', 'APPROVED', 'REJECTED'].includes(selected.application.status) && (
