@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-postcommit-audit-recovery-v1';
+const CURRENT_UPDATE = '2027-01-01-account-revocation-audit-state-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '계정 권한 회수 감사 상태 분리',
+    title: '계정 차단 성공과 감사 로그 누락을 별도 상태로 표시',
+    category: '오류 수정 · 계정 권한·감사',
+    description: '진급 탈락 후 계정 권한 회수는 완료됐지만 감사 로그 기록만 실패한 상황을 권한 회수 실패와 혼동하지 않도록 응답과 심의 화면을 분리했습니다.',
+    details: [
+      '계정 접근 차단 및 화이트리스트 비활성화 실패는 accountAccessRevocationPending으로 반환합니다.',
+      '계정 권한 회수는 완료됐지만 감사 로그 삽입이 실패한 경우 accountAccessAuditLogPending으로 별도 반환합니다.',
+      '심의 화면과 최종 결재 화면은 권한 회수 미완료와 감사 기록 누락을 서로 다른 경고로 표시합니다.',
+      '실제 계정 권한 회수 결과는 감사 로그 저장 실패 때문에 되돌리지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '신청·점수 변경 후 감사 기록 처리',
