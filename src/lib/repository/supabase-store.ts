@@ -579,15 +579,21 @@ export class SupabasePromotionRepository implements PromotionRepository {
     const nextStatus = authorize
       ? (finalStage1Total >= STAGE1_PASS_CUTOFF ? 'STAGE2_INTERVIEW_PENDING' : 'STAGE1_FAILED')
       : 'STAGE1_REVIEWING';
+    const evaluatedAt = new Date().toISOString();
     const { data, error } = await this.supabase
       .from('promotion_applications')
       .update({
         status: nextStatus,
         stage1_ai_draft: adjustedDraft,
+        stage1_evaluated_by: user.id.startsWith('demo-') ? null : user.id,
+        stage1_evaluated_by_name: user.displayName,
+        stage1_evaluated_at: evaluatedAt,
+        stage1_reviewer_comment: comment.slice(0, 2000),
         ...(disciplineMissing ? { score_discipline: 5 } : {}),
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
+      .eq('updated_at', existing.updatedAt)
       .select('*')
       .single();
     if (error) throw new Error(error.message);
