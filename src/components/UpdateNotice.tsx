@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-pleum-key-normalization-v1';
+const CURRENT_UPDATE = '2027-01-01-full-audit-interview-rate-recovery-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '면접 요청 제한 및 계정 권한 회수 안정화',
+    title: '2차 면접 진행 차단과 결재 후처리 오류 수정',
+    category: '중요 오류 수정 · 면접·권한 안정화',
+    description: '면접 답변 API의 요청 제한 증가값이 실제 면접 진행량에 비해 과도했던 문제와, 진급 미통과 후 계정 권한 회수 실패가 이미 저장된 결재 결과까지 실패로 보이게 하던 문제를 보완했습니다.',
+    details: [
+      '면접 답변 요청의 제한 카운터 증가량을 요청 1회당 1로 조정해 정상적인 다문항 면접이 첫 응답 이후 차단되지 않도록 했습니다.',
+      '심의관 복구 경로로 2차 면접을 종료한 경우에도 AI 미통과 상태이면 신청자 계정 권한 회수를 실행하도록 통일했습니다.',
+      '1차·2차·최종 반려 결과가 데이터베이스에 저장된 뒤 후속 계정 권한 회수가 실패하더라도 결재 자체를 실패로 오인하지 않도록 분리해 반환합니다.',
+      '후속 권한 회수가 완료되지 않은 경우 응답에 accountAccessRevocationPending 상태를 포함하고 서버 로그에 기록합니다.',
+      '기존 신청서·면접 답변·평가 점수·결재 기록 및 이전 업데이트 안내는 삭제하거나 변경하지 않습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2027. 01. 01.',
     version: 'PleumRouter API 키 입력 형식 보정',
