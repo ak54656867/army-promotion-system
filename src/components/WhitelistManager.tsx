@@ -82,7 +82,7 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
           data.webhook?.sent
             ? '디스코드 웹훅 발송 완료'
             : data.webhook?.reason || '웹훅 백그라운드 전송 중'
-        })`
+        })${data.auditLogPending ? ' 단, 감사 로그 저장에 실패해 관리자 확인이 필요합니다.' : ''}`
       );
     } catch {
       setError('네트워크 오류가 발생했습니다.');
