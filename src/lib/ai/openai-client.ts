@@ -153,11 +153,11 @@ export async function callOpenAiJson(options: {
   // Accept the raw plm_ key as well as common dashboard copy formats
   // ("Bearer plm_..." or a quoted value). Never log or expose the credential.
   const configuredApiKey = process.env.AI_API_KEY ?? '';
-  let apiKey = configuredApiKey.replace(/^\\uFEFF/, '').trim();
+  let apiKey = configuredApiKey.replace(/^\uFEFF/, '').trim();
   if ((apiKey.startsWith('"') && apiKey.endsWith('"')) || (apiKey.startsWith("'") && apiKey.endsWith("'"))) {
     apiKey = apiKey.slice(1, -1).trim();
   }
-  apiKey = apiKey.replace(/^Bearer\\s+/i, '').trim();
+  apiKey = apiKey.replace(/^Bearer\s+/i, '').trim();
 
   if (!apiKey) {
     throw new AiProviderError(
