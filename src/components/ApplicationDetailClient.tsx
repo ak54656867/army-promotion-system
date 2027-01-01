@@ -33,6 +33,15 @@ import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Stage1ScoreCorrection } from '@/components/Stage1ScoreCorrection';
 
+function isSafeEvidenceUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
 interface ApplicationDetailClientProps {
   user: UserProfile;
   initialApplication: PromotionApplication;
@@ -630,19 +639,28 @@ export function ApplicationDetailClient({
                 <p className="mt-1 text-xs text-[#6c7a72]">첨부된 증빙 링크가 없습니다.</p>
               ) : (
                 <ul className="mt-1.5 space-y-1.5">
-                  {app.evidenceLinks.map((link, idx) => (
-                    <li key={idx}>
-                      <a
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1b5e3b] underline underline-offset-2 hover:text-[#123d26]"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        {link.label} ({link.url})
-                      </a>
-                    </li>
-                  ))}
+                  {app.evidenceLinks.map((link, idx) => {
+                    const safeUrl = isSafeEvidenceUrl(link.url) ? link.url : null;
+                    return (
+                      <li key={idx}>
+                        {safeUrl ? (
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1b5e3b] underline underline-offset-2 hover:text-[#123d26]"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                            {link.label} ({safeUrl})
+                          </a>
+                        ) : (
+                          <span className="text-xs text-[#8a3d32]">
+                            {link.label} · 안전하지 않은 주소로 차단됨: {link.url}
+                          </span>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
