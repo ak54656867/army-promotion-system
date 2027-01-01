@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-build-dependency-security-v2';
+const CURRENT_UPDATE = '2027-01-01-whitelist-revocation-retry-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '화이트리스트 권한 회수 재시도',
+    title: '부분 실패한 진급 권한 회수의 안전한 재시도',
+    category: '오류 수정 · 계정 권한',
+    description: '화이트리스트 비활성화 이후 신청자 계정 권한 회수에 실패하면 같은 항목에서 안전하게 후속 작업을 다시 실행할 수 있도록 수정했습니다.',
+    details: [
+      '화이트리스트 비활성화는 유지하면서 계정의 진급 신청 권한 회수 후속 작업을 재시도할 수 있습니다.',
+      '이미 비활성화된 항목도 반복 요청을 허용해 중간 실패 때문에 재시도가 영구 차단되지 않도록 했습니다.',
+      '권한 회수 후 감사 로그 저장 여부를 별도로 반환해 기록 누락을 관리자에게 안내합니다.',
+      '기존 신청서·면접 답변·평가 및 결재 이력은 보존됩니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '빌드 도구 공급망 취약점 수정',
