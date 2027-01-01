@@ -4,10 +4,26 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-stage1-manual-ai-retry-v2';
+const CURRENT_UPDATE = '2027-01-01-audit-ai-cutoff-score-fixes-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: 'AI 오류 진단 및 점수 기준 일치화',
+    title: 'AI 공급자 오류 구분·2차 합격 기준·1차 점수 정정 단위 수정',
+    category: '중요 오류 수정 · AI 평가 안정화',
+    description: 'AI 공급자 오류 안내가 실제 원인과 다르게 표시되거나, 2차 합격 기준 안내와 1차 점수 정정 단위가 운영 기준과 달랐던 문제를 수정했습니다.',
+    details: [
+      'PleumRouter의 401 키 인증 실패, 403 호출 권한·IP 제한, 402 크레딧·예산 한도, 400·422 요청 또는 모델 설정 오류를 구분해 안내합니다.',
+      'PleumRouter가 반환하는 detail.error 및 retryable 정보를 읽어 오류 코드와 재시도 가능 여부를 더 정확히 판별합니다.',
+      '2차 AI 통과 권고 표시를 현재 운영 기준인 30점으로 통일했습니다. 최종 인가 여부는 기존과 같이 처장·부장이 결정합니다.',
+      '1차 점수 정정 입력과 서버 검증을 모두 1점 단위 정수로 통일했습니다.',
+      '기존 신청서·면접 답변·평가 결과 및 이전 업데이트 안내는 변경하거나 삭제하지 않습니다.',
+    ],
+    icon: Wrench,
+  },
+
   {
     date: '2027. 01. 01.',
     version: '1차 AI 평가 수동 재호출 기능',
