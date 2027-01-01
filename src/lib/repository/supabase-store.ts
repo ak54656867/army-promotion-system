@@ -255,8 +255,19 @@ export class SupabasePromotionRepository implements PromotionRepository {
 
     if (wlErr) throw new Error(wlErr.message);
 
+    const cleanupOrphanWhitelist = async () => {
+      const { error: cleanupError } = await this.supabase
+        .from('promotion_whitelists')
+        .delete()
+        .eq('id', wlRow.id);
+      if (cleanupError) {
+        console.error('[WHITELIST] orphan cleanup failed', { whitelistId: wlRow.id, error: cleanupError.message });
+      }
+    };
+
     const { data: generatedDocumentNumber, error: documentNumberError } = await this.supabase.rpc('next_promotion_document_number');
     if (documentNumberError || typeof generatedDocumentNumber !== 'string') {
+      await cleanupOrphanWhitelist();
       throw new Error(documentNumberError?.message ?? '문서번호 발급에 실패했습니다.');
     }
     const docNum = generatedDocumentNumber;
@@ -279,9 +290,14 @@ export class SupabasePromotionRepository implements PromotionRepository {
       .select('*')
       .single();
 
-    if (appErr) throw new Error(appErr.message);
+    if (appErr) {
+      await cleanupOrphanWhitelist();
+      throw new Error(appErr.message);
+    }
 
-    await this.appendAuditLog({
+    let auditLogPending = false;
+    try {
+      await this.appendAuditLog({
       actorId: user.id.startsWith('demo-') ? null : user.id,
       actorName: user.displayName,
       actorRole: user.role,
@@ -290,14 +306,22 @@ export class SupabasePromotionRepository implements PromotionRepository {
       action: 'WHITELIST_REGISTERED',
       summary: `${input.robloxNickname} (${input.currentRank}→${input.targetRank}, ${input.unitName}) 화이트리스트 등록 · ${cycleName}`,
       beforeData: null,
-      afterData: { documentNumber: docNum, discordId: input.discordId, cycleName },
-    });
+        afterData: { documentNumber: docNum, discordId: input.discordId, cycleName },
+      });
+    } catch (error) {
+      auditLogPending = true;
+      console.error('[WHITELIST] audit log write failed after successful registration', {
+        whitelistId: wlRow.id,
+        applicationId: appRow.id,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
 
     const whitelist = mapWhitelist(wlRow);
     whitelist.applicationId = appRow.id;
     whitelist.applicationStatus = appRow.status;
 
-    return { whitelist, application: mapApplication(appRow) };
+    return { whitelist, application: mapApplication(appRow), auditLogPending };
   }
 
   async listApplications(user: UserProfile): Promise<PromotionApplication[]> {
