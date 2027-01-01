@@ -94,6 +94,7 @@ export default async function ApplicationDetailPage({
 
         return (
           <ApplicationDetailClient
+            key={application.id}
             user={user}
             initialApplication={application}
             initialInterview={interview}
