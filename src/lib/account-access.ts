@@ -8,7 +8,7 @@ export async function revokeAccountAfterPromotionFailure(
   discordId: string,
   reason: string,
   applicationId: string,
-): Promise<void> {
+): Promise<{ auditLogPending: boolean }> {
   const admin = createSupabaseAdminClient();
   if (!admin) throw new Error('계정 권한 회수를 위한 Supabase 관리 키가 설정되지 않았습니다.');
 
@@ -19,7 +19,7 @@ export async function revokeAccountAfterPromotionFailure(
     .maybeSingle();
 
   if (profileReadError) throw new Error('탈락 계정 조회 실패: ' + profileReadError.message);
-  if (!profile) return;
+  if (!profile) return { auditLogPending: false };
 
   // 먼저 프로필 접근을 차단한다. 이후 화이트리스트·가입 신청 상태도 갱신하며,
   // 재가입 API는 이전 반려 이후 새로 등록된 화이트리스트만 자동 인증에 사용한다.
@@ -50,7 +50,7 @@ export async function revokeAccountAfterPromotionFailure(
     .eq('auth_user_id', profile.id);
   if (requestUpdateError) throw new Error('재가입 신청 상태 갱신 실패: ' + requestUpdateError.message);
 
-  await admin.from('audit_logs').insert({
+  const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: null,
     actor_name: '시스템 자동 처리',
     actor_role: profile.role,
@@ -61,4 +61,12 @@ export async function revokeAccountAfterPromotionFailure(
     before_data: { role: profile.role, account_access_enabled: true },
     after_data: { account_access_enabled: false, reason },
   });
+  if (auditError) {
+    console.error('[ACCOUNT-ACCESS] account disabled but audit log write failed', {
+      applicationId,
+      profileId: profile.id,
+      error: auditError.message,
+    });
+  }
+  return { auditLogPending: Boolean(auditError) };
 }
