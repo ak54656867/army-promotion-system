@@ -96,8 +96,7 @@ export async function POST(
       summaryNote: `AI 1차 평가 ${application.stage1Total}/50점. ${body.authorize ? (passed ? '최종 인가되어 2차 면접이 개방되었습니다.' : '인가되었으나 AI 평가 기준 미달로 1차 미통과 처리되었습니다.') : '최종 반려되었습니다.'} 결재 의견: ${body.comment.trim()}`,
       mentionReviewers: true,
     });
-    return NextResponse.json({ application, accountAccessRevocationPending,
-      accountAccessAuditLogPending, auditLogPending });
+    return NextResponse.json({ application, accountAccessRevocationPending, accountAccessAuditLogPending, auditLogPending });
   } catch (error) {
     const message = error instanceof Error ? error.message : '1차 AI 평가 인가 처리에 실패했습니다.';
     return NextResponse.json({ error: message }, { status: 409 });
