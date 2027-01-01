@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
   try {
     const repo = getPromotionRepository();
-    const { whitelist, application } = await repo.createWhitelist(user, parsed.data);
+    const { whitelist, application, auditLogPending } = await repo.createWhitelist(user, parsed.data);
 
     scheduleDiscordPromotionWebhook({
       eventTitle: '진급 대상자 등록 및 1차 제출 권한 개방',
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json(
-      { whitelist, application, webhook: { sent: false, reason: '백그라운드 전송 대기' } },
+      { whitelist, application, auditLogPending: Boolean(auditLogPending), webhook: { sent: false, reason: '백그라운드 전송 대기' } },
       { status: 201 }
     );
   } catch (error) {
