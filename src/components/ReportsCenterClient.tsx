@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Copy, Download, FileSpreadsheet, Printer } from 'lucide-react';
 import type { InterviewSession, PromotionApplication } from '@/types/domain';
@@ -19,29 +19,11 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
   const [copied, setCopied] = useState(false);
 
   const selected = rows.find((r) => r.application.id === selectedId) ?? rows[0] ?? null;
-  const [scores, setScores] = useState<string[]>(['', '', '', '', '']);
-  const [reasons, setReasons] = useState<string[]>(['', '', '', '', '']);
   const [decisionComment, setDecisionComment] = useState('');
   const [busyStage1, setBusyStage1] = useState(false);
   const [stage1Feedback, setStage1Feedback] = useState('');
   const [busyStage2, setBusyStage2] = useState(false);
   const [stage2Feedback, setStage2Feedback] = useState('');
-
-  useEffect(() => {
-    if (!selected) return;
-    const app = selected.application;
-    const draft = app.stage1AiDraft;
-    setScores([
-      String(draft?.suggestedScores.discipline ?? app.scoreDiscipline ?? ''),
-      String(draft?.suggestedScores.reason ?? app.scoreReason ?? ''),
-      String(draft?.suggestedScores.dutyHistory ?? app.scoreDutyHistory ?? ''),
-      String(draft?.suggestedScores.achievements ?? app.scoreAchievements ?? ''),
-      String(draft?.suggestedScores.commanderOpinion ?? app.commanderOpinionScore ?? ''),
-    ]);
-    setReasons(draft ? [draft.rationale.discipline, draft.rationale.reason, draft.rationale.dutyHistory, draft.rationale.achievements, draft.rationale.commanderOpinion] : ['', '', '', '', '']);
-    setDecisionComment('');
-    setStage1Feedback('');
-  }, [selectedId, rows]);
 
   async function decideStage1(authorize: boolean) {
     if (!selected) return;
@@ -145,7 +127,12 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
                   <button
                     key={app.id}
                     type="button"
-                    onClick={() => setSelectedId(app.id)}
+                    onClick={() => {
+                      setSelectedId(app.id);
+                      setDecisionComment('');
+                      setStage1Feedback('');
+                      setStage2Feedback('');
+                    }}
                     className={`w-full rounded-md border p-3.5 text-left transition ${
                       isSelected
                         ? 'border-[#1c3127] bg-[#f2f6f3]'
