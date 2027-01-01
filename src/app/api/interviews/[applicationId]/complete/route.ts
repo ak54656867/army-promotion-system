@@ -58,11 +58,12 @@ export async function POST(
     let accountAccessRevocationPending = false;
     if (application.status === 'STAGE2_FAILED') {
       try {
-        await revokeAccountAfterPromotionFailure(
+        const revocation = await revokeAccountAfterPromotionFailure(
           application.discordId,
           `2차 AI 구술 면접 미통과: ${session.aiDraftScore}/50점`,
           application.id,
         );
+        accountAccessRevocationPending = revocation.auditLogPending;
       } catch (error) {
         accountAccessRevocationPending = true;
         console.error('[INTERVIEW] repeat completion account access revocation failed', error);
@@ -159,6 +160,7 @@ export async function POST(
         `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
         updatedApp.id,
       );
+      accountAccessRevocationPending = revocation.auditLogPending;
     } catch (error) {
       accountAccessRevocationPending = true;
       console.error('[INTERVIEW] reviewer recovery account access revocation failed', error);
