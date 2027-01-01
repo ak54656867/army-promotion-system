@@ -80,7 +80,8 @@ export async function POST(
     );
   }
 
-  let updated;
+  let updated: typeof existing;
+  let auditLogPending = false;
   try {
     updated = await repo.saveFinalDecision(
       user,
@@ -89,11 +90,25 @@ export async function POST(
       parsed.data.comment
     );
   } catch (error) {
-    const message = error instanceof Error ? error.message : '최종 결재 처리 중 오류가 발생했습니다.';
-    return NextResponse.json(
-      { error: message },
-      { status: message.includes('이미 다른 결재자') ? 409 : 500 }
+    const latest = await repo.getApplicationById(id).catch(() => null);
+    const expectedStatus = parsed.data.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+    const decisionWasCommitted = Boolean(
+      latest &&
+      latest.status === expectedStatus &&
+      latest.finalDecision === parsed.data.decision &&
+      latest.finalDecisionComment === parsed.data.comment &&
+      latest.finalDecidedByName === user.displayName
     );
+    if (!latest || !decisionWasCommitted) {
+      const message = error instanceof Error ? error.message : '최종 결재 처리 중 오류가 발생했습니다.';
+      return NextResponse.json(
+        { error: message },
+        { status: message.includes('이미 다른 결재자') ? 409 : 500 }
+      );
+    }
+    updated = latest;
+    auditLogPending = true;
+    console.error('[FINAL-DECISION] decision committed but audit log write failed', error);
   }
 
   const decidedTotalScore = Number(
@@ -137,5 +152,5 @@ export async function POST(
     useFinalChannel: true,
   });
 
-  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending });
+  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending, auditLogPending });
 }
