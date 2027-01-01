@@ -55,8 +55,12 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '1차 인가 처리에 실패했습니다.');
-      if (data.accountAccessRevocationPending) {
-        setStage1Feedback('인가·반려 결과는 저장되었으나 신청자 계정 권한 회수가 완료되지 않았습니다. 관리자 확인이 필요합니다.');
+      const stage1Warnings = [
+        data.accountAccessRevocationPending ? '신청자 계정 권한 회수가 완료되지 않았습니다.' : '',
+        data.auditLogPending ? '감사 로그 저장에 실패했습니다.' : '',
+      ].filter(Boolean);
+      if (stage1Warnings.length) {
+        setStage1Feedback(`인가·반려 결과는 저장되었습니다. ${stage1Warnings.join(' ')} 관리자 확인이 필요합니다.`);
         return;
       }
       window.location.reload();
@@ -81,8 +85,12 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '2차 최종 인가 처리에 실패했습니다.');
-      if (data.accountAccessRevocationPending) {
-        setStage2Feedback('최종 결재 결과는 저장되었으나 신청자 계정 권한 회수가 완료되지 않았습니다. 관리자 확인이 필요합니다.');
+      const stage2Warnings = [
+        data.accountAccessRevocationPending ? '신청자 계정 권한 회수가 완료되지 않았습니다.' : '',
+        data.auditLogPending ? '감사 로그 저장에 실패했습니다.' : '',
+      ].filter(Boolean);
+      if (stage2Warnings.length) {
+        setStage2Feedback(`최종 결재 결과는 저장되었습니다. ${stage2Warnings.join(' ')} 관리자 확인이 필요합니다.`);
         return;
       }
       window.location.reload();
