@@ -206,6 +206,30 @@ export async function GET() {
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: 'Supabase 관리 키가 설정되지 않았습니다.' }, { status: 503 });
   const { data, error } = await admin.from('account_requests').select('*').order('created_at', { ascending: false }).limit(200);
-  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
-  return NextResponse.json({ requests: data ?? [] });
+  if (error) return NextResponse.json({ error: error.message }, { status: 503 });
+
+  const authUserIds = [...new Set((data ?? []).map((row) => row.auth_user_id).filter((id): id is string => typeof id === 'string'))];
+  const profileById = new Map<string, { role: string; current_rank: string | null }>();
+  if (authUserIds.length > 0) {
+    const { data: profiles, error: profilesError } = await admin
+      .from('profiles')
+      .select('id, role, current_rank')
+      .in('id', authUserIds);
+    if (profilesError) {
+      return NextResponse.json({ error: '가입 신청과 연결된 계정 권한을 확인하지 못했습니다.' }, { status: 503 });
+    }
+    for (const profile of profiles ?? []) {
+      profileById.set(profile.id, { role: profile.role, current_rank: profile.current_rank });
+    }
+  }
+
+  const requests = (data ?? []).map((row) => {
+    const profile = profileById.get(row.auth_user_id);
+    return {
+      ...row,
+      role: profile?.role ?? null,
+      current_rank: profile?.current_rank ?? row.current_rank,
+    };
+  });
+  return NextResponse.json({ requests });
 }
