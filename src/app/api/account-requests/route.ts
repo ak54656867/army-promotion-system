@@ -60,6 +60,19 @@ export async function POST(request: Request) {
   if (!discordId || !/^\d{15,22}$/.test(discordId)) return NextResponse.json({ error: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.' }, { status: 400 });
   const displayName = typeof user.user_metadata?.global_name === 'string' ? user.user_metadata.global_name : discordUsername;
 
+  const { data: priorRequest, error: priorRequestError } = await admin
+    .from('account_requests')
+    .select('id, status, reviewed_at')
+    .eq('auth_user_id', user.id)
+    .maybeSingle();
+  if (priorRequestError) return NextResponse.json({ error: '기존 가입 신청 상태를 확인하지 못했습니다. 잠시 후 다시 시도하세요.' }, { status: 503 });
+  if (priorRequest?.status === 'pending') {
+    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
+  }
+  if (profile?.account_access_enabled === false && priorRequest?.status !== 'rejected') {
+    return NextResponse.json({ error: '비활성화된 계정입니다. 기존 반려 사유를 확인하고 담당 부서에 재가입 가능 여부를 문의하세요.' }, { status: 403 });
+  }
+
   // 최초 관리자 계정은 Discord 고유 ID로 고정합니다. 사용자명만으로 관리자 권한을 부여하지 않습니다.
   const initialAdminDiscordId = '210385093628264448';
   if (discordId === initialAdminDiscordId && requestType === 'personnel_staff') {
@@ -89,7 +102,7 @@ export async function POST(request: Request) {
   if (requestType === 'promotion_applicant') {
     const { data: whitelist, error: whitelistError } = await admin
       .from('promotion_whitelists')
-      .select('id, cycle_name, roblox_nickname, discord_username, discord_id, current_rank, target_rank, unit_name, applicant_profile_id')
+      .select('id, cycle_name, roblox_nickname, discord_username, discord_id, current_rank, target_rank, unit_name, applicant_profile_id, created_at')
       .eq('discord_id', discordId)
       .eq('is_active', true)
       .order('created_at', { ascending: false })
@@ -97,7 +110,15 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (whitelistError) return NextResponse.json({ error: whitelistError.message }, { status: 400 });
-    if (whitelist) {
+    const whitelistCreatedAfterRejection = Boolean(
+      priorRequest?.status === 'rejected' &&
+      priorRequest.reviewed_at &&
+      new Date(whitelist?.created_at ?? 0).getTime() > new Date(priorRequest.reviewed_at).getTime()
+    );
+    const mayAutoApproveFromWhitelist = Boolean(
+      whitelist && (!profile || profile.account_access_enabled !== false || whitelistCreatedAfterRejection)
+    );
+    if (whitelist && mayAutoApproveFromWhitelist) {
       if (whitelist.applicant_profile_id && whitelist.applicant_profile_id !== user.id) {
         return NextResponse.json({ error: '해당 화이트리스트는 이미 다른 계정에 연결되어 있습니다. 인사참모부에 문의하세요.' }, { status: 409 });
       }
@@ -167,13 +188,6 @@ export async function POST(request: Request) {
         message: '화이트리스트의 Discord 계정이 확인되어 진급 신청자 권한이 자동 부여되었습니다.',
       }, { status: 201 });
     }
-  }
-
-  const { data: priorRequest, error: priorRequestError } = await admin
-    .from('account_requests').select('id, status').eq('auth_user_id', user.id).maybeSingle();
-  if (priorRequestError) return NextResponse.json({ error: priorRequestError.message }, { status: 400 });
-  if (priorRequest?.status === 'pending') {
-    return NextResponse.json({ error: '가입 신청이 이미 접수되어 있습니다. 승인 또는 반려 전까지 신청 정보를 변경할 수 없습니다.' }, { status: 409 });
   }
 
   const { error } = await admin.from('account_requests').upsert({
