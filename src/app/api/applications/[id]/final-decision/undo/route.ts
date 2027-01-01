@@ -26,8 +26,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const admin = createSupabaseAdminClient();
   if (!admin) return NextResponse.json({ error: '운영 DB 연결이 필요합니다.' }, { status: 503 });
 
-  const stage1 = Number(application.stage1Total ?? 0);
-  const stage2 = Number(application.stage2FinalScore ?? 0);
+  const interview = await repo.getInterviewSessionByApplicationId(id);
+  const stage1 = Number(application.stage1Total || application.stage1AiDraft?.suggestedTotal || 0);
+  const stage2 = Number(application.stage2FinalScore ?? interview?.aiDraftScore ?? 0);
   const total = Number((stage1 + stage2).toFixed(1));
   const nextStatus = stage1 < STAGE1_PASS_CUTOFF ? 'STAGE1_FAILED' : stage2 < STAGE2_PASS_CUTOFF || total < TOTAL_PASS_CUTOFF ? 'STAGE2_FAILED' : 'FINAL_APPROVAL_PENDING';
   const before = { status: application.status, finalDecision: application.finalDecision, finalDecisionComment: application.finalDecisionComment, finalDecidedByName: application.finalDecidedByName, finalDecidedAt: application.finalDecidedAt, approvalSerial: application.approvalSerial };
@@ -36,7 +37,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     status: nextStatus, final_decision: null, final_decision_comment: '', final_decided_by: null,
     final_decided_by_name: null, final_decided_by_role: null, final_decided_at: null,
     approval_serial: null,
-  }).eq('id', id).in('status', ['APPROVED', 'REJECTED']).select('*').maybeSingle();
+  }).eq('id', id).eq('status', application.status).eq('final_decision', before.finalDecision).eq('updated_at', application.updatedAt).select('*').maybeSingle();
   if (updateError) return NextResponse.json({ error: updateError.message }, { status: 500 });
   if (!updated) return NextResponse.json({ error: '다른 결재자가 먼저 상태를 변경했습니다. 새로고침하세요.' }, { status: 409 });
 
