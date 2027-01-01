@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-whitelist-revocation-retry-v1';
+const CURRENT_UPDATE = '2027-01-01-interview-finalization-resume-v2';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '면접 종료 저장 복구 경로',
+    title: 'AI 평가 저장 후 신청서 반영 실패 시 종료 처리 재개',
+    category: '중요 오류 수정 · 2차 면접',
+    description: '2차 AI 평가 결과가 면접 세션에 저장된 뒤 신청서 상태 반영이 실패해도, 저장된 평가 점수와 근거를 재사용해 종료 절차를 이어갈 수 있도록 복구 경로를 추가했습니다.',
+    details: [
+      '면접 세션과 신청서의 저장 상태가 다를 때 세션에 저장된 AI 결과를 보존하고 신청서 상태 갱신만 재시도합니다.',
+      '재시도 과정에서 AI 모델을 다시 호출하거나 저장된 점수·근거를 덮어쓰지 않습니다.',
+      '응시자 답변 API와 심의관 복구 API 모두 복구 가능한 완료 상태를 구분해 반환합니다.',
+      '면접 답변 전문·AI 평가 결과·기존 결재 기록은 유지됩니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '화이트리스트 권한 회수 재시도',
