@@ -4,10 +4,23 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-server-verified-interview-timing-v1';
+const CURRENT_UPDATE = '2027-01-01-postcommit-audit-recovery-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '신청·점수 변경 후 감사 기록 처리',
+    title: '저장 완료 뒤 감사 로그 실패를 실제 업무 실패와 분리',
+    category: '오류 수정 · 데이터 무결성',
+    description: '신청서 제출 또는 1차 점수 정정이 데이터베이스에 반영된 뒤 감사 로그만 실패하면, 저장 완료 사실을 확인해 중복 제출이나 재정정으로 이어지지 않도록 했습니다.',
+    details: [
+      '신청서 제출 직후 감사 로그 저장이 실패해도 실제 제출 데이터와 상태가 일치하면 접수 성공으로 복구 응답합니다.',
+      '1차 점수 정정 후 감사 로그 저장이 실패해도 다섯 항목 점수와 정정 의견이 실제 저장됐는지 확인한 뒤 결과를 반환합니다.',
+      '미저장 상태는 성공으로 처리하지 않으며, 기존 신청서와 점수 기록은 덮어쓰거나 삭제하지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '2차 면접 응답 시간 서버 검증',
