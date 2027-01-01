@@ -118,11 +118,12 @@ export async function POST(
   let accountAccessRevocationPending = false;
   if (parsed.data.decision === 'REJECTED') {
     try {
-      await revokeAccountAfterPromotionFailure(
+      const revocation = await revokeAccountAfterPromotionFailure(
         updated.discordId,
         `최종 진급 심의 반려: ${parsed.data.comment}`,
         updated.id,
       );
+      accountAccessRevocationPending = revocation.auditLogPending;
     } catch (error) {
       accountAccessRevocationPending = true;
       // The final decision is committed already; do not report it as an uncommitted failure.
