@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
 import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF, STAGE2_PASS_CUTOFF, TOTAL_PASS_CUTOFF } from '@/lib/constants';
 import { createSupabaseAdminClient } from '@/lib/supabase/admin';
+import { restoreAccountAccessAfterPromotionFailure } from '@/lib/account-access';
 import { getPromotionRepository } from '@/lib/repository';
 
 const schema = z.object({ reason: z.string().trim().min(5, '취소 사유를 5자 이상 입력하세요.').max(2000) });
@@ -42,16 +43,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (!updated) return NextResponse.json({ error: '다른 결재자가 먼저 상태를 변경했습니다. 새로고침하세요.' }, { status: 409 });
 
   let accountAccessRestorePending = false;
+  let accountAccessAuditLogPending = false;
   if (before.finalDecision === 'REJECTED') {
-    const { data: profile, error: profileReadError } = await admin.from('profiles').select('id').eq('discord_id', application.discordId).maybeSingle();
-    if (profileReadError) accountAccessRestorePending = true;
-    else if (profile) {
-      const { error: profileError } = await admin.from('profiles').update({ account_access_enabled: true, promotion_access_enabled: true }).eq('id', profile.id);
-      const { error: whitelistError } = await admin.from('promotion_whitelists').update({ is_active: true, applicant_profile_id: profile.id }).eq('id', application.whitelistId);
-      accountAccessRestorePending = Boolean(profileError || whitelistError);
-      if (profileError) console.error('[FINAL-DECISION-UNDO] profile access restore failed', profileError);
-      if (whitelistError) console.error('[FINAL-DECISION-UNDO] whitelist restore failed', whitelistError);
-    }
+    const restoration = await restoreAccountAccessAfterPromotionFailure(
+      application.discordId,
+      application.id,
+      application.whitelistId,
+    );
+    accountAccessRestorePending = restoration.accessRevocationPending;
+    accountAccessAuditLogPending = restoration.auditLogPending;
   }
   const { error: auditError } = await admin.from('audit_logs').insert({
     actor_id: user.id, actor_name: user.displayName, actor_role: user.role,
@@ -59,5 +59,5 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     summary: user.displayName + ' (' + ROLE_LABELS[user.role] + ') 최종 ' + before.finalDecision + ' 취소: ' + parsed.data.reason,
     before_data: before, after_data: { status: nextStatus, finalDecision: null, reason: parsed.data.reason, accountAccessRestorePending },
   });
-  return NextResponse.json({ application: updated, previousDecision: before.finalDecision, status: nextStatus, accountAccessRestorePending, auditLogPending: Boolean(auditError) });
+  return NextResponse.json({ application: updated, previousDecision: before.finalDecision, status: nextStatus, accountAccessRestorePending, accountAccessAuditLogPending, auditLogPending: Boolean(auditError) });
 }
