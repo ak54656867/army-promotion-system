@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-evidence-https-safety-v1';
+const CURRENT_UPDATE = '2027-01-01-discord-identity-hardening-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: 'Discord OAuth 계정 식별 검증 강화',
+    title: '사용자 수정 가능 메타데이터를 인증 식별값에서 제외',
+    category: '보안 개선 · OAuth 인증',
+    description: 'Discord 계정 ID를 인증할 때 사용자가 수정할 수 있는 Supabase user_metadata를 신뢰하지 않도록 변경하고, 계정·화이트리스트 조회 오류 시 인증 처리를 중단하도록 보완했습니다.',
+    details: [
+      'Discord ID는 Supabase에 저장된 Discord provider identity 데이터에서만 추출합니다.',
+      'user_metadata의 provider_id·sub 값은 사용자가 수정할 수 있으므로 인증 및 화이트리스트 연결에 사용하지 않습니다.',
+      '기존 프로필·Discord 계정 연결·화이트리스트 조회가 실패하면 신규 계정 연결을 진행하지 않고 안전하게 로그인 오류로 종료합니다.',
+      '기존 사용자·화이트리스트·진급 신청 데이터는 삭제하거나 변경하지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '증빙 링크 HTTPS 검증 강화',
