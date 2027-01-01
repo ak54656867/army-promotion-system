@@ -118,8 +118,10 @@ export function ReportsCenterClient({ rows }: { rows: ReportRow[] }) {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '최종 결재 취소에 실패했습니다.');
-      if (data.accountAccessRestorePending) {
-        setUndoFeedback('최종 결재는 취소됐으나 계정 접근 권한 복구 일부가 실패했습니다. 관리자 확인이 필요합니다.');
+      if (data.accountAccessRestorePending || data.accountAccessAuditLogPending) {
+        setUndoFeedback(data.accountAccessRestorePending
+          ? '최종 결재는 취소됐으나 기존 계정 접근 상태 복구 일부가 완료되지 않았습니다. 관리자 확인이 필요합니다.'
+          : '최종 결재는 취소됐으나 계정 접근 복구 감사 로그 저장에 실패했습니다. 관리자 확인이 필요합니다.');
         return;
       }
       if (data.auditLogPending) {
