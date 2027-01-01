@@ -56,6 +56,7 @@ export async function POST(
   );
   if (alreadyCommitted) {
     let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
     if (application.status === 'STAGE2_FAILED') {
       try {
         const revocation = await revokeAccountAfterPromotionFailure(
@@ -63,13 +64,14 @@ export async function POST(
           `2차 AI 구술 면접 미통과: ${session.aiDraftScore}/50점`,
           application.id,
         );
-        accountAccessRevocationPending = revocation.auditLogPending;
+        accountAccessAuditLogPending = revocation.auditLogPending;
       } catch (error) {
         accountAccessRevocationPending = true;
         console.error('[INTERVIEW] repeat completion account access revocation failed', error);
       }
     }
-    return NextResponse.json({ session, application, completed: true, alreadyCommitted: true, accountAccessRevocationPending });
+    return NextResponse.json({ session, application, completed: true, alreadyCommitted: true, accountAccessRevocationPending,
+      accountAccessAuditLogPending, accountAccessAuditLogPending });
   }
   if (!canResumeSavedResult && (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS')) {
     return NextResponse.json({ error: '진행 중이거나 복구 가능한 면접만 종료할 수 있습니다.' }, { status: 409 });
@@ -153,6 +155,7 @@ export async function POST(
   const { session: completedSession, application: updatedApp } = completion;
 
   let accountAccessRevocationPending = false;
+    let accountAccessAuditLogPending = false;
   if (updatedApp.status === 'STAGE2_FAILED') {
     try {
       const revocation = await revokeAccountAfterPromotionFailure(
@@ -160,7 +163,7 @@ export async function POST(
         `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
         updatedApp.id,
       );
-      accountAccessRevocationPending = revocation.auditLogPending;
+      accountAccessAuditLogPending = revocation.auditLogPending;
     } catch (error) {
       accountAccessRevocationPending = true;
       console.error('[INTERVIEW] reviewer recovery account access revocation failed', error);
@@ -203,5 +206,6 @@ export async function POST(
     console.error('[INTERVIEW] reviewer recovery Discord notification scheduling failed', error);
   }
 
-  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true, accountAccessRevocationPending });
+  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true, accountAccessRevocationPending,
+      accountAccessAuditLogPending, accountAccessAuditLogPending });
 }
