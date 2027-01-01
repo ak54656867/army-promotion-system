@@ -27,6 +27,7 @@ import {
   ROLE_LABELS,
   STAGE1_PASS_CUTOFF,
   STAGE1_RUBRIC,
+  STAGE2_PASS_CUTOFF,
 } from '@/lib/constants';
 import { generatePersonnelReportText } from '@/lib/report/personnel-report';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -895,7 +896,7 @@ export function ApplicationDetailClient({
                 </div>
               ))}
               {!!interview.aiDraftBreakdown?.concerns?.length && <ul className="list-disc pl-5 text-xs text-[#75561f]">{interview.aiDraftBreakdown.concerns.map((item, index) => <li key={index}>{item}</li>)}</ul>}
-              <p className="text-xs font-semibold text-[#1c3127]">AI 판정: {(app.stage2FinalScore ?? interview.aiDraftScore ?? 0) >= 40 ? '2차 통과 권고' : '2차 미통과 권고'}</p>
+              <p className="text-xs font-semibold text-[#1c3127]">AI 판정: {(app.stage2FinalScore ?? interview.aiDraftScore ?? 0) >= STAGE2_PASS_CUTOFF ? '2차 통과 권고' : '2차 미통과 권고'}</p>
 
               {isFinalDecider && ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(app.status) && (
                 <div className="no-print mt-4 space-y-3 rounded-md border border-[#dfd4bc] bg-[#faf7f0] p-4">
