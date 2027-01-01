@@ -32,15 +32,31 @@ export async function DELETE(
     .maybeSingle();
   if (readError) return NextResponse.json({ error: readError.message }, { status: 400 });
   if (!whitelist) return NextResponse.json({ error: '화이트리스트 항목을 찾을 수 없습니다.' }, { status: 404 });
-  if (!whitelist.is_active) return NextResponse.json({ error: '이미 비활성화된 화이트리스트입니다.' }, { status: 409 });
+  if (whitelist.is_active) {
+    const { data: deactivated, error: whitelistUpdateError } = await admin
+      .from('promotion_whitelists')
+      .update({ is_active: false })
+      .eq('id', id)
+      .eq('is_active', true)
+      .select('id')
+      .maybeSingle();
+    if (whitelistUpdateError) {
+      return NextResponse.json({ error: '화이트리스트 비활성화에 실패했습니다.' }, { status: 503 });
+    }
+    if (!deactivated) {
+      // A concurrent request may have disabled it already. Continue the idempotent access cleanup.
+      const { data: latest, error: latestError } = await admin
+        .from('promotion_whitelists')
+        .select('is_active')
+        .eq('id', id)
+        .maybeSingle();
+      if (latestError || !latest || latest.is_active) {
+        return NextResponse.json({ error: '화이트리스트 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.' }, { status: 409 });
+      }
+    }
+  }
 
-  const { error: whitelistUpdateError } = await admin
-    .from('promotion_whitelists')
-    .update({ is_active: false })
-    .eq('id', id)
-    .eq('is_active', true);
-  if (whitelistUpdateError) return NextResponse.json({ error: whitelistUpdateError.message }, { status: 400 });
-
+  let accessRevocationPending = false;
   if (whitelist.applicant_profile_id) {
     const { error: profileUpdateError } = await admin
       .from('profiles')
@@ -48,21 +64,36 @@ export async function DELETE(
       .eq('id', whitelist.applicant_profile_id)
       .eq('role', 'applicant');
     if (profileUpdateError) {
-      return NextResponse.json({ error: '화이트리스트는 비활성화됐지만 신청자 권한 회수에 실패했습니다. 관리자에게 문의하세요.' }, { status: 500 });
+      accessRevocationPending = true;
+      console.error('[WHITELIST] applicant promotion access revocation pending', {
+        whitelistId: id,
+        profileId: whitelist.applicant_profile_id,
+        error: profileUpdateError.message,
+      });
     }
   }
 
-  await admin.from('audit_logs').insert({
-    actor_id: user.id,
-    actor_name: user.displayName,
-    actor_role: user.role,
-    target_type: 'whitelist',
-    target_id: id,
-    action: 'WHITELIST_DEACTIVATED',
-    summary: `${whitelist.roblox_nickname} (${whitelist.discord_id}) 화이트리스트 비활성화 및 진급 신청 권한 회수`,
-    before_data: { is_active: true },
-    after_data: { is_active: false, promotion_access_enabled: false, cycle_name: whitelist.cycle_name },
-  });
+  let auditLogPending = false;
+  if (!accessRevocationPending) {
+    const { error: auditError } = await admin.from('audit_logs').insert({
+      actor_id: user.id,
+      actor_name: user.displayName,
+      actor_role: user.role,
+      target_type: 'whitelist',
+      target_id: id,
+      action: 'WHITELIST_DEACTIVATED',
+      summary: whitelist.roblox_nickname + ' (' + whitelist.discord_id + ') 화이트리스트 비활성화 및 진급 신청 권한 회수',
+      before_data: { is_active: whitelist.is_active },
+      after_data: { is_active: false, promotion_access_enabled: false, cycle_name: whitelist.cycle_name },
+    });
+    auditLogPending = Boolean(auditError);
+  }
 
-  return NextResponse.json({ success: true, isActive: false, historyPreserved: true });
+  return NextResponse.json({
+    success: true,
+    isActive: false,
+    historyPreserved: true,
+    accessRevocationPending,
+    auditLogPending,
+  });
 }
