@@ -69,11 +69,12 @@ export async function POST(
     let accountAccessRevocationPending = false;
     if (application.status === 'STAGE1_FAILED') {
       try {
-        await revokeAccountAfterPromotionFailure(
+        const revocation = await revokeAccountAfterPromotionFailure(
           application.discordId,
           `1차 진급 심사 탈락: ${body.comment.trim()}`,
           application.id,
         );
+        accountAccessRevocationPending = revocation.auditLogPending;
       } catch (error) {
         accountAccessRevocationPending = true;
         // The authorization decision is committed; surface the incomplete follow-up separately.
