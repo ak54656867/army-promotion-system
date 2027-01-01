@@ -116,7 +116,7 @@ export async function POST(
   );
 
   let accountAccessRevocationPending = false;
-    let accountAccessAuditLogPending = false;
+  let accountAccessAuditLogPending = false;
   if (parsed.data.decision === 'REJECTED') {
     try {
       const revocation = await revokeAccountAfterPromotionFailure(
@@ -154,6 +154,5 @@ export async function POST(
     useFinalChannel: true,
   });
 
-  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending,
-      accountAccessAuditLogPending, auditLogPending });
+  return NextResponse.json({ application: updated, notification: { pending: true }, accountAccessRevocationPending, accountAccessAuditLogPending, auditLogPending });
 }
