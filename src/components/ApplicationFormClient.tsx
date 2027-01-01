@@ -57,13 +57,13 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
   }, []);
   function blockCopy(e: React.ClipboardEvent<HTMLFormElement>) {
     e.preventDefault();
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
     integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
     setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
   }
   function blockPaste(e: React.ClipboardEvent<HTMLFormElement>) {
     e.preventDefault();
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000));
+    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000));
     integrityRef.current.push({ type: 'PASTE_BLOCKED', elapsedSeconds });
     setIntegrityCounts((prev) => ({ ...prev, paste: prev.paste + 1 }));
   }
@@ -162,7 +162,7 @@ export function ApplicationFormClient({ applications }: ApplicationFormClientPro
           postTransferAchievements,
           futureServicePlan,
           evidenceLinks: cleanedLinks,
-          applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)),
+          applicationDurationSeconds: Math.max(0, Math.floor((Date.now() - (startedAtRef.current ?? Date.now())) / 1000)),
           applicationSubmitAttempts: attemptsRef.current,
           applicationPasteBlockCount: integrityRef.current.filter((event) => event.type === 'PASTE_BLOCKED').length,
           applicationTabSwitchCount: integrityRef.current.filter((event) => event.type !== 'PASTE_BLOCKED').length,
