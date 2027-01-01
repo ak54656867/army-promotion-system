@@ -22,6 +22,9 @@ export function LoginClient({ supabaseReady, initialError = '' }: LoginClientPro
     discord_identity_missing: 'Discord 고유 ID를 확인할 수 없습니다. 관리자에게 문의하세요.',
     discord_already_linked: '이미 다른 시스템 계정에 연결된 Discord 계정입니다.',
     profile_provision_failed: '계정 프로필 생성에 실패했습니다. 관리자에게 문의하세요.',
+    profile_lookup_failed: '기존 계정 상태를 확인하지 못했습니다. 잠시 후 다시 로그인해 주세요.',
+    discord_lookup_failed: 'Discord 계정 연결 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    whitelist_lookup_failed: '화이트리스트 확인 중 오류가 발생했습니다. 잠시 후 다시 로그인해 주세요.',
   };
   const [message, setMessage] = useState(errorMessages[initialError] ?? '');
 
