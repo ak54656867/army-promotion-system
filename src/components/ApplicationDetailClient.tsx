@@ -290,9 +290,13 @@ export function ApplicationDetailClient({
         return;
       }
       setApp(data.application);
-      setFeedback({ type: 'ok', text: authorize
+      const decisionMessage = authorize
         ? (data.application.status === 'STAGE2_INTERVIEW_PENDING' ? '1차 AI 평가 인가 완료. 2차 면접이 개방되었습니다.' : 'AI 평가 기준 미달로 1차 미통과 처리되었습니다.')
-        : '1차 AI 평가 반려가 완료되었습니다.' });
+        : '1차 AI 평가 반려가 완료되었습니다.';
+      setFeedback({
+        type: 'ok',
+        text: decisionMessage + (data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : ''),
+      });
     } catch {
       setFeedback({ type: 'err', text: '1차 AI 평가 인가 중 네트워크 오류가 발생했습니다.' });
     } finally {
@@ -351,8 +355,8 @@ export function ApplicationDetailClient({
         return;
       }
       setFeedback({
-        type: 'ok',
-        text: `저장된 면접 기록으로 AI 평가를 완료했습니다. AI 평가 ${data.session?.aiDraftScore ?? data.application?.stage2FinalScore ?? '확인 필요'}/50점 · 심의 상세를 새로고침해 결과를 확인하세요.`,
+        type: data.accountAccessRevocationPending ? 'err' : 'ok',
+        text: `저장된 면접 기록으로 AI 평가를 완료했습니다. AI 평가 ${data.session?.aiDraftScore ?? data.application?.stage2FinalScore ?? '확인 필요'}/50점 · 심의 상세를 새로고침해 결과를 확인하세요.${data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : ''}`,
       });
     } catch {
       setFeedback({ type: 'err', text: '면접 복구 요청 중 네트워크 오류가 발생했습니다. 기존 답변은 그대로 보존되며 재시도할 수 있습니다.' });
@@ -412,9 +416,10 @@ export function ApplicationDetailClient({
       setFeedback({
         type: 'ok',
         text:
-          decision === 'APPROVED'
+          (decision === 'APPROVED'
             ? `최종 진급 인가 승인 완료 (${data.application.approvalSerial}). 육본 인사보고서를 출력할 수 있습니다.`
-            : '최종 진급 심의 반려 처리가 완료되었습니다.',
+            : '최종 진급 심의 반려 처리가 완료되었습니다.') +
+          (data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : ''),
       });
     } catch {
       setFeedback({ type: 'err', text: '최종 인가 처리 중 네트워크 오류가 발생했습니다.' });
