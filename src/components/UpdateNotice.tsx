@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-full-audit-interview-rate-recovery-v1';
+const CURRENT_UPDATE = '2027-01-01-evidence-https-safety-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '증빙 링크 HTTPS 검증 강화',
+    title: '증빙 링크의 비안전 프로토콜 실행 차단',
+    category: '보안 개선 · 입력값 검증',
+    description: '증빙 URL이 단순한 URL 형식 검사만 통과하면 저장될 수 있던 문제를 수정해 HTTPS 주소만 허용하고, 기존 저장 데이터도 화면에서 다시 검사합니다.',
+    details: [
+      '신규 신청서의 증빙 URL은 HTTPS 프로토콜만 허용하며 HTTP·javascript·data 등 비HTTPS 주소는 거부합니다.',
+      'URL 길이를 2,048자로 제한하고 사용자명·비밀번호가 URL에 포함된 주소도 거부합니다.',
+      '과거에 저장된 링크도 화면 출력 직전에 다시 검사해 안전하지 않은 주소는 클릭 가능한 링크로 만들지 않습니다.',
+      '기존 신청서·증빙 데이터는 삭제하거나 일괄 변경하지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '면접 요청 제한 및 계정 권한 회수 안정화',
