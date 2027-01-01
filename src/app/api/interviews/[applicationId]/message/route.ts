@@ -183,6 +183,12 @@ export async function POST(
       error: '마지막 답변은 저장되었습니다. AI 최종 평가 처리 중 오류가 발생했습니다. 저장된 답변으로 재시도할 수 있습니다.',
       evaluationPending: true,
       session: recoverableSession ?? latestSession,
+      application: recoverableApplication,
+      persistenceState: {
+        sessionStatus: recoverableSession?.status ?? 'UNKNOWN',
+        applicationStatus: recoverableApplication?.status ?? 'UNKNOWN',
+        applicationScoreCommitted: applicationFinalized,
+      },
     }, { status: 503 });
   }
 
@@ -212,7 +218,12 @@ export async function POST(
     ]);
 
     // The database may have committed the completion before a later audit/log step failed.
-    if (recoverableSession?.status === 'COMPLETED' && recoverableApplication) {
+    const applicationFinalized = Boolean(
+      recoverableApplication &&
+      ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(recoverableApplication.status) &&
+      recoverableApplication.stage2FinalScore === evaluation.score
+    );
+    if (recoverableSession?.status === 'COMPLETED' && applicationFinalized && recoverableApplication) {
       return NextResponse.json({
         session: recoverableSession,
         application: recoverableApplication,
