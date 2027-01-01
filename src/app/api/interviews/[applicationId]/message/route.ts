@@ -88,7 +88,7 @@ export async function POST(
 
   const hasFollowUpAlready = lastFollowUpIndex >= 0;
   const answerAlreadySaved = existingAnswerIndex >= 0;
-  let effectiveAnswer = answerAlreadySaved
+  const effectiveAnswer = answerAlreadySaved
     ? session.messages[existingAnswerIndex].content.replace(' [시간 만료 자동 제출]', '')
     : parsed.data.content;
 
