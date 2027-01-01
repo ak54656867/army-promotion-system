@@ -144,7 +144,7 @@ export function ApplicationDetailClient({
 
     let active = true;
     let attempts = 0;
-    let timer: ReturnType<typeof window.setInterval> | undefined;
+    let timer: number | undefined;
     autoStage1Started.current = app.id;
 
     const refreshApplication = async () => {
