@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-prevent-duplicate-open-apps-v1';
+const CURRENT_UPDATE = '2027-01-01-account-approval-race-fix-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '가입 승인 동시 처리 및 프로필 권한 안정화',
+    title: '가입 신청 승인 경합과 권한 부분 저장 문제 수정',
+    category: '보안 개선 · 계정 권한',
+    description: '동일 가입 신청을 두 관리자가 동시에 처리할 때 승인 상태와 활성 프로필이 서로 어긋날 수 있던 문제를 보완했습니다.',
+    details: [
+      '가입 승인 전에 대기 중인 신청 상태를 원자적으로 승인 처리해 동시 승인·반려 경합에서 한 관리자만 처리할 수 있도록 했습니다.',
+      '프로필 생성이 실패하면 가입 신청을 대기 상태로 되돌려 활성 프로필 없는 승인 상태가 남지 않도록 처리합니다.',
+      'Discord 프로필 중복 조회 실패 시 승인을 중단하며, 화이트리스트 연결 또는 감사 로그 저장이 실패하면 승인 성공과 미완료 후속 작업을 구분해 반환합니다.',
+      '기존 가입 신청·프로필·화이트리스트·진급 신청 데이터는 삭제하지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '진행 중인 중복 진급 심의 방지',
