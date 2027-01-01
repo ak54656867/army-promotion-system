@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
-import { canMakeFinalDecision, ROLE_LABELS, STAGE1_PASS_CUTOFF } from '@/lib/constants';
+import { canMakeFinalDecision, ROLE_LABELS } from '@/lib/constants';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
 import { revokeAccountAfterPromotionFailure } from '@/lib/account-access';
