@@ -508,15 +508,22 @@ export function UpdateNotice() {
   const [unread, setUnread] = useState(false);
 
   useEffect(() => {
-    try {
-      const seen = window.localStorage.getItem(STORAGE_KEY);
-      if (seen !== CURRENT_UPDATE) {
-        setUnread(true);
-        setOpen(true);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      try {
+        const seen = window.localStorage.getItem(STORAGE_KEY);
+        if (seen !== CURRENT_UPDATE) {
+          setUnread(true);
+          setOpen(true);
+        }
+      } catch {
+        // 브라우저 저장소를 사용할 수 없는 환경에서도 수동으로 창을 열 수 있습니다.
       }
-    } catch {
-      // 브라우저 저장소를 사용할 수 없는 환경에서도 수동으로 창을 열 수 있습니다.
-    }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function closeNotice() {
