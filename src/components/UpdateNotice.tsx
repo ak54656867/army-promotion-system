@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-full-dependency-audit-v1';
+const CURRENT_UPDATE = '2027-01-01-prevent-duplicate-open-apps-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '진행 중인 중복 진급 심의 방지',
+    title: '동일 계정의 중복 진행 신청서 등록 차단',
+    category: '오류 수정 · 데이터 무결성',
+    description: '동일 Discord 계정에 아직 진행 중인 진급 심의가 있을 때 새 화이트리스트와 신청서를 중복 생성하지 않도록 등록 전 확인을 추가했습니다.',
+    details: [
+      '화이트리스트 등록 전에 해당 Discord 계정의 진행 중 신청서 상태를 확인합니다.',
+      '화이트리스트 대기·1차 심의·2차 면접·최종 인가 대기 상태의 신청서가 있으면 새 등록을 차단합니다.',
+      '1차·2차 미통과 또는 최종 반려 등 종료된 신청 기록은 보존하며, 새 신청을 위한 관리번호 발급은 기존 정책대로 계속 사용할 수 있습니다.',
+      '기존 신청서와 관리번호는 변경하거나 삭제하지 않습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '전체 의존성 보안 감사 강화',
