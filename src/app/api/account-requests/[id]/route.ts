@@ -206,5 +206,4 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     status: 'approved',
     whitelistLinkPending,
     auditLogPending: Boolean(auditError),
-  });
-}}
+  });}
