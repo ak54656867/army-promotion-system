@@ -150,11 +150,28 @@ export async function callOpenAiJson(options: {
   model: string;
   timeoutMs?: number;
 }): Promise<OpenAiJson> {
-  const apiKey = process.env.AI_API_KEY?.trim();
+  // Accept the raw plm_ key as well as common dashboard copy formats
+  // ("Bearer plm_..." or a quoted value). Never log or expose the credential.
+  const configuredApiKey = process.env.AI_API_KEY ?? '';
+  let apiKey = configuredApiKey.replace(/^\\uFEFF/, '').trim();
+  if ((apiKey.startsWith('"') && apiKey.endsWith('"')) || (apiKey.startsWith("'") && apiKey.endsWith("'"))) {
+    apiKey = apiKey.slice(1, -1).trim();
+  }
+  apiKey = apiKey.replace(/^Bearer\\s+/i, '').trim();
+
   if (!apiKey) {
     throw new AiProviderError(
       'AI_API_KEY가 Cloudflare Worker Secret에 설정되지 않았습니다.',
       'AI_API_KEY_MISSING',
+    );
+  }
+  if (!apiKey.startsWith('plm_')) {
+    const looksLikeProvisioningKey = apiKey.startsWith('plmk_');
+    throw new AiProviderError(
+      looksLikeProvisioningKey
+        ? 'Cloudflare AI_API_KEY에 plmk_ 프로비저닝 키가 설정되어 있습니다. PleumRouter 추론 요청에는 plm_ API 키를 사용해야 합니다.'
+        : 'Cloudflare AI_API_KEY 형식이 올바르지 않습니다. PleumRouter 추론 키는 plm_로 시작해야 하며, Bearer 접두사는 코드에서 자동 처리합니다.',
+      'AI_API_KEY_FORMAT_INVALID',
     );
   }
 
