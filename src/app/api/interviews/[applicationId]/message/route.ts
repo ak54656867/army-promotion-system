@@ -346,7 +346,7 @@ export async function POST(
   const { session: completedSession, application: updatedApp } = completion;
 
   let accountAccessRevocationPending = false;
-    let accountAccessAuditLogPending = false;
+  let accountAccessAuditLogPending = false;
   if (updatedApp.status === 'STAGE2_FAILED') {
     try {
       const revocation = await revokeAccountAfterPromotionFailure(
