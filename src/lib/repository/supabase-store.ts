@@ -191,6 +191,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       query = query.eq('unit_name', user.unitName);
     } else if (user.role === 'applicant') {
       query = query.eq('discord_id', user.discordId ?? '');
+    } else if (!['personnel_review_officer', 'personnel_review_chief', 'department_head', 'reviewer', 'director'].includes(user.role)) {
+      // Unknown or unsupported roles must never inherit global application visibility.
+      return [];
     }
 
     const { data, error } = await query;
@@ -288,6 +291,9 @@ export class SupabasePromotionRepository implements PromotionRepository {
       query = query.eq('unit_name', user.unitName);
     } else if (user.role === 'applicant') {
       query = query.eq('discord_id', user.discordId ?? '');
+    } else if (!['liaison', 'personnel_review_officer', 'personnel_review_chief', 'department_head', 'reviewer', 'director'].includes(user.role)) {
+      // Unknown or unsupported roles must never inherit global whitelist visibility.
+      return [];
     }
 
     const { data, error } = await query;
