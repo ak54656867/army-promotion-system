@@ -103,7 +103,6 @@ export async function POST(
       evaluationPending: true,
       session: latestSession ?? session,
       application: latestApplication ?? application,
-      application: latestApplication ?? application,
       persistenceState: {
         sessionStatus: latestSession?.status ?? 'UNKNOWN',
         applicationStatus: latestApplication?.status ?? 'UNKNOWN',
