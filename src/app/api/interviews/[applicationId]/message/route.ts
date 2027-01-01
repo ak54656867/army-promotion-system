@@ -175,30 +175,39 @@ export async function POST(
 
   const hasFollowUpAlready = lastFollowUpIndex >= 0;
   const answerAlreadySaved = existingAnswerIndex >= 0;
+  const lastPrompt = lastPromptIndex >= 0 ? session.messages[lastPromptIndex] : null;
+  if (!lastPrompt) {
+    return NextResponse.json({ error: '현재 문항의 서버 질문 기록을 확인할 수 없어 답변 시간을 검증하지 못했습니다.' }, { status: 409 });
+  }
+  const promptCreatedAt = Date.parse(lastPrompt.createdAt);
+  if (!Number.isFinite(promptCreatedAt)) {
+    return NextResponse.json({ error: '서버 질문 시작 시각을 확인할 수 없어 답변을 안전하게 저장하지 못했습니다.' }, { status: 503 });
+  }
+  const serverElapsedSeconds = Math.max(0, Math.floor((Date.now() - promptCreatedAt) / 1000));
+  const serverTimedOut = serverElapsedSeconds >= currentQ.timeLimitSec;
   const effectiveAnswer = answerAlreadySaved
     ? session.messages[existingAnswerIndex].content.replace(' [시간 만료 자동 제출]', '')
     : parsed.data.content;
 
-  // 1. 해당 질문에 대한 답변이 아직 저장되지 않은 경우에만 한 번 기록한다.
+  // 1. 해당 질문의 답변 시간과 시간 초과 여부는 브라우저가 아니라 서버 질문 시각으로 계산한다.
   if (!answerAlreadySaved) {
     await repo.appendInterviewMessage({
       sessionId: session.id,
       questionIndex: qIndex,
       sender: 'applicant',
       messageType: 'answer',
-      content: parsed.data.timedOut
+      content: serverTimedOut
         ? `${parsed.data.content} [시간 만료 자동 제출]`
         : parsed.data.content,
-      elapsedSeconds: parsed.data.elapsedSeconds,
+      elapsedSeconds: serverElapsedSeconds,
     });
-
   }
 
   // The answer may have been committed before the timeout event write failed.
   // Retry from the saved timeout marker so the integrity event is not silently lost.
-  const answerTimedOut = parsed.data.timedOut || (
-    answerAlreadySaved && session.messages[existingAnswerIndex].content.includes('[시간 만료 자동 제출]')
-  );
+  const answerTimedOut = answerAlreadySaved
+    ? session.messages[existingAnswerIndex].content.includes('[시간 만료 자동 제출]')
+    : serverTimedOut;
   const timeoutEventAlreadySaved = session.integrityEvents.some(
     (event) => event.type === 'TIME_EXPIRED' && event.questionIndex === qIndex
   );
