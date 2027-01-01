@@ -227,24 +227,21 @@ export async function POST(
       recoverableApplication.stage2FinalScore === evaluation.score
     );
     if (recoverableSession?.status === 'COMPLETED' && applicationFinalized && recoverableApplication) {
+      // Continue through shared post-commit actions, including account revocation and notification.
+      completion = { session: recoverableSession, application: recoverableApplication };
+    } else {
       return NextResponse.json({
-        session: recoverableSession,
-        application: recoverableApplication,
-        completed: true,
-      });
+        error: '모든 답변과 AI 평가 결과는 보존되었습니다. 면접 종료 저장 단계에서 오류가 발생했습니다. 입력을 다시 하지 말고 저장된 답변으로 재시도하세요.',
+        evaluationPending: true,
+        session: recoverableSession ?? latestSession,
+        application: recoverableApplication ?? application,
+        persistenceState: {
+          sessionStatus: recoverableSession?.status ?? 'UNKNOWN',
+          applicationStatus: recoverableApplication?.status ?? 'UNKNOWN',
+          applicationScoreCommitted: applicationFinalized,
+        },
+      }, { status: 503 });
     }
-
-    return NextResponse.json({
-      error: '모든 답변과 AI 평가 결과는 보존되었습니다. 면접 종료 저장 단계에서 오류가 발생했습니다. 입력을 다시 하지 말고 저장된 답변으로 재시도하세요.',
-      evaluationPending: true,
-      session: recoverableSession ?? latestSession,
-      application: recoverableApplication ?? application,
-      persistenceState: {
-        sessionStatus: recoverableSession?.status ?? 'UNKNOWN',
-        applicationStatus: recoverableApplication?.status ?? 'UNKNOWN',
-        applicationScoreCommitted: applicationFinalized,
-      },
-    }, { status: 503 });
   }
 
   const { session: completedSession, application: updatedApp } = completion;
