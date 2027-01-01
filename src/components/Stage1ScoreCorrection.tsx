@@ -75,19 +75,19 @@ export function Stage1ScoreCorrection({ application }: { application: PromotionA
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label className="text-xs font-semibold text-[#314038]">징계 사항 (0~5점)
-          <input type="number" min="0" max="5" step="0.5" value={discipline} onChange={(e) => setDiscipline(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
+          <input type="number" min="0" max="5" step="1" value={discipline} onChange={(e) => setDiscipline(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
         </label>
         <label className="text-xs font-semibold text-[#314038]">진급 신청 사유 (0~10점)
-          <input type="number" min="0" max="10" step="0.5" value={reasonScore} onChange={(e) => setReasonScore(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
+          <input type="number" min="0" max="10" step="1" value={reasonScore} onChange={(e) => setReasonScore(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
         </label>
         <label className="text-xs font-semibold text-[#314038]">직무 수행 이력 (0~10점)
-          <input type="number" min="0" max="10" step="0.5" value={dutyHistory} onChange={(e) => setDutyHistory(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
+          <input type="number" min="0" max="10" step="1" value={dutyHistory} onChange={(e) => setDutyHistory(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
         </label>
         <label className="text-xs font-semibold text-[#314038]">전입 후 업무 성과 (0~15점)
-          <input type="number" min="0" max="15" step="0.5" value={achievements} onChange={(e) => setAchievements(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
+          <input type="number" min="0" max="15" step="1" value={achievements} onChange={(e) => setAchievements(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
         </label>
         <label className="text-xs font-semibold text-[#314038]">지휘관 종합 의견 (0~10점)
-          <input type="number" min="0" max="10" step="0.5" value={commanderOpinion} onChange={(e) => setCommanderOpinion(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
+          <input type="number" min="0" max="10" step="1" value={commanderOpinion} onChange={(e) => setCommanderOpinion(e.target.value)} className="mt-1 w-full rounded border border-[#cfd7ce] bg-white px-3 py-2 font-mono text-sm" />
         </label>
       </div>
       <label className="block text-xs font-semibold text-[#314038]">징계 기록 확인 메모

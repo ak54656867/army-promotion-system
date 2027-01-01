@@ -8,11 +8,11 @@ import { getPromotionRepository } from '@/lib/repository';
 
 const correctionSchema = z.object({
   disciplineRecordNotes: z.string().trim().max(1500).optional().default(''),
-  scoreDiscipline: z.number().min(0).max(5).multipleOf(0.5),
-  scoreReason: z.number().min(0).max(10).multipleOf(0.5),
-  scoreDutyHistory: z.number().min(0).max(10).multipleOf(0.5),
-  scoreAchievements: z.number().min(0).max(15).multipleOf(0.5),
-  scoreCommanderOpinion: z.number().min(0).max(10).multipleOf(0.5),
+  scoreDiscipline: z.number().min(0).max(5).int(),
+  scoreReason: z.number().min(0).max(10).int(),
+  scoreDutyHistory: z.number().min(0).max(10).int(),
+  scoreAchievements: z.number().min(0).max(15).int(),
+  scoreCommanderOpinion: z.number().min(0).max(10).int(),
   reason: z.string().trim().min(5, '점수 정정 사유를 5자 이상 입력하세요.').max(2000),
 });
 

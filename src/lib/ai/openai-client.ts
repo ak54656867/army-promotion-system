@@ -41,42 +41,105 @@ function classifyProviderError(status: number, payload: unknown): AiProviderErro
   const providerError = root.error && typeof root.error === 'object'
     ? root.error as Record<string, unknown>
     : {};
-  const providerCode = String(providerError.code ?? providerError.type ?? root.code ?? '');
-  const providerMessage = String(providerError.message ?? root.message ?? '').replace(/[\\r\\n]+/g, ' ').slice(0, 500);
-  const detail = [providerCode, providerMessage].filter(Boolean).join(' — ');
+  const detail = root.detail && typeof root.detail === 'object'
+    ? root.detail as Record<string, unknown>
+    : {};
+  const detailError = detail.error && typeof detail.error === 'object'
+    ? detail.error as Record<string, unknown>
+    : {};
+  const providerCode = String(
+    providerError.code ??
+    (typeof detail.error === 'string' ? detail.error : undefined) ??
+    detailError.code ??
+    root.code ??
+    providerError.type ??
+    ''
+  );
+  const providerMessage = String(
+    providerError.message ??
+    detail.message ??
+    (typeof root.detail === 'string' ? root.detail : undefined) ??
+    root.message ??
+    ''
+  ).replace(/[\r\n]+/g, ' ').slice(0, 500);
+  const detailText = [providerCode, providerMessage].filter(Boolean).join(' — ');
+  const retryableHint = typeof detail.retryable === 'boolean'
+    ? detail.retryable
+    : typeof root.retryable === 'boolean'
+      ? root.retryable
+      : undefined;
 
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return new AiProviderError(
-      'PleumRouter API 인증에 실패했습니다. Cloudflare의 AI_API_KEY Secret이 올바른지, 해당 프로젝트에서 API 사용 권한이 있는지 확인하세요.',
-      'AI_AUTH_FAILED',
+      'PleumRouter가 API 키를 인증하지 못했습니다(HTTP 401). 키가 만료·폐기·비활성화되었거나 요청에 전달된 값이 유효하지 않을 수 있습니다. 코드에서는 키를 재발급하지 않으며, PleumRouter 키 상태와 Cloudflare Secret 연결을 확인해야 합니다.',
+      'AI_API_KEY_INVALID',
+      { status },
+    );
+  }
+  if (status === 403) {
+    const message = providerCode === 'ip_blocked' || providerCode === 'origin_locked'
+      ? 'PleumRouter가 요청 출처를 차단했습니다. 기존 API 키의 IP 허용 목록 또는 Origin 제한을 확인하세요.'
+      : providerCode === 'workspace_budget_exceeded'
+        ? 'PleumRouter 워크스페이스 사용 한도에 도달했습니다. 워크스페이스 관리자가 한도를 확인해야 합니다.'
+        : providerCode === 'xborder_training_consent_required'
+          ? '선택한 모델 제공자에 필요한 데이터 처리 동의가 설정되지 않았습니다. PleumRouter 설정을 확인하세요.'
+          : providerCode === 'guardrail_blocked'
+            ? 'PleumRouter 정책 필터가 평가 요청을 차단했습니다. 신청서 입력 내용과 정책 설정을 확인하세요.'
+            : 'PleumRouter가 키 인증 이후 호출 권한을 거부했습니다. 기존 키의 chat 권한, IP 허용 목록, 워크스페이스 제한을 확인하세요.';
+    return new AiProviderError(message, 'AI_ACCESS_FORBIDDEN', { status });
+  }
+  if (status === 402) {
+    const message = providerCode === 'monthly_budget_exceeded'
+      ? 'PleumRouter API 키의 월간 예산 한도를 초과했습니다. 키 설정에서 예산 한도를 확인하세요.'
+      : providerCode === 'monthly_token_quota_exceeded'
+        ? 'PleumRouter API 키의 월간 토큰 한도를 초과했습니다. 키 설정에서 토큰 한도를 확인하세요.'
+        : providerCode === 'request_exceeds_credits'
+          ? '현재 크레딧으로는 이 평가 요청의 최대 비용을 감당할 수 없습니다. 사용량 한도 또는 크레딧을 확인하세요.'
+          : 'PleumRouter 크레딧 또는 결제 한도에 도달했습니다. 결제 잔액과 API 키의 예산·토큰 한도를 확인하세요.';
+    return new AiProviderError(message, 'AI_BILLING_LIMIT', { status });
+  }
+  if (status === 400 && /model.*(allow|허용|지원)|allowed.*model|model_not_allowed/i.test(`${providerCode} ${providerMessage}`)) {
+    return new AiProviderError(
+      `설정된 모델이 API 키의 허용 모델 목록에 없거나 지원되지 않습니다. PleumRouter의 모델 목록과 키의 allowed_models를 확인하세요. ${detailText}`.trim(),
+      'AI_MODEL_NOT_ALLOWED',
       { status },
     );
   }
   if (status === 404 || providerCode.includes('model_not_found')) {
     return new AiProviderError(
-      '설정된 AI 모델을 찾을 수 없습니다. AI_STAGE1_MODEL 또는 AI_INTERVIEW_MODEL 값을 gpt-4.1 등 사용 가능한 모델명으로 확인하세요.',
+      `설정된 AI 모델을 찾을 수 없습니다. AI_STAGE1_MODEL 또는 AI_INTERVIEW_MODEL을 PleumRouter에서 제공하는 모델 ID로 확인하세요. ${detailText}`.trim(),
       'AI_MODEL_NOT_FOUND',
       { status },
     );
   }
+  if (status === 400 || status === 422) {
+    return new AiProviderError(
+      `PleumRouter가 평가 요청 형식을 거부했습니다 (HTTP ${status}). 모델 ID와 요청 파라미터를 확인하세요. ${detailText}`.trim(),
+      'AI_INVALID_REQUEST',
+      { status },
+    );
+  }
+  if (status === 413) {
+    return new AiProviderError('AI 평가 요청 데이터가 공급자 허용 크기를 초과했습니다. 신청서 또는 면접 기록의 입력 길이를 줄여야 합니다.', 'AI_PAYLOAD_TOO_LARGE', { status });
+  }
   if (status === 429) {
     return new AiProviderError(
-      'PleumRouter 요청 한도 또는 사용량 한도에 도달했습니다. OpenAI 프로젝트의 결제·사용량 한도와 요청 제한을 확인한 뒤 다시 시도하세요.',
+      'PleumRouter 요청 한도에 도달했습니다. Retry-After 이후 다시 시도하세요.',
       'AI_RATE_LIMITED',
       { status, retryable: true },
     );
   }
-  if (status >= 500 || status === 408 || status === 409) {
+  if (status === 408 || status === 409 || status >= 500) {
     return new AiProviderError(
-      'PleumRouter 서비스가 일시적으로 응답하지 않습니다. 잠시 후 다시 시도하세요.',
-      'AI_PROVIDER_UNAVAILABLE',
-      { status, retryable: true },
+      `PleumRouter 서비스가 일시적으로 응답하지 않습니다. ${detailText}`.trim(),
+      providerCode || 'AI_PROVIDER_UNAVAILABLE',
+      { status, retryable: retryableHint ?? (status !== 503) },
     );
   }
   return new AiProviderError(
-    `PleumRouter 요청이 거부되었습니다 (HTTP ${status}). ${detail || '응답 본문에 오류 설명이 없습니다.'}`,
+    `PleumRouter 요청이 거부되었습니다 (HTTP ${status}). ${detailText || '응답 본문에 오류 설명이 없습니다.'}`,
     providerCode || 'AI_REQUEST_REJECTED',
-    { status },
+    { status, retryable: retryableHint ?? false },
   );
 }
 
@@ -137,7 +200,7 @@ export async function callOpenAiJson(options: {
           model,
           status: response.status,
           providerError: payload && typeof payload === 'object'
-            ? (payload as Record<string, unknown>).error ?? (payload as Record<string, unknown>).message ?? 'unknown'
+            ? (payload as Record<string, unknown>).detail ?? (payload as Record<string, unknown>).error ?? (payload as Record<string, unknown>).message ?? 'unknown'
             : 'unknown',
         });
         const error = classifyProviderError(response.status, payload);

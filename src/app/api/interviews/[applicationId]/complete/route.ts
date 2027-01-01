@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
+import { STAGE2_PASS_CUTOFF, canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { consumeRateLimit } from '@/lib/security/rate-limit';
-import { canReviewStage1Or2, ROLE_LABELS } from '@/lib/constants';
 import { getInterviewEngine } from '@/lib/ai/interview-engine';
 import { scheduleDiscordPromotionWebhook } from '@/lib/discord/webhook';
 import { getPromotionRepository } from '@/lib/repository';
@@ -118,7 +118,7 @@ export async function POST(
     targetRank: updatedApp.targetRank,
     status: updatedApp.status,
     actorSummary: `${user.displayName} (${ROLE_LABELS[user.role]})`,
-    summaryNote: `AI 2차 정식 평가 ${evaluation.score}/50점 완료. AI 권고: ${evaluation.score >= 40 ? '통과 권고' : '미통과 권고'}. AI 점수와 관계없이 처장·부장의 최종 인가 또는 반려를 기다립니다. 면접 전문과 문항별 평가 근거를 확인하세요.`,
+    summaryNote: `AI 2차 정식 평가 ${evaluation.score}/50점 완료. AI 권고: ${evaluation.score >= STAGE2_PASS_CUTOFF ? '통과 권고' : '미통과 권고'}. AI 점수와 관계없이 처장·부장의 최종 인가 또는 반려를 기다립니다. 면접 전문과 문항별 평가 근거를 확인하세요.`,
     mentionReviewers: true,
     interviewReport: [
       '육군인사참모부 2차 구술 면접 기록',
