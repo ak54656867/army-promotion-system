@@ -61,7 +61,7 @@ export async function POST(
     }
     const evaluator = getStage1Evaluator();
     const draft = await evaluator.evaluateStage1(application);
-    let updated;
+    let updated: Awaited<ReturnType<typeof repo.saveStage1AiDraft>>;
     try {
       updated = await repo.saveStage1AiDraft(user, id, draft);
     } catch (saveError) {
