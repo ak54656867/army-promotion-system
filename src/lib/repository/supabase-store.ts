@@ -205,6 +205,29 @@ export class SupabasePromotionRepository implements PromotionRepository {
     user: UserProfile,
     input: CreateWhitelistInput
   ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication }> {
+    const openStatuses = [
+      'WHITELISTED',
+      'STAGE1_SUBMITTED',
+      'STAGE1_REVIEWING',
+      'STAGE2_INTERVIEW_PENDING',
+      'STAGE2_INTERVIEW_IN_PROGRESS',
+      'STAGE2_REVIEW_PENDING',
+      'FINAL_APPROVAL_PENDING',
+    ];
+    const { data: existingOpenApplication, error: existingApplicationError } = await this.supabase
+      .from('promotion_applications')
+      .select('id, document_number, status')
+      .eq('discord_id', input.discordId)
+      .in('status', openStatuses)
+      .limit(1)
+      .maybeSingle();
+    if (existingApplicationError) {
+      throw new Error('기존 진행 중인 진급 신청 확인에 실패했습니다: ' + existingApplicationError.message);
+    }
+    if (existingOpenApplication) {
+      throw new Error(`이미 진행 중인 진급 심의가 있습니다 (${existingOpenApplication.document_number}). 기존 심의가 종료된 뒤 새 화이트리스트를 등록하세요.`);
+    }
+
     const { data: generatedCycle, error: sequenceError } = await this.supabase.rpc('next_whitelist_cycle_name', {
       p_unit_name: input.unitName,
     });
