@@ -106,6 +106,20 @@ export async function POST(
 
   const { session: completedSession, application: updatedApp } = completion;
 
+  let accountAccessRevocationPending = false;
+  if (updatedApp.status === 'STAGE2_FAILED') {
+    try {
+      await revokeAccountAfterPromotionFailure(
+        updatedApp.discordId,
+        `2차 AI 구술 면접 미통과: ${evaluation.score}/50점`,
+        updatedApp.id,
+      );
+    } catch (error) {
+      accountAccessRevocationPending = true;
+      console.error('[INTERVIEW] reviewer recovery account access revocation failed', error);
+    }
+  }
+
   try {
     scheduleDiscordPromotionWebhook({
     eventTitle: '2차 AI 평가 완료 · 처장·부장 최종 인가 대기',
@@ -142,5 +156,5 @@ export async function POST(
     console.error('[INTERVIEW] reviewer recovery Discord notification scheduling failed', error);
   }
 
-  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true });
+  return NextResponse.json({ session: completedSession, application: updatedApp, completed: true, accountAccessRevocationPending });
 }
