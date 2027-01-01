@@ -4,10 +4,29 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-release-notice-deduplication-v4';
+const CURRENT_UPDATE = '2027-01-01-security-hardening-followup-v5';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '전체 보안 점검 후속 강화',
+    title: '계정 권한 복구·점수 정정·최종 결재 보안 검증 강화',
+    category: '보안 업데이트 · 데이터 무결성·권한 보호',
+    description: '전체 보안 점검에서 확인한 계정 권한 복원, 2차 AI 평가 정정, 최종 결재 취소의 데이터 무결성과 동시 처리 위험을 보완했습니다.',
+    details: [
+      '진급 미통과 처리 전에 계정 접근 권한·진급 신청 권한·화이트리스트 연결·가입 신청 상태를 감사 스냅샷으로 보존합니다.',
+      '반려 취소나 점수 정정으로 권한을 복구할 때 기존 스냅샷을 기준으로 처리하고, 이후 관리자가 별도로 변경한 권한은 덮어쓰지 않습니다.',
+      '복구 기준 이력이나 감사 기록을 확인할 수 없으면 계정 접근 권한을 임의로 활성화하지 않고 관리자 확인이 필요하다고 표시합니다.',
+      '2차 점수 정정은 완료된 면접 세션만 허용하며, 문항별 배점·1점 단위 정수·평가 근거·총점 50점 상한을 서버에서 검증합니다.',
+      '2차 정정 시 면접 세션과 신청서의 갱신 시각 및 상태를 확인해 동시 수정으로 다른 심의관의 변경이 덮어써지지 않도록 하고, 두 저장 결과가 어긋나면 복구를 시도합니다.',
+      '최종 인가·반려 취소는 처리 직전의 상태·결재값·갱신 시각을 비교해 중복 또는 경합 요청을 차단합니다.',
+      '레거시 신청서의 2차 점수가 비어 있으면 면접 세션의 저장 점수를 확인해 재심의 상태를 계산합니다.',
+      '권한 복구 실패, 권한 복구 감사 로그 누락, 결재 감사 로그 누락을 서로 구분해 화면에 표시합니다. 기존 신청서·면접 답변·AI 원본 평가·결재 이력은 보존합니다.',
+      '운영 배포 전 ESLint, 운영·전체 의존성 보안 감사, Next.js 빌드, Cloudflare Workers 빌드 및 Worker Secret 이름 점검을 통과하도록 검증했습니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '업데이트 공지 중복 표시 수정',
