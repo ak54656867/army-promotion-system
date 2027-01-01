@@ -204,7 +204,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
   async createWhitelist(
     user: UserProfile,
     input: CreateWhitelistInput
-  ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication }> {
+  ): Promise<{ whitelist: PromotionWhitelist; application: PromotionApplication; auditLogPending?: boolean }> {
     const openStatuses = [
       'WHITELISTED',
       'STAGE1_SUBMITTED',
