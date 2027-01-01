@@ -85,7 +85,12 @@ export async function POST(
       repo.getInterviewSessionByApplicationId(applicationId).catch(() => null),
       repo.getApplicationById(applicationId).catch(() => null),
     ]);
-    if (latestSession?.status === 'COMPLETED' && latestApplication) {
+    const applicationFinalized = Boolean(
+      latestApplication &&
+      ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED'].includes(latestApplication.status) &&
+      latestApplication.stage2FinalScore === evaluation.score
+    );
+    if (latestSession?.status === 'COMPLETED' && applicationFinalized && latestApplication) {
       return NextResponse.json({ session: latestSession, application: latestApplication, completed: true });
     }
     const failureDetail = error instanceof Error
@@ -98,9 +103,11 @@ export async function POST(
       evaluationPending: true,
       session: latestSession ?? session,
       application: latestApplication ?? application,
+      application: latestApplication ?? application,
       persistenceState: {
         sessionStatus: latestSession?.status ?? 'UNKNOWN',
         applicationStatus: latestApplication?.status ?? 'UNKNOWN',
+        applicationScoreCommitted: applicationFinalized,
       },
     }, { status: 503 });
   }
