@@ -96,7 +96,7 @@ export async function POST(
         code: error.code,
         status: error.status,
         retryable: error.retryable,
-        model: process.env.AI_STAGE1_MODEL || 'gpt-4.1',
+        model: process.env.AI_STAGE1_MODEL || 'gpt-5.6-luna',
       });
       const status = error.code === 'AI_RATE_LIMITED' ? 429 : error.code === 'AI_API_KEY_MISSING' ? 503 : error.status === 401 || error.status === 403 ? 503 : error.retryable ? 503 : 502;
       return NextResponse.json(
