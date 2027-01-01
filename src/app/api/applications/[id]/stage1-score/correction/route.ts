@@ -129,8 +129,4 @@ export async function POST(
     });
 
     return NextResponse.json({ application, auditLogPending });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : '점수 정정 중 오류가 발생했습니다.';
-    return NextResponse.json({ error: message }, { status: 409 });
-  }
 }
