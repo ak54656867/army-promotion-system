@@ -4,10 +4,25 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-api-private-no-store-v1';
+const CURRENT_UPDATE = '2027-01-01-list-role-fail-closed-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '목록 조회 역할 기본 거부 정책',
+    title: '미등록·비지원 역할의 전체 목록 열람 차단',
+    category: '보안 개선 · 권한 검증',
+    description: '신청서와 화이트리스트 목록 조회에서 명시적으로 허용된 역할만 전체 또는 부대별 자료를 받을 수 있도록 기본 거부 처리를 추가했습니다.',
+    details: [
+      '부대장과 참모장은 기존과 같이 소속 부대 자료만 조회합니다.',
+      '진급 신청자는 본인 Discord ID에 연결된 자료만 조회합니다.',
+      '인사심의 담당관·처장·부장 및 기존 호환 역할만 전체 신청서 자료를 조회할 수 있습니다.',
+      '화이트리스트는 육군연락망과 명시된 인사 권한 역할만 전체 조회할 수 있습니다.',
+      '지원되지 않는 역할 값은 전체 자료를 반환하지 않고 빈 목록으로 처리합니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: '인증 API 응답 캐시 차단',
