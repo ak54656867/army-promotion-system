@@ -202,7 +202,7 @@ export function ApplicationDetailClient({
         : '1차 AI 평가 반려가 완료되었습니다.';
       setFeedback({
         type: 'ok',
-        text: decisionMessage + (data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : ''),
+        text: decisionMessage + (data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : '') + (data.auditLogPending ? ' 단, 감사 로그 저장에 실패해 관리자 확인이 필요합니다.' : ''),
       });
     } catch {
       setFeedback({ type: 'err', text: '1차 AI 평가 인가 중 네트워크 오류가 발생했습니다.' });
@@ -260,7 +260,8 @@ export function ApplicationDetailClient({
           (decision === 'APPROVED'
             ? `최종 진급 인가 승인 완료 (${data.application.approvalSerial}). 육본 인사보고서를 출력할 수 있습니다.`
             : '최종 진급 심의 반려 처리가 완료되었습니다.') +
-          (data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : ''),
+          (data.accountAccessRevocationPending ? ' 단, 계정 권한 회수 후속 처리가 완료되지 않아 관리자 확인이 필요합니다.' : '') +
+          (data.auditLogPending ? ' 단, 감사 로그 저장에 실패해 관리자 확인이 필요합니다.' : ''),
       });
     } catch {
       setFeedback({ type: 'err', text: '최종 인가 처리 중 네트워크 오류가 발생했습니다.' });
