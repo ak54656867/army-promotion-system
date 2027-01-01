@@ -40,12 +40,14 @@ export function WhitelistManager({ initialWhitelists }: WhitelistManagerProps) {
         return;
       }
       setWhitelists((items) => items.map((item) => item.id === wl.id ? { ...item, isActive: false } : item));
-      if (data.accessRevocationPending) {
+      if (data.accessRevocationPending || data.auditLogPending) {
         setPendingRevocationIds((ids) => ids.includes(wl.id) ? ids : [...ids, wl.id]);
-        setSuccessMsg(`${wl.robloxNickname} 화이트리스트는 비활성화됐지만 계정 진급 권한 회수 후속 작업이 남았습니다. 아래 재시도 버튼으로 마무리하세요.`);
+        setSuccessMsg(data.accessRevocationPending
+          ? wl.robloxNickname + ' 화이트리스트는 비활성화됐지만 계정 진급 권한 회수 후속 작업이 남았습니다. 아래 재시도 버튼으로 마무리하세요.'
+          : wl.robloxNickname + ' 권한은 회수됐지만 감사 로그 저장에 실패했습니다. 아래 버튼으로 기록 저장을 재시도할 수 있습니다.');
       } else {
         setPendingRevocationIds((ids) => ids.filter((id) => id !== wl.id));
-        setSuccessMsg(`${wl.robloxNickname} 대상자의 진급 신청 권한을 회수했습니다. 기존 기록은 보존되었습니다.${data.auditLogPending ? ' 단, 감사 로그 저장에 실패해 관리자 확인이 필요합니다.' : ''}`);
+        setSuccessMsg(wl.robloxNickname + ' 대상자의 진급 신청 권한을 회수했습니다. 기존 기록은 보존되었습니다.');
       }
     } catch {
       setError('네트워크 오류로 권한을 회수하지 못했습니다.');
