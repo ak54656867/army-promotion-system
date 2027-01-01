@@ -183,12 +183,6 @@ export async function POST(
       error: '마지막 답변은 저장되었습니다. AI 최종 평가 처리 중 오류가 발생했습니다. 저장된 답변으로 재시도할 수 있습니다.',
       evaluationPending: true,
       session: recoverableSession ?? latestSession,
-      application: recoverableApplication,
-      persistenceState: {
-        sessionStatus: recoverableSession?.status ?? 'UNKNOWN',
-        applicationStatus: recoverableApplication?.status ?? 'UNKNOWN',
-        applicationScoreCommitted: applicationFinalized,
-      },
     }, { status: 503 });
   }
 
@@ -235,6 +229,12 @@ export async function POST(
       error: '모든 답변과 AI 평가 결과는 보존되었습니다. 면접 종료 저장 단계에서 오류가 발생했습니다. 입력을 다시 하지 말고 저장된 답변으로 재시도하세요.',
       evaluationPending: true,
       session: recoverableSession ?? latestSession,
+      application: recoverableApplication ?? application,
+      persistenceState: {
+        sessionStatus: recoverableSession?.status ?? 'UNKNOWN',
+        applicationStatus: recoverableApplication?.status ?? 'UNKNOWN',
+        applicationScoreCommitted: applicationFinalized,
+      },
     }, { status: 503 });
   }
 
