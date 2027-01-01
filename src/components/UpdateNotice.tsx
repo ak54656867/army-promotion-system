@@ -4,10 +4,23 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-discord-identity-hardening-v1';
+const CURRENT_UPDATE = '2027-01-01-api-private-no-store-v1';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 01.',
+    version: '인증 API 응답 캐시 차단',
+    title: '개인·심의 데이터의 브라우저 및 중간 캐시 저장 방지',
+    category: '보안 개선 · 데이터 보호',
+    description: '인증이 필요한 API 응답이 브라우저나 중간 캐시에 저장되지 않도록 전 API 경로에 private no-store 응답 헤더를 적용했습니다.',
+    details: [
+      '신청서·면접 전문·화이트리스트·가입 신청·감사 로그 등 사용자별 API 응답에 private, no-store, max-age=0, must-revalidate를 적용합니다.',
+      'Pragma: no-cache를 함께 설정해 구형 HTTP 캐시에서도 저장을 방지합니다.',
+      '정적 자산의 기존 장기 캐시 정책은 유지합니다.',
+    ],
+    icon: ShieldAlert,
+  },
   {
     date: '2027. 01. 01.',
     version: 'Discord OAuth 계정 식별 검증 강화',
