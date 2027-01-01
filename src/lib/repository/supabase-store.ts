@@ -466,6 +466,7 @@ export class SupabasePromotionRepository implements PromotionRepository {
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
+      .eq('updated_at', existing.updatedAt)
       .select('*')
       .single();
 
@@ -691,11 +692,12 @@ export class SupabasePromotionRepository implements PromotionRepository {
       })
       .eq('id', applicationId)
       .eq('status', existing.status)
+      .eq('updated_at', existing.updatedAt)
       .select('*')
       .single();
 
     if (error) {
-      if (error.code === 'PGRST116') throw new Error('신청 상태가 변경되었습니다. 새로고침 후 다시 시도하세요.');
+      if (error.code === 'PGRST116') throw new Error('신청 상태가 변경되었거나 다른 심의관이 먼저 수정했습니다. 새로고침 후 다시 시도하세요.');
       throw new Error(error.message);
     }
     const updated = mapApplication(data);
@@ -890,34 +892,59 @@ export class SupabasePromotionRepository implements PromotionRepository {
     applicationId: string,
     event: IntegrityEvent
   ): Promise<InterviewSession> {
-    const current = await this.getInterviewSessionByApplicationId(applicationId);
-    if (!current) throw new Error('면접 세션을 찾을 수 없습니다.');
+    // Use updated_at as an optimistic concurrency token so simultaneous browser events
+    // cannot overwrite each other's integrity history or counters.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const { data: current, error: readError } = await this.supabase
+        .from('interview_sessions')
+        .select('id, status, integrity_events, paste_block_count, tab_switch_count, updated_at')
+        .eq('application_id', applicationId)
+        .maybeSingle();
 
-    if (current.integrityEvents.length >= 500) throw new Error('면접 무결성 이벤트 최대 보관 한도에 도달했습니다.');
-    const updatedEvents = [...current.integrityEvents, event];
-    const pasteBlockCount =
-      current.pasteBlockCount + (event.type === 'PASTE_BLOCKED' ? 1 : 0);
-    const tabSwitchCount =
-      current.tabSwitchCount +
-      (event.type === 'TAB_HIDDEN' || event.type === 'WINDOW_BLUR' ? 1 : 0);
+      if (readError) throw new Error(readError.message);
+      if (!current) throw new Error('면접 세션을 찾을 수 없습니다.');
+      if (current.status !== 'IN_PROGRESS') throw new Error('진행 중인 면접에서만 무결성 이벤트를 기록할 수 있습니다.');
 
-    const { error } = await this.supabase
-      .from('interview_sessions')
-      .update({
-        integrity_events: updatedEvents,
-        paste_block_count: pasteBlockCount,
-        tab_switch_count: tabSwitchCount,
-      })
-      .eq('id', current.id);
+      const currentEvents = Array.isArray(current.integrity_events)
+        ? current.integrity_events as IntegrityEvent[]
+        : [];
+      if (
+        event.type === 'TIME_EXPIRED' &&
+        currentEvents.some((savedEvent) => savedEvent.type === 'TIME_EXPIRED' && savedEvent.questionIndex === event.questionIndex)
+      ) {
+        const unchanged = await this.getInterviewSessionByApplicationId(applicationId);
+        if (!unchanged) throw new Error('면접 세션을 찾을 수 없습니다.');
+        return unchanged;
+      }
+      if (currentEvents.length >= 500) throw new Error('면접 무결성 이벤트 최대 보관 한도에 도달했습니다.');
 
-    if (error) throw new Error(error.message);
+      const updatedEvents = [...currentEvents, event];
+      const pasteBlockCount = Number(current.paste_block_count ?? 0) + (event.type === 'PASTE_BLOCKED' ? 1 : 0);
+      const tabSwitchCount = Number(current.tab_switch_count ?? 0) +
+        (event.type === 'TAB_HIDDEN' || event.type === 'WINDOW_BLUR' ? 1 : 0);
 
-    return {
-      ...current,
-      integrityEvents: updatedEvents,
-      pasteBlockCount,
-      tabSwitchCount,
-    };
+      const { data: updated, error: updateError } = await this.supabase
+        .from('interview_sessions')
+        .update({
+          integrity_events: updatedEvents,
+          paste_block_count: pasteBlockCount,
+          tab_switch_count: tabSwitchCount,
+        })
+        .eq('id', current.id)
+        .eq('status', 'IN_PROGRESS')
+        .eq('updated_at', current.updated_at)
+        .select('id')
+        .maybeSingle();
+
+      if (updateError) throw new Error(updateError.message);
+      if (updated) {
+        const latest = await this.getInterviewSessionByApplicationId(applicationId);
+        if (!latest) throw new Error('면접 세션 저장 후 조회에 실패했습니다.');
+        return latest;
+      }
+    }
+
+    throw new Error('다른 면접 이벤트가 동시에 기록되었습니다. 잠시 후 다시 시도하세요.');
   }
 
   async completeInterviewSession(params: {
