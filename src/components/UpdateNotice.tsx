@@ -750,7 +750,7 @@ export function UpdateNotice() {
             </div>
 
             <div className="max-h-[calc(90vh-150px)] space-y-5 overflow-y-auto px-5 py-6 sm:px-7">
-              {updates.map((update, index) => {
+              {updates.map((update) => {
                 const Icon = update.icon;
                 return (
                   <article key={`${update.date}-${update.version}`} className="relative pl-5">
