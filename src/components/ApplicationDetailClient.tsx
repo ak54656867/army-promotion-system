@@ -242,6 +242,29 @@ export function ApplicationDetailClient({
 
   const reportText = generatePersonnelReportText(app, interview);
 
+  async function handleManualStage1AiEvaluation() {
+    if (!isBoardReviewer || app.stage1AiDraft || !['STAGE1_SUBMITTED', 'STAGE1_REVIEWING'].includes(app.status)) return;
+    setBusy('stage1-ai-manual');
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/applications/${app.id}/ai-prescore`, {
+        method: 'POST',
+        cache: 'no-store',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFeedback({ type: 'err', text: [data.error || '수동 AI 평가 호출에 실패했습니다.', data.code ? `오류 코드: ${data.code}` : null].filter(Boolean).join(' · ') });
+        return;
+      }
+      if (data.application) setApp(data.application);
+      setFeedback({ type: 'ok', text: data.alreadyCompleted ? '이미 저장된 AI 평가 결과를 불러왔습니다. 중복 채점은 실행하지 않았습니다.' : '수동 AI 평가 호출이 완료되어 결과를 저장했습니다.' });
+    } catch {
+      setFeedback({ type: 'err', text: '수동 AI 평가 요청 중 네트워크 오류가 발생했습니다. 신청서 원본은 보존되어 있습니다.' });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleStage1Authorization(authorize: boolean) {
     setBusy('stage1');
     setFeedback(null);
@@ -660,6 +683,18 @@ export function ApplicationDetailClient({
             <div className="mt-4 rounded-md border border-[#d8e2da] bg-[#f6f9f6] p-4">
               <p className="text-sm font-bold text-[#1c3127]"><Bot className="mr-2 inline h-4 w-4 animate-pulse" />AI가 1차 서류를 정식 평가하고 있습니다.</p>
               <p className="mt-1 text-xs text-[#54625a]">평가가 완료되면 점수와 항목별 근거가 자동 저장됩니다. 수동 채점은 진행하지 않습니다.</p>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#dce7de] pt-3">
+                <p className="text-[11px] leading-5 text-[#65736a]">자동 평가가 멈췄거나 오류가 발생한 경우 심의관이 AI 호출을 다시 실행할 수 있습니다.</p>
+                <button
+                  type="button"
+                  disabled={busy === 'stage1-ai-manual'}
+                  onClick={handleManualStage1AiEvaluation}
+                  className="inline-flex items-center gap-2 rounded-md bg-[#1c3127] px-4 py-2 text-xs font-semibold text-white hover:bg-[#14241c] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Bot className="h-3.5 w-3.5" />
+                  {busy === 'stage1-ai-manual' ? 'AI 재호출 및 채점 중...' : '수동 AI 평가 호출'}
+                </button>
+              </div>
             </div>
           )}
           {app.stage1AiDraft && (
