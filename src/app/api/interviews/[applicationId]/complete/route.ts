@@ -40,8 +40,38 @@ export async function POST(
   if (!isOwner && !isBoard) {
     return NextResponse.json({ error: '면접 종료 권한이 없습니다.' }, { status: 403 });
   }
-  if (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS') {
-    return NextResponse.json({ error: '진행 중인 면접만 종료할 수 있습니다.' }, { status: 409 });
+  const committedStatuses = ['FINAL_APPROVAL_PENDING', 'STAGE2_FAILED', 'APPROVED', 'REJECTED'];
+  const alreadyCommitted = Boolean(
+    session.status === 'COMPLETED' &&
+    session.aiDraftScore !== null &&
+    committedStatuses.includes(application.status) &&
+    application.stage2FinalScore === session.aiDraftScore
+  );
+  const canResumeSavedResult = Boolean(
+    session.status === 'COMPLETED' &&
+    application.status === 'STAGE2_INTERVIEW_IN_PROGRESS' &&
+    session.aiDraftScore !== null &&
+    session.aiDraftBreakdown &&
+    session.aiDraftSummary
+  );
+  if (alreadyCommitted) {
+    let accountAccessRevocationPending = false;
+    if (application.status === 'STAGE2_FAILED') {
+      try {
+        await revokeAccountAfterPromotionFailure(
+          application.discordId,
+          `2차 AI 구술 면접 미통과: ${session.aiDraftScore}/50점`,
+          application.id,
+        );
+      } catch (error) {
+        accountAccessRevocationPending = true;
+        console.error('[INTERVIEW] repeat completion account access revocation failed', error);
+      }
+    }
+    return NextResponse.json({ session, application, completed: true, alreadyCommitted: true, accountAccessRevocationPending });
+  }
+  if (!canResumeSavedResult && (session.status !== 'IN_PROGRESS' || application.status !== 'STAGE2_INTERVIEW_IN_PROGRESS')) {
+    return NextResponse.json({ error: '진행 중이거나 복구 가능한 면접만 종료할 수 있습니다.' }, { status: 409 });
   }
   if (isOwner && !isBoard) {
     return NextResponse.json({ error: '응시자는 모든 면접 문항을 완료해야 종료할 수 있습니다.' }, { status: 403 });
@@ -55,13 +85,19 @@ export async function POST(
   }
 
   const engine = getInterviewEngine();
-  const evaluation = await engine.evaluateInterviewTranscript({
-    application,
-    messages: session.messages,
-    questionsPlan: session.questionsPlan,
-    pasteBlockCount: session.pasteBlockCount,
-    tabSwitchCount: session.tabSwitchCount,
-  });
+  const evaluation = canResumeSavedResult
+    ? {
+        score: session.aiDraftScore as number,
+        breakdown: session.aiDraftBreakdown as NonNullable<typeof session.aiDraftBreakdown>,
+        summary: session.aiDraftSummary as string,
+      }
+    : await engine.evaluateInterviewTranscript({
+        application,
+        messages: session.messages,
+        questionsPlan: session.questionsPlan,
+        pasteBlockCount: session.pasteBlockCount,
+        tabSwitchCount: session.tabSwitchCount,
+      });
   if (evaluation.breakdown.evaluationStatus === 'FAILED') {
     return NextResponse.json({
       error: 'AI 2차 평가가 완료되지 않아 심사 결과를 확정하지 않았습니다. AI 연결 상태를 확인한 뒤 재시도하세요.',
