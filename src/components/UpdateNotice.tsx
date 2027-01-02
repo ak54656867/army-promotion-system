@@ -4,10 +4,24 @@ import { useEffect, useState } from 'react';
 import { Bell, CalendarDays, Check, ShieldAlert, Sparkles, Wrench, X } from 'lucide-react';
 
 // Release marker changes whenever the visible release notes change.
-const CURRENT_UPDATE = '2027-01-01-security-hardening-followup-v5';
+const CURRENT_UPDATE = '2027-01-02-vercel-preview-cleanup';
 const STORAGE_KEY = 'roka-personnel-command-seen-update';
 
 const updates = [
+  {
+    date: '2027. 01. 02.',
+    version: '배포 구성 정리',
+    title: 'Cloudflare 운영 브랜치의 Vercel 중복 자동 배포 제한',
+    category: '운영 개선 · 배포 안정화',
+    description: 'Cloudflare 운영 및 개발 브랜치에서 발생하던 불필요한 Vercel 자동 미리보기 배포를 제한하도록 배포 설정을 정리했습니다.',
+    details: [
+      'Cloudflare Workers 운영 배포 절차와 기존 서비스 주소는 유지합니다.',
+      'Cloudflare 운영 브랜치 및 해당 설정을 포함한 codex/ 개발 브랜치의 Vercel 자동 배포를 제외합니다.',
+      '기존 Vercel 프로젝트, 기존 도메인, 로그인 콜백 및 비상 복구 경로에는 변경을 가하지 않습니다.',
+      '진급 신청, 심의, AI 평가 및 기존 데이터 처리에는 변경이 없습니다.',
+    ],
+    icon: Wrench,
+  },
   {
     date: '2027. 01. 01.',
     version: '전체 보안 점검 후속 강화',
