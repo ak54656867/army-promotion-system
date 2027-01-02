@@ -53,6 +53,7 @@ Discord OAuth Client ID/Secret은 이 앱의 환경변수가 아닙니다. 기�
 2. Worker는 GitHub `codex/cloudflare-workers-migration` 브랜치에 연결되어 있습니다. Cloudflare Build command는 `npx opennextjs-cloudflare build`, Deploy command는 `npx wrangler deploy`로 둡니다. `npm run preview`는 로컬에서 서버를 계속 실행하므로 CI Build command에 사용하지 않습니다. `wrangler.jsonc`가 Worker 출력 경로와 이름을 정의합니다.
 3. Workers Builds에는 빌드에 필요한 공개 변수 `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_DEMO_MODE`, `NEXT_PUBLIC_SUPABASE_URL`을 등록합니다. Worker runtime Variables에는 같은 공개 변수와 `AI_STAGE1_MODEL`, `AI_INTERVIEW_MODEL`을 등록합니다. Worker runtime Secrets에는 `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_SESSION_SECRET`, `AI_API_KEY`, `DISCORD_WEBHOOK_URL`, 선택적 `DISCORD_FINAL_APPROVAL_WEBHOOK_URL`을 등록합니다. 앱 비밀값을 Workers Builds에 복제하지 않습니다.
 4. 현재 연결 브랜치는 `codex/cloudflare-workers-migration`입니다. `main` 브랜치 병합은 별도 승인 전까지 진행하지 않습니다. 기존 Vercel은 롤백을 위해 유지합니다.
+5. `vercel.json`의 `git.deploymentEnabled`에서 `codex/**` 자동 배포를 비활성화합니다. 이 설정을 포함하는 Cloudflare 운영 및 개발 브랜치의 Vercel Git 자동 배포만 제외하며, `main` 등 다른 브랜치와 기존 Vercel 프로젝트·도메인·OAuth 콜백은 변경하지 않습니다. 비상 복구 시 필요한 경우 해당 설정을 되돌리거나 Vercel의 기존 운영 브랜치를 사용합니다.
 
 ## 테스트 체크리스트
 
